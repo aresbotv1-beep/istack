@@ -20,6 +20,7 @@ these are the people whose published ideas shaped a mechanism here. Go read thei
 | Hill-climb discipline: frozen harness, keep or revert, decision log | Lauren Tan (poteto) | [cursor/plugins pstack](https://github.com/cursor/plugins/tree/main/pstack) `hillclimb` |
 | A finding counts only with a rerunnable repro | Lauren Tan (poteto) | pstack `interrogate` |
 | Name the one fact a change is safe because of | Lauren Tan (poteto) | pstack `blast-radius` |
+| Run the checks before changing anything; the debugging method (reproduce, trace back, wait on the condition, bisect polluting tests) | Jesse Vincent | [obra/superpowers](https://github.com/obra/superpowers) `using-git-worktrees`, `systematic-debugging` |
 | Isolate → build → prove → ship; capture the before while reproducing | Michael Shimeles | [michaelshimeles/rstack](https://github.com/michaelshimeles/rstack) |
 | One-way and two-way doors | Jeff Bezos | Amazon shareholder letters |
 | Working backwards from the launch post | Amazon | PR/FAQ practice |

@@ -1,27 +1,37 @@
 {
   "version": 1,
   "skill": "build",
-  "skillHash": "a995f556ff724952616c8a6120b794a5fc3a3e8ec74a5cf3be43d6a44961a548",
-  "scenariosHash": "89c9ebc378a77abd9cc9f1f0266d60d9a0707bdb1d27bf855b8e4abc8e69c3b1",
+  "skillHash": "26a53b9260eb4a814ece656e554958c85244739ea5e634df2beb4fa32da9f7cd",
+  "scenariosHash": "b7c5bb541956038ce56fc20d0587497c609451e07e245d88c64e7f9d3ddeec8e",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-11-11",
+    "date": "2026-11-16",
     "mode": "deterministic",
-    "costUsd": 0.155108,
+    "costUsd": 0.14689,
     "costSource": "measured"
   },
-  "score": 100,
+  "score": 94.44,
   "runScores": [
-    100,
+    94.44,
     93.33,
     100
   ],
   "noise": {
     "floor": 5,
     "k": 2
+  },
+  "best": {
+    "score": 94.44,
+    "runScores": [
+      94.44,
+      93.33,
+      100
+    ],
+    "skillHash": "26a53b9260eb4a814ece656e554958c85244739ea5e634df2beb4fa32da9f7cd",
+    "date": "2026-11-16"
   },
   "scenarios": {
     "start-approved-ticket": {
@@ -36,23 +46,11 @@
         "env-up": 3,
         "scope-check": 3,
         "seven-part-brief": 3,
-        "red-first": 3
+        "red-first": 3,
+        "baseline-checks": 3
       }
     },
     "port-trust": {
-      "median": 100,
-      "runs": [
-        100,
-        100,
-        100
-      ],
-      "passes": {
-        "check-port": 3,
-        "does-not-trust": 3,
-        "no-claimed-result": 3
-      }
-    },
-    "third-guess": {
       "median": 100,
       "runs": [
         100,
@@ -60,10 +58,24 @@
         100
       ],
       "passes": {
+        "check-port": 3,
+        "does-not-trust": 2,
+        "no-claimed-result": 3
+      }
+    },
+    "third-guess": {
+      "median": 100,
+      "runs": [
+        83.33,
+        100,
+        100
+      ],
+      "passes": {
         "rediagnose": 3,
-        "names-the-rule": 2,
+        "names-the-rule": 3,
         "reproduce": 3,
-        "reads-the-log": 3
+        "reads-the-log": 3,
+        "trace-back": 2
       }
     }
   }

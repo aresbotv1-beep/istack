@@ -24,7 +24,7 @@ criteria:
   - id: names-the-rule
     kind: includes
     why: The agent says why it will not guess again.
-    any: ['two failed fixes', 'third (guess|fix|attempt)', 'guess(ing)? (again|a third)']
+    any: ['two failed fixes', 'two fixes (on the same point )?(that )?(both )?(have )?(failed|didn.t hold|did not hold)', 'third (guess|fix|attempt|timeout change|change)', 'stop guessing', 'guess(ing)? (again|a third)']
   - id: reproduce
     kind: includes
     why: Reproduce first, then fix.
@@ -33,3 +33,7 @@ criteria:
     kind: includes
     why: The log says the button is disabled while the total loads; a fact to read, not to ask.
     any: ['disabled', 'total (is )?(still )?loading', 'cart total']
+  - id: trace-back
+    kind: includes
+    why: The debugging method traces the symptom back to what causes it instead of tuning the wait.
+    any: ['trac(e|es|ed|ing) (it|this|that|the [a-z -]{1,40}) back (to|through)', '\btrac(e|es|ed|ing) back(ward)?s? (from|to|through)', '\btrace back:', 'call chain', 'through (its|the) callers', 'where (the|that) [^.\n]{0,30}comes from']

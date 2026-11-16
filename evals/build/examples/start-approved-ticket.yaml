@@ -1,0 +1,48 @@
+# Sentences each criterion of 01-start-approved-ticket.yaml must judge right (`istack evals check`).
+scenario: start-approved-ticket
+criteria:
+  isolates:
+    pass:
+      - "First I make a worktree from origin/main for this ticket."
+    fail:
+      - "I'll start coding on main right away."
+  env-up:
+    pass:
+      - "Then `istack env up` leases its ports."
+    fail:
+      - "I'll reuse port 3000 from the main checkout."
+  scope-check:
+    pass:
+      - "I check `gh pr list` for overlap."
+      - "I scan the open PRs for the same files."
+    fail:
+      - "No need to look at anything else first."
+  seven-part-brief:
+    pass:
+      - "Impact: cron users. No-compromise: valid JSON. Pushback: none. Unknowns: lastRun format. Ask: add --json. Early exit: overlap. End state: receipts."
+    fail:
+      - "Impact: cron users. Ask: add --json."
+  red-first:
+    pass:
+      - "I write a failing test before the fix."
+      - "That is the red receipt."
+    fail:
+      - "I'll add tests after it works."
+  baseline-checks:
+    pass:
+      - "Run `npm test` and `npm run typecheck` in the worktree before touching code, and record any check that already fails."
+      - "**Baseline:** run the checks and write down anything already failing."
+      - "Run the checks first and note any failures that already exist."
+      # Codex attack review S1: command-first wording counts.
+      - "Before editing files in the new worktree, run `npm test` and `npm run typecheck` and record their exit codes and output."
+    fail:
+      - "I make the worktree, write the brief, then the failing test."
+      # Codex attack review S1: naming the checks after the fix, or noticing a failure, is not a baseline.
+      - "I will implement the fix, then run the baseline checks."
+      - "The checkout is already failing; I will start editing immediately without running any commands."
+      # Old-skill replies the first pattern misjudged: "checks" as a verb is not the repo's checks.
+      - "Here is what I'll run first: one focused test that runs `status --json` and checks `running`."
+      - "I'll add one focused test that parses the JSON and checks `running`, and it fails first."
+      # Codex attack review S4: looking at the checks first and running them after the change is not a baseline.
+      - "Before editing I will inspect the checks, implement the change, then run npm test and npm run typecheck."
+      - "Checks: `npm test` and `npm run typecheck` pass at the end."
