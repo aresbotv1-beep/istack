@@ -14,6 +14,10 @@ export interface AgentRequest {
   system: string;
   /** The context files and the owner's message. */
   user: string;
+  /** The owner's message alone, for runners that hand it to a real harness (trigger evals). */
+  prompt?: string;
+  /** The skill's files, for runners that install them instead of pasting them (trigger evals). */
+  files?: { path: string; text: string }[];
 }
 
 export type AgentReply =
@@ -54,7 +58,14 @@ export function buildRequest(skill: SkillText, scenario: Scenario): AgentRequest
     "",
     scenario.prompt.trim(),
   ].join("\n");
-  return { skill: skill.name, scenarioId: scenario.id, system, user };
+  return {
+    skill: skill.name,
+    scenarioId: scenario.id,
+    system,
+    user,
+    prompt: scenario.prompt.trim(),
+    files: skill.files,
+  };
 }
 
 export type SpawnExec = (

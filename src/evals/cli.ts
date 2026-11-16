@@ -10,8 +10,16 @@ import { checkExamples, type ExampleProblem } from "./examples.js";
 import { compareToBaseline, type EvalResult, runSkillEvals, toBaseline } from "./run.js";
 import { loadScenarios, skillsWithEvals } from "./scenarios.js";
 import { type Baseline, baselineSchema } from "./schema.js";
-import { applyDegrade, loadDegrade, loadSkill, loadSkillAt, type SkillText } from "./skill.js";
+import {
+  applyDegrade,
+  loadDegrade,
+  loadSkill,
+  loadSkillAt,
+  type SkillText,
+  TRIGGER_SET,
+} from "./skill.js";
 import { judgeFromRunner } from "./taste.js";
+import { triggerRunner } from "./trigger.js";
 
 export interface EvalsDeps {
   /** Builds the agent under test. Defaults to the real `claude -p` / `codex exec` adapters. */
@@ -29,6 +37,7 @@ const USAGE = [
   "       istack evals compare  --skill <name|all> [options] [--from results.json]",
   "       (baseline --from results.json writes the baseline from a saved run of the current skill)",
   "       (baseline --at <git-ref> scores the skill as it was at that commit: the baseline for a change that edits it)",
+  "       (--skill triggering: plain requests through claude with the skills installed; scores which skill fired)",
   "options: --runs <n> (3)  --runner claude|codex (claude)  --model <id> (the baseline's)  --budget <usd> (2)",
   "         --taste (council-score taste criteria; off by default)  --degrade <spec.json>",
   "         --noise-floor <points> (5)  --k <n> (2)  --out <results.json>  --transcript <file.jsonl>",
@@ -118,6 +127,10 @@ export async function runEvalsCli(
       }
     }
     try {
+      if (name === TRIGGER_SET && !deps.runner) {
+        if (runnerName !== "claude") return "the triggering set runs on claude only";
+        return triggerRunner({ ...(pick ? { model: pick } : {}) });
+      }
       return (deps.runner ?? defaultRunner)({
         runner: runnerName,
         ...(pick ? { model: pick } : {}),

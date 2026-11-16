@@ -60,6 +60,16 @@ const lastQuestion = z.strictObject({
 /** Passes when the first match of `first` comes before the first match of `later`. */
 const order = z.strictObject({ ...base, kind: z.literal("order"), first: pattern, later: pattern });
 
+/**
+ * Trigger evals: passes when the reply's first line is exactly `FIRED: <skill>` (or `FIRED: none`),
+ * the line the trigger runner writes from the harness's own record of the skill it selected.
+ */
+const fires = z.strictObject({
+  ...base,
+  kind: z.literal("fires"),
+  skill: z.string().regex(/^[a-z0-9:-]+$/, "a skill name, none, or other:<name>"),
+});
+
 /** Passes when the reply has at most this many words. */
 const maxWords = z.strictObject({
   ...base,
@@ -74,6 +84,7 @@ export const deterministicCriterionSchema = z.discriminatedUnion("kind", [
   lastQuestion,
   order,
   maxWords,
+  fires,
 ]);
 export type DeterministicCriterion = z.output<typeof deterministicCriterionSchema>;
 
