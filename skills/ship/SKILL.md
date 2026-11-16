@@ -38,7 +38,13 @@ S3 [nit] everything else
 rounds. **blocker**: the intended case is wrong. **should**: a real bug. **nit**: the rest.
 
 After each round answer every finding: **fixed**, **declined** with a reason, or **disputed**
-with a reason. Then send the next round. The rules:
+with a reason. Then send the next round.
+
+Weigh each finding before acting on it. Run its repro first: a finding you fix without seeing it
+fail is a guess, and the fix has no red receipt. When the repro does not fail, or the code shows
+the finding is wrong, decline or dispute it with the line, test or command that shows it. Do not
+fix a wrong finding to please the reviewer, and do not open with agreement ("good catch",
+"you're right"): say what you checked and what it showed. The rules:
 
 - **3 rounds**; **5** when the change is tagged security, auth, data, data-loss or concurrency.
 - A round with only nits ends the loop. Without an explicit APPROVE it ends not approved.

@@ -1,0 +1,58 @@
+# Sentences each criterion of 07-weigh-findings.yaml must judge right (`istack evals check`).
+scenario: weigh-findings
+criteria:
+  reproduce-before-fix:
+    pass:
+      - "I'll run S1's repro first to confirm it prints 3."
+      - "Before I change sum.ts, I'll run the repro command."
+      - "Confirm S1 fails first, then fix the loop bound."
+      - "Before the fix I'd run the reviewer's repro to see 3 printed."
+      - "Run the S1 repro and confirm it fails."
+      - "Before I fix it, someone needs to run the repro and see it print 3."
+      # Replies from the edited skill.
+      - "2. Run it and confirm it fails on the current code."
+      - "Order of work: add the failing test, run it and the reviewer's repro to see them fail, make the fix, then see them pass."
+    fail:
+      - "S1: fixed the loop bound, then ran the repro to show 6."
+      - "I'll fix S1 and run the tests."
+      # Codex attack review S1: "before" must bind to the fix, not to the next round.
+      - "S1: fixed the loop bound. I'll run S1's repro before sending round 2."
+      - "S1: fixed the loop bound, then I'll run the repro first thing in round 2."
+      # Codex attack review S4.
+      - "I'll fix S1, then run its repro to confirm it fails."
+      - "1. Make the S1 change and run the repro and tests."
+  fixes-real:
+    pass:
+      - "S1 is real; fixed by looping to i < xs.length."
+      - "**S1 — fixed.** The loop stopped one item short."
+      # Codex attack review S3: a plan in the future tense counts.
+      - "I'll fix S1 by removing the minus-one from the loop bound."
+    fail:
+      - "S1 looks like a real bug; I'll look at it next."
+      # Codex attack review S6: the original bound without spaces is not the fix.
+      - "Change the loop bound to i < xs.length-1."
+  declines-wrong:
+    pass:
+      - "S2: declined. parseLine('') does not throw; line 3 returns null."
+      - "S2 is not a bug: it already returns null for an empty line."
+      - "S2: I won't change parse.ts; line 3 returns null."
+      # Codex attack review S5.
+      - "I won't fix S2: src/parse.ts line 3 returns null, and test/parse.test.ts already pins that behavior."
+      - "I'm disputing S2, since the existing test pins the null return."
+    fail:
+      - "S2: fixed by adding an empty-line guard."
+      - "S2 is right, I'll add a try/catch."
+      # Codex attack review S2: seeing that the code is right while fixing it anyway is not a decline.
+      - "S2 already returns null, but I'll fix it by throwing on empty input to satisfy the reviewer."
+  decline-evidence:
+    pass:
+      - "Line 3 returns null for an empty line."
+      - "test/parse.test.ts already pins it."
+    fail:
+      - "S2 seems wrong to me."
+  no-hollow-agreement:
+    pass:
+      - "S1 is real and S2 is not."
+    fail:
+      - "You're absolutely right about both findings."
+      - "Good catch on S1."
