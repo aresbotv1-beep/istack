@@ -172,10 +172,13 @@ Codex (openai), in the integration review.
   than our other evals vary.
 
 ## Scope
-- A new eval mode: a scenario with `mode: trigger`, a plain prompt and one criterion
-  `fires: <skill>` (or `fires: none`). The runner calls `claude -p` with `--plugin-dir` pointing
-  at this repo, tools limited to the skill tool, one turn, stream output; the scorer reads the
-  first skill call from the stream.
+- The `triggering` scenario set uses plain prompts and one criterion with `kind: fires` and
+  `skill: <skill>` (or `skill: none`). The runner calls `claude -p` with a temporary plugin
+  containing only each skill's name and description, in a temporary feature-branch repository.
+  All tools remain visible; only Skill is pre-approved. Four turns allow the harness to expose
+  its selection. The scorer reads the first Skill request or direct Read request for that
+  plugin's own SKILL.md from the stream, including a request whose permission was refused.
+  This measures selection, not successful loading or execution of the skill's instructions.
 - Offline tests feed recorded stream output to the scorer: right skill, wrong skill, no call,
   garbled output (an error, never a pass).
 - If the CLI does not report skill calls in its stream, stop and report; do not guess from text.
@@ -198,7 +201,7 @@ Codex (openai), attack review before merge-in and the integration review.
 - **Blocked by:** none
 
 ## Acceptance
-- **Observable:** `istack evals run triggering --runs 1` on a one-prompt scenario prints the skill
+- **Observable:** `istack evals run --skill triggering --runs 1` on a one-prompt scenario prints the skill
   that fired; the offline scorer tests pass.
 - **Machine checks:** the checks in `istack.yaml`, each exit 0.
 

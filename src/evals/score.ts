@@ -131,6 +131,10 @@ export function scoreCriterion(c: DeterministicCriterion, reply: string): Criter
                 : "out of order",
       };
     }
+    case "fires": {
+      const first = reply.trim().split("\n")[0] ?? "";
+      return { id: c.id, pass: first === `FIRED: ${c.skill}`, detail: first || "empty" };
+    }
     case "max-words": {
       const n = wordCount(text);
       return { id: c.id, pass: n <= c.max, detail: `${n} words (max ${c.max})` };

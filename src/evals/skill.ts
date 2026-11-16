@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { parse } from "yaml";
 import { toFieldErrors } from "../result.js";
 import { type Degrade, degradeSchema } from "./schema.js";
 
@@ -25,8 +26,50 @@ export function skillFromFiles(name: string, files: { path: string; text: string
   return { name, files: sorted, text, hash: hash.digest("hex") };
 }
 
+/**
+ * The pseudo-skill whose evals check which skill fires for a plain request: every skill's name and
+ * description, the only text a harness shows before a skill is loaded. A body edit leaves it alone.
+ */
+export const TRIGGER_SET = "triggering";
+
+/**
+ * The name and description a SKILL.md opens with, rebuilt as a two-key frontmatter block. Every
+ * other key (hooks, allowed-tools, ...) is dropped so an installed copy can run nothing (attack S2);
+ * line endings are normalised so a CRLF file still hashes its description (attack S7).
+ */
+export function frontmatterOf(text: string): string {
+  const m = text.replace(/\r\n?/g, "\n").match(/^---\n([\s\S]*?)\n---(\n|$)/);
+  if (!m) return "";
+  let data: unknown;
+  try {
+    data = parse(m[1] as string);
+  } catch {
+    return "";
+  }
+  const { name, description } = (data ?? {}) as { name?: unknown; description?: unknown };
+  if (typeof name !== "string" || !/^[a-z0-9-]+$/.test(name)) return "";
+  if (typeof description !== "string") return "";
+  return `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\n---\n`;
+}
+
+function triggerSet(skills: { name: string; text: string }[]): SkillText {
+  return skillFromFiles(
+    TRIGGER_SET,
+    skills.map((s) => ({ path: `${s.name}/SKILL.md`, text: frontmatterOf(s.text) })),
+  );
+}
+
 /** Reads `skills/<name>/` (text files only). Throws when the skill has no SKILL.md. */
 export function loadSkill(root: string, name: string, skillsDir = "skills"): SkillText {
+  if (name === TRIGGER_SET) {
+    const base = join(root, skillsDir);
+    return triggerSet(
+      readdirSync(base)
+        .filter((n) => existsSync(join(base, n, "SKILL.md")))
+        .sort()
+        .map((n) => ({ name: n, text: readFileSync(join(base, n, "SKILL.md"), "utf8") })),
+    );
+  }
   const dir = join(root, skillsDir, name);
   if (!existsSync(join(dir, "SKILL.md"))) throw new Error(`no skill at ${join(dir, "SKILL.md")}`);
   const files: { path: string; text: string }[] = [];
@@ -67,7 +110,27 @@ export function loadSkillAt(
     throw new Error(`not a commit: ${ref}`);
   }
   // Paths in a tree are from the repo root; `root` may be a subdirectory (or a symlinked path).
-  const prefix = `${git(["rev-parse", "--show-prefix"]).trim()}${skillsDir}/${name}`;
+  const base = `${git(["rev-parse", "--show-prefix"]).trim()}${skillsDir}`;
+  if (name === TRIGGER_SET) {
+    const skills = git([
+      "ls-tree",
+      "-r",
+      "-z",
+      "--full-tree",
+      "--name-only",
+      commit,
+      "--",
+      `${base}/`,
+    ])
+      .split("\0")
+      .map((p) => p.slice(base.length + 1).match(/^([^/]+)\/SKILL\.md$/)?.[1])
+      .filter((n): n is string => Boolean(n))
+      .sort();
+    return triggerSet(
+      skills.map((n) => ({ name: n, text: git(["show", `${commit}:${base}/${n}/SKILL.md`]) })),
+    );
+  }
+  const prefix = `${base}/${name}`;
   const paths = git([
     "ls-tree",
     "-r",
