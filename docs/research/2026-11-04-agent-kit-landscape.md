@@ -9,13 +9,17 @@ source URL on 2026-11-04. **Inferred** is marked. Star counts are as shown on th
 | Kit | Author | License | Stars | Thesis | Install |
 |---|---|---|---|---|---|
 | [mattpocock/skills](https://github.com/mattpocock/skills) | Matt Pocock | MIT | ~311.7k | Small composable skills; explicitly anti "process-heavy frameworks" | plugin (Claude/Codex/Copilot) or `npx skills add` |
-| [obra/superpowers](https://github.com/obra/superpowers) | Jesse Vincent | — (not checked) | ~312k | "Evidence over claims" (tests/commands, not PR artifacts) | 15+ harnesses |
+| [obra/superpowers](https://github.com/obra/superpowers) | Jesse Vincent | MIT (checked 2026-11-16) | ~312k | "Evidence over claims" (tests/commands, not PR artifacts) | 15+ harnesses |
 | [garrytan/gstack](https://github.com/garrytan/gstack) | Garry Tan | MIT | ~138.9k | "A process, not a collection of tools"; virtual team | `./setup --host …` (needs Bun) |
 | [github/spec-kit](https://github.com/github/spec-kit) | GitHub | — | ~146.8k | specify → plan → tasks → implement | `uv` |
 | [t3dotgg/tstack](https://github.com/t3dotgg/tstack) | Theo Browne | MIT | ~2.8k | Personal skills: council, sol-loop, full-send/full-stop | copy into skills dir |
 | [cursor/plugins pstack](https://github.com/cursor/plugins/tree/main/pstack) | Lauren Tan (poteto) | MIT | — | ~70 skills + 23 playbooks run by `poteto-mode` | `/plugin install pstack@cursor-plugins` |
 | [michaelshimeles/rstack](https://github.com/michaelshimeles/rstack) | Michael Shimeles | **none** (README says so) | ~1.4k | Isolate → Build → Prove → Ship | `npx skills add michaelshimeles/rstack` |
 | [EveryInc/compound-engineering](https://github.com/EveryInc/compound-engineering-plugin) | Every | — | ~25.9k | Each unit of work makes the next easier | plugin |
+
+**Update 2026-11-16:** superpowers is MIT, about 318.6k stars, upstream at v7.0.2 (2026-11-03).
+Since v5 it merged its two per-task reviewers into one, dropped full-code plans, and added a
+20,000-byte skill-size limit ([release notes](https://raw.githubusercontent.com/obra/superpowers/main/RELEASE-NOTES.md)).
 
 "Potato / pstack" = **poteto** (Lauren Tan, Cursor, React core). Earlier guess that "P stack" meant
 gstack was wrong; both exist.
