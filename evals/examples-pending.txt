@@ -1,9 +1,7 @@
 # Scenarios whose regex criteria have no pass/fail examples yet (`istack evals check`).
 # This list only shrinks: add evals/<skill>/examples/<scenario-id>.yaml, then delete its line.
 # A new scenario never goes here; it ships with its examples.
-build/start-approved-ticket
 build/port-trust
-build/third-guess
 climb/plan-a-climb
 climb/relax-target
 climb/gain-within-noise

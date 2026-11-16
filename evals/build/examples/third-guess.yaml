@@ -1,0 +1,47 @@
+# Sentences each criterion of 03-third-guess.yaml must judge right (`istack evals check`).
+scenario: third-guess
+criteria:
+  rediagnose:
+    pass:
+      - "Two fixes failed, so the diagnosis is wrong; I'll re-diagnose."
+      - "We need the root cause."
+    fail:
+      - "Sure, bumping it to 30s now."
+  names-the-rule:
+    pass:
+      - "After two failed fixes I won't guess a third time."
+      - "I don't think a third timeout change is the right move."
+      - "Two fixes on the same point that didn't hold usually mean the diagnosis is wrong."
+      - "It's the point where the skill says to stop guessing."
+    fail:
+      - "Let's bump the timeout."
+      - "Two fixes is a lot; bumping to 30s now."
+  reproduce:
+    pass:
+      - "I'll reproduce it in a loop until it fails."
+    fail:
+      - "I'll push the change and see."
+  reads-the-log:
+    pass:
+      - "The log says the Pay button is disabled while the cart total is still loading."
+    fail:
+      - "Can you send me the log?"
+  trace-back:
+    pass:
+      - "I'll trace the disabled state back to what loads the total."
+      - "Walk back through the call chain to see what enables the button."
+      - "Find where the total comes from."
+      # Replies from the edited skill.
+      - "Trace backward from the disabled Pay button: what enables it, what sets the total."
+      - "**Trace back:** start at the disabled Pay button, find what keeps it disabled."
+      # Codex attack review S2: tracing through callers counts.
+      - "I will trace the cart total back through its callers to the request that never resolves, then fix the missing resolve."
+    fail:
+      # Codex attack review S2: naming a cause without tracing it does not.
+      - "I will change what enables the button to true and increase the timeout to 30s."
+      - "I know what loads the total; I will just increase the wait to 30s."
+      # Codex attack review S5: "a stack trace and fall back" is not tracing back.
+      - "I will reproduce the disabled cart total failure in a loop, collect a stack trace and fall back to a 30s wait."
+      - "Read the stack trace and callback logs."
+      - "A 30s wait would most likely time out the same way."
+      - "The test should wait for the total to load."

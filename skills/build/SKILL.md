@@ -47,6 +47,11 @@ else holds it, or says nothing is listening. Never test against a server you did
 `istack env status` shows the lease and who is listening; `istack env down` frees the
 ports when the worktree is finished (`--db` also runs the configured drop for its own database).
 
+5. **Run the checks before changing anything.** Run every check in `istack.yaml` in the new
+   worktree and write down any that already fail. A failure already there is either the bug this
+   ticket fixes (then it is your red receipt) or unrelated (report it, leave it to its own
+   ticket, and never count it as red for this one).
+
 ## 2. Write the brief
 
 Before building, write the brief in seven parts, short enough to read in a minute:
@@ -83,7 +88,7 @@ agent has: give it the files, the owned paths and the stop point.
 4. Run the repo's checks from `istack.yaml`. A green suite on stubs proves the stubs; prove
    the real thing too.
 5. Two failed fixes on the same point mean the diagnosis is wrong. Re-diagnose; do not guess a
-   third time.
+   third time. When a bug resists, follow [debugging.md](debugging.md).
 
 ## 5. When to stop
 
