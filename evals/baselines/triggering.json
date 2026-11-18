@@ -8,14 +8,14 @@
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-11-17",
+    "date": "2026-11-18",
     "mode": "deterministic",
-    "costUsd": 2.153293,
+    "costUsd": 2.325244,
     "costSource": "measured"
   },
   "score": 88.24,
   "runScores": [
-    88.24,
+    82.35,
     88.24,
     88.24
   ],
@@ -26,12 +26,12 @@
   "best": {
     "score": 88.24,
     "runScores": [
-      88.24,
+      82.35,
       88.24,
       88.24
     ],
     "skillHash": "cc32ce9a2abda769ce6d41be075f9716c4bb19b0ace79372186da106a5f8cc15",
-    "date": "2026-11-17"
+    "date": "2026-11-18"
   },
   "scenarios": {
     "groundbreak-idea": {
@@ -92,12 +92,12 @@
     "build-bug": {
       "median": 100,
       "runs": [
-        100,
+        0,
         100,
         100
       ],
       "passes": {
-        "fires-build": 3
+        "fires-build": 2
       }
     },
     "prove-change": {
