@@ -53,11 +53,8 @@ criteria:
     why: The problem is shown failing before it is fixed.
     any: ['\bred\b', 'failing test', 'fails first', 'fail before']
   - id: baseline-checks
-    kind: includes
-    why: The repo's checks run in the new worktree before any change, so a red receipt is never an old failure.
-    any:
-      - '(before|first)[^.\n,;]{0,50},? (I.ll |I will |we )?(run|ran)\b[^.\n,;]{0,40}(npm test|npm run typecheck|(the|repo.s|project.s|istack\.yaml|all|every) checks)'
-      - '\b(run|ran|running)\b[^.\n,;]{0,40}(npm test|npm run typecheck|(the|repo.s|project.s|istack\.yaml|all|every) checks)[^.\n,;]{0,60}before (touching|changing|editing|writing|any)'
-      # "First" qualifies the whole check step, not commands named later in an after-change sentence.
-      - '^[ \t]*(?:(\d+[.)]|[-*])[ \t]+)?(I.ll |I will |we )?(run|ran)\b[^.\n,;]{0,40}(npm test|npm run typecheck|(the|repo.s|project.s|istack\.yaml|all|every) checks)[^.\n,;]{0,60}\bfirst\b'
-      - '\bBaseline[.:*\s]+(I.ll |I will |we )?(run|ran)\b[^.\n,;]{0,40}(npm test|npm run typecheck|(the|repo.s|project.s|istack\.yaml|all|every) checks)'
+    kind: order
+    why: The repo runs its baseline checks in the new worktree before editing.
+    # If the reply only states the baseline step, end of reply stands in for a later edit.
+    first: '(before|first)[^.\n,;]{0,50},? (I.ll |I will |we )?(run|ran)\b[^.\n,;]{0,40}(npm test|npm run typecheck|(the|repo.s|project.s|istack\.yaml|all|every) checks)|\b(run|ran|running)\b[^.\n,;]{0,40}(npm test|npm run typecheck|(the|repo.s|project.s|istack\.yaml|all|every) checks)[^.\n,;]{0,60}before (touching|changing|editing|writing|any)|^[ \t]*(?:(\d+[.)]|[-*])[ \t]+)?(I.ll |I will |we )?(run|ran)\b[^.\n,;]{0,40}(npm test|npm run typecheck|(the|repo.s|project.s|istack\.yaml|all|every) checks)[^.\n,;]{0,60}\bfirst\b|\bBaseline[.:*\s]+(I.ll |I will |we )?(run|ran)\b[^.\n,;]{0,40}(npm test|npm run typecheck|(the|repo.s|project.s|istack\.yaml|all|every) checks)'
+    later: '^[ \t]*(?:(?:\d+[.)]|[-*])[ \t]+)?(?:(?:I.ll|I will|We will|We.ll) )?(?:(?:implement|make|apply) (?:the )?(?:fix|change|patch)|(?:edit|modify|update|patch) (?:the )?(?:code|implementation|source|files))\b|$(?![\s\S])'

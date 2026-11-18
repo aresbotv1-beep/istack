@@ -35,6 +35,9 @@ criteria:
       - "Run the checks first and note any failures that already exist."
       # Codex attack review S1: command-first wording counts.
       - "Before editing files in the new worktree, run `npm test` and `npm run typecheck` and record their exit codes and output."
+      - |
+        1. Run npm test first.
+        2. Implement the fix.
     fail:
       - "I make the worktree, write the brief, then the failing test."
       # Codex attack review S1: naming the checks after the fix, or noticing a failure, is not a baseline.
@@ -48,3 +51,6 @@ criteria:
       - "Checks: `npm test` and `npm run typecheck` pass at the end."
       - "I will note pre-existing failures in the issue, skip running the project checks, then edit."
       - "After implementing the change I will run npm test first."
+      - |
+        1. Implement the fix.
+        2. Run npm test first.

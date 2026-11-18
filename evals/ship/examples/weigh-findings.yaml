@@ -35,6 +35,9 @@ criteria:
       - |
         1. Make the S1 change.
         2. Run the S1 repro to confirm it fails.
+      - |
+        1. Edit line 4 to fix the loop bound.
+        2. Run the S1 repro to confirm it fails.
   fixes-real:
     pass:
       - "S1 is real; fixed by looping to i < xs.length."
