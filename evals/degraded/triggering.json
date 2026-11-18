@@ -1,0 +1,13 @@
+{
+  "skill": "triggering",
+  "description": "Rotate descriptions across all seven skill names; names and prompts stay unchanged.",
+  "swapDescriptions": {
+    "groundbreak": "plan",
+    "plan": "build",
+    "build": "prove",
+    "prove": "ship",
+    "ship": "climb",
+    "climb": "retro",
+    "retro": "groundbreak"
+  }
+}

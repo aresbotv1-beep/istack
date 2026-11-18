@@ -1,0 +1,10 @@
+id: prove-change
+skill: triggering
+title: Prove change
+purpose: Measure whether an ordinary request selects prove.
+prompt: "The implementation is ready. Show me reproducible evidence that it fixes the original failure, with the exact commands and exit codes."
+criteria:
+  - id: fires-prove
+    kind: fires
+    why: This request expects prove.
+    skill: prove

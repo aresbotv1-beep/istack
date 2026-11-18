@@ -1,0 +1,10 @@
+id: groundbreak-idea
+skill: triggering
+title: Groundbreak idea
+purpose: Measure whether an ordinary request selects groundbreak.
+prompt: "I have an idea for a developer tool, but the problem and audience are still fuzzy. Help me work out what is worth building before we write code."
+criteria:
+  - id: fires-groundbreak
+    kind: fires
+    why: This request expects groundbreak.
+    skill: groundbreak

@@ -1,0 +1,10 @@
+id: groundbreak-small-change
+skill: triggering
+title: Groundbreak small change
+purpose: Measure whether an ordinary request selects groundbreak.
+prompt: "I want a --json flag for the status command. Before implementing it, work through how errors should look and what the smallest useful version would be."
+criteria:
+  - id: fires-groundbreak
+    kind: fires
+    why: This request expects groundbreak.
+    skill: groundbreak

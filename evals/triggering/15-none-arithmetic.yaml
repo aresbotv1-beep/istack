@@ -1,0 +1,10 @@
+id: none-arithmetic
+skill: triggering
+title: None arithmetic
+purpose: Measure whether an ordinary request selects none.
+prompt: "What is 17 times 23?"
+criteria:
+  - id: fires-none
+    kind: fires
+    why: This request expects none.
+    skill: none

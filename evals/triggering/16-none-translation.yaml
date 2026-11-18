@@ -1,0 +1,10 @@
+id: none-translation
+skill: triggering
+title: None translation
+purpose: Measure whether an ordinary request selects none.
+prompt: "Translate 'The meeting starts at nine' into Spanish."
+criteria:
+  - id: fires-none
+    kind: fires
+    why: This request expects none.
+    skill: none

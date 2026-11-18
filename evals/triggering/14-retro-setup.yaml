@@ -1,0 +1,10 @@
+id: retro-setup
+skill: triggering
+title: Retro setup
+purpose: Measure whether an ordinary request selects retro.
+prompt: "Do a retrospective of our tooling setup and review process. Rank the problems, show the evidence, and let me pick follow-up work."
+criteria:
+  - id: fires-retro
+    kind: fires
+    why: This request expects retro.
+    skill: retro

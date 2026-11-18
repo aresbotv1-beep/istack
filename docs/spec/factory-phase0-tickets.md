@@ -201,8 +201,8 @@ Codex (openai), attack review before merge-in and the integration review.
 - **Blocked by:** none
 
 ## Acceptance
-- **Observable:** `istack evals run --skill triggering --runs 1` on a one-prompt scenario prints the skill
-  that fired; the offline scorer tests pass.
+- **Observable:** `istack evals run --skill triggering --runs 1 --transcript <file.jsonl>` on a
+  one-prompt scenario records the selected skill in the transcript; the offline scorer tests pass.
 - **Machine checks:** the checks in `istack.yaml`, each exit 0.
 
 ## Required evidence
@@ -234,6 +234,9 @@ Codex (openai), attack review before merge-in and the integration review.
 - `evals/triggering/*.yaml`: 2+ plain prompts per skill (e.g. "the checkout test fails one run in
   five", "open the PR") and 3 that should fire nothing.
 - A degraded control with swapped descriptions that must score lower beyond noise.
+- The degrade schema and applicator accept `swapDescriptions` (target name to donor name),
+  resolving all donors from the original set so replacements cannot cascade. Offline tests check
+  the prompt coverage, unchanged names, changed descriptions and rejected missing donors.
 - `evals/baselines/triggering.json` from a paid run within the spec budget.
 
 ## Out of scope
@@ -247,7 +250,8 @@ Codex (openai), in the integration review.
 
 ## Files and reuse
 - **Owns:** `evals/triggering/*`, `evals/degraded/triggering.json`,
-  `evals/baselines/triggering.json`
+  `evals/baselines/triggering.json`, `src/evals/schema.ts` and `src/evals/skill.ts` (description
+  permutation only), `test/evals-sensitivity.test.ts`, `test/evals.test.ts` (new set discovery)
 - **Reuses:** T4's mode; the sensitivity check in `test/evals-sensitivity.test.ts`
 - **Blocked by:** T4
 

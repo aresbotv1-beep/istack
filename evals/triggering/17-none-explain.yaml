@@ -1,0 +1,10 @@
+id: none-explain
+skill: triggering
+title: None explain
+purpose: Measure whether an ordinary request selects none.
+prompt: "In one sentence, explain the difference between JavaScript map and forEach."
+criteria:
+  - id: fires-none
+    kind: fires
+    why: This request expects none.
+    skill: none

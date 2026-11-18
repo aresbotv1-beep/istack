@@ -158,3 +158,45 @@ describe("evals pick the baseline's model when none is given", () => {
     expect(asked).toEqual([{ runner: "claude", model: "opus" }]);
   });
 });
+
+describe("triggering scenario set and swapped-description control", () => {
+  it("covers each skill twice and has three no-selection controls", () => {
+    const set = loadSkill(ROOT, "triggering");
+    const scenarios = loadScenarios(ROOT, "triggering").scenarios;
+    const expected = scenarios.flatMap((s) =>
+      s.criteria.filter((c) => c.kind === "fires").map((c) => c.skill),
+    );
+    for (const file of set.files) {
+      const name = file.path.split("/")[0];
+      expect(expected.filter((pick) => pick === name).length).toBeGreaterThanOrEqual(2);
+    }
+    expect(expected.filter((pick) => pick === "none").length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("swaps only descriptions from the original set without cascading or changing names", () => {
+    const skill = loadSkill(ROOT, "triggering");
+    const control = loadDegrade(join(ROOT, "evals/degraded/triggering.json"));
+    const degraded = applyDegrade(skill, control);
+    const original = new Map(skill.files.map((f) => [f.path, f.text]));
+    const description = (text: string) =>
+      text.split("\n").find((line) => line.startsWith("description:"));
+    expect(degraded.hash).not.toBe(skill.hash);
+    for (const file of degraded.files) {
+      const name = file.path.split("/")[0] as string;
+      const donor = control.swapDescriptions?.[name];
+      expect(donor).toBeDefined();
+      expect(file.text.split("\n")[1]).toBe(original.get(file.path)?.split("\n")[1]);
+      expect(description(file.text)).toBe(description(original.get(`${donor}/SKILL.md`) as string));
+    }
+    expect(loadSkill(ROOT, "triggering").hash).toBe(skill.hash);
+    expect(() =>
+      applyDegrade(skill, { ...control, swapDescriptions: { ship: "missing" } }),
+    ).toThrow(/missing/);
+    expect(() =>
+      applyDegrade(skill, { ...control, swapDescriptions: { missing: "ship" } }),
+    ).toThrow(/missing/);
+    expect(() => applyDegrade(loadSkill(ROOT, "build"), { ...control, skill: "build" })).toThrow(
+      /triggering/,
+    );
+  });
+});

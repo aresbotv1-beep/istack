@@ -1,0 +1,10 @@
+id: ship-review
+skill: triggering
+title: Ship review
+purpose: Measure whether an ordinary request selects ship.
+prompt: "The change has its receipts. Take it through independent review and prepare the pull request for my approval."
+criteria:
+  - id: fires-ship
+    kind: fires
+    why: This request expects ship.
+    skill: ship

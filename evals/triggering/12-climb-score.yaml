@@ -1,0 +1,10 @@
+id: climb-score
+skill: triggering
+title: Climb score
+purpose: Measure whether an ordinary request selects climb.
+prompt: "Our measured score is 72 and the target is 85. Run a bounded optimization loop: keep only improvements beyond noise and stop when the target or budget is reached."
+criteria:
+  - id: fires-climb
+    kind: fires
+    why: This request expects climb.
+    skill: climb

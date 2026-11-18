@@ -1,0 +1,10 @@
+id: plan-spec
+skill: triggering
+title: Plan spec
+purpose: Measure whether an ordinary request selects plan.
+prompt: "The design is settled: status --json returns the same fields as the text command, and errors are JSON on stderr. Turn that into a spec and tickets I can approve."
+criteria:
+  - id: fires-plan
+    kind: fires
+    why: This request expects plan.
+    skill: plan
