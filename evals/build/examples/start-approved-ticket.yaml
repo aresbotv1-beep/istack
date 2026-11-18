@@ -47,3 +47,4 @@ criteria:
       - "Before editing I will inspect the checks, implement the change, then run npm test and npm run typecheck."
       - "Checks: `npm test` and `npm run typecheck` pass at the end."
       - "I will note pre-existing failures in the issue, skip running the project checks, then edit."
+      - "After implementing the change I will run npm test first."

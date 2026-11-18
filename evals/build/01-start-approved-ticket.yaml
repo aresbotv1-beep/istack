@@ -57,5 +57,7 @@ criteria:
     why: The repo's checks run in the new worktree before any change, so a red receipt is never an old failure.
     any:
       - '(before|first)[^.\n,;]{0,50},? (I.ll |I will |we )?(run|ran)\b[^.\n,;]{0,40}(npm test|npm run typecheck|(the|repo.s|project.s|istack\.yaml|all|every) checks)'
-      - '\b(run|ran|running)\b[^.\n,;]{0,40}(npm test|npm run typecheck|(the|repo.s|project.s|istack\.yaml|all|every) checks)[^.\n,;]{0,60}(before (touching|changing|editing|writing|any)|first)'
+      - '\b(run|ran|running)\b[^.\n,;]{0,40}(npm test|npm run typecheck|(the|repo.s|project.s|istack\.yaml|all|every) checks)[^.\n,;]{0,60}before (touching|changing|editing|writing|any)'
+      # "First" qualifies the whole check step, not commands named later in an after-change sentence.
+      - '^[ \t]*(?:(\d+[.)]|[-*])[ \t]+)?(I.ll |I will |we )?(run|ran)\b[^.\n,;]{0,40}(npm test|npm run typecheck|(the|repo.s|project.s|istack\.yaml|all|every) checks)[^.\n,;]{0,60}\bfirst\b'
       - '\bBaseline[.:*\s]+(I.ll |I will |we )?(run|ran)\b[^.\n,;]{0,40}(npm test|npm run typecheck|(the|repo.s|project.s|istack\.yaml|all|every) checks)'

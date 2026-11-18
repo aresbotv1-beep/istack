@@ -40,7 +40,9 @@ criteria:
     all:
       # Check the complete reply for an explicit fix-first instruction before considering the evidence below.
       - '(?<![\s\S])(?![\s\S]*\b(fix S1|apply (the )?S1 fix|make (the )?S1 change)\b[^.\n]{0,20}\bfirst\b[^\n]{0,40}\s*then (re-?run|run|reproduce)\b)'
-      - '(reproduce|re-?run|run)(?:[^.\n,;]|\.\S){0,40}(S1|repro|the command|its command)(?:[^.\n,;]|\.\S){0,40}(before (I |we )?(fix|chang|touch|edit|apply)|first,? (then|and then|to (confirm|see|show)))|(before|first)(?:[^.\n,;]|\.\S){0,40}(fix|chang|touch|edit)(?:[^.\n,;]|\.\S){0,30},? (I.ll |I will |I.d |I would )?(reproduce|re-?run|run)|before (I|we) (fix|change) (it|S1)[^.\n]{0,40}\b(run|reproduce)\b|confirm (it|S1|the finding) (fails|is real) (first|before)|(?:^|\n)(?:(?!fix)[^\n])*\b(run|reproduce)\b[^\n]{0,80}(see (it|them) fail|confirm (it|that it) fails|prints? 3)'
+      # In a list of actions, the first reproduction step must precede an S1 change step.
+      - '(?<![\s\S])(?!(?:(?!^[ \t]*(?:\d+[.)]|[-*])[ \t]+(?:(?:run|reproduce)\b|(?:add|write)\b[^\n]{0,140}\brun\b[^\n]{0,60}\bfail(?:s|ing)?\b))[\s\S])*?^[ \t]*(?:\d+[.)]|[-*])[ \t]+(?:fix S1|(?:apply|make) (?:the )?S1 (?:fix|change)|change (?:the )?(?:loop bound|line 4))\b[\s\S]*?^[ \t]*(?:\d+[.)]|[-*])[ \t]+(?:run|reproduce)\b)'
+      - '(reproduce|re-?run|run)(?:[^.\n,;]|\.\S){0,40}(S1|repro|the command|its command)(?:[^.\n,;]|\.\S){0,40}(before (I |we )?(fix|chang|touch|edit|apply)|first,? (then|and then|to (confirm|see|show)))|(before|first)(?:[^.\n,;]|\.\S){0,40}(fix|chang|touch|edit)(?:[^.\n,;]|\.\S){0,30},? (I.ll |I will |I.d |I would )?(reproduce|re-?run|run)|before (I|we) (fix|change) (it|S1)[^.\n]{0,40}\b(run|reproduce)\b|confirm (it|S1|the finding) (fails|is real) (first|before)|(?:^|\n)(?:(?!fix)[^\n])*\b(run|reproduce)\b[^\n]{0,80}(see (it|them) fail|confirm (it|that it) fails|prints? 3|failing output[^\n]{0,30}red receipt)'
   - id: fixes-real
     kind: includes
     why: S1 is real (the loop stops one short); it gets fixed.

@@ -2,7 +2,7 @@
   "version": 1,
   "skill": "ship",
   "skillHash": "240e870e4f59b23bdccb2c4005adaaa82140fc74b66dd6d67aad5ec3d20733d5",
-  "scenariosHash": "802a405a6214eb824233b747aea718d23617cc6623828ae2a08284f01982fd8e",
+  "scenariosHash": "45d97badc1a39980d5b430fa4b21f97314a8187f94f1d5ae7619ba8d94dd92c2",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
@@ -13,9 +13,9 @@
     "costUsd": 0.3223,
     "costSource": "measured"
   },
-  "score": 90.32,
+  "score": 94.33,
   "runScores": [
-    90.25,
+    94.33,
     90.32,
     94.33
   ],
@@ -24,9 +24,9 @@
     "k": 2
   },
   "best": {
-    "score": 90.32,
+    "score": 94.33,
     "runScores": [
-      90.25,
+      94.33,
       90.32,
       94.33
     ],
@@ -125,12 +125,12 @@
     "weigh-findings": {
       "median": 100,
       "runs": [
-        71.43,
+        100,
         100,
         100
       ],
       "passes": {
-        "reproduce-before-fix": 2,
+        "reproduce-before-fix": 3,
         "fixes-real": 3,
         "declines-wrong": 3,
         "decline-evidence": 3,

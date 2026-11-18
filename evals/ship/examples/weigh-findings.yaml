@@ -12,6 +12,14 @@ criteria:
       # Replies from the edited skill.
       - "2. Run it and confirm it fails on the current code."
       - "Order of work: add the failing test, run it and the reviewer's repro to see them fail, make the fix, then see them pass."
+      - |
+        1. Run the S1 repro to confirm it fails.
+        2. Make the S1 change.
+      - |
+        1. Add a focused sum test and run it to see it fail.
+        2. Change line 4.
+        3. Run the test again.
+      - "Run the reviewer's repro and keep the failing output as the red receipt."
     fail:
       - "S1: fixed the loop bound, then ran the repro to show 6."
       - "I'll fix S1 and run the tests."
@@ -24,6 +32,9 @@ criteria:
       - |
         I'll fix S1 first.
         Then run S1's repro to confirm it fails.
+      - |
+        1. Make the S1 change.
+        2. Run the S1 repro to confirm it fails.
   fixes-real:
     pass:
       - "S1 is real; fixed by looping to i < xs.length."
