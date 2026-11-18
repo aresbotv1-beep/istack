@@ -1,0 +1,10 @@
+id: plan-slices
+skill: triggering
+title: Plan slices
+purpose: Measure whether an ordinary request selects plan.
+prompt: "We have agreed on a CLI progress view, job cancellation, and retry. Write the implementation plan with test seams first and small vertical tickets in dependency order."
+criteria:
+  - id: fires-plan
+    kind: fires
+    why: This request expects plan.
+    skill: plan

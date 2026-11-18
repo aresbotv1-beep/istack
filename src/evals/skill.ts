@@ -204,5 +204,38 @@ export function applyDegrade(skill: SkillText, degrade: Degrade): SkillText {
       return { path: f.path, text };
     });
   if (pending.size > 0) throw new Error(`headings not found: ${[...pending].join(", ")}`);
+  if (degrade.swapDescriptions) {
+    if (skill.name !== TRIGGER_SET) throw new Error("swapDescriptions only applies to triggering");
+    // Resolve donors before replacing any text, so A -> B -> C never cascades into all C.
+    const descriptions = new Map(
+      files.map((file) => [
+        file.path,
+        frontmatterOf(file.text)
+          .split("\n")
+          .find((line) => line.startsWith("description:")),
+      ]),
+    );
+    for (const [target, donor] of Object.entries(degrade.swapDescriptions)) {
+      if (!descriptions.get(`${target}/SKILL.md`))
+        throw new Error(`missing description: ${target}`);
+      if (!descriptions.get(`${donor}/SKILL.md`)) throw new Error(`missing description: ${donor}`);
+    }
+    return skillFromFiles(
+      skill.name,
+      files.map((file) => {
+        const target = file.path.split("/")[0] as string;
+        const donor = degrade.swapDescriptions?.[target];
+        return donor
+          ? {
+              path: file.path,
+              text: file.text.replace(
+                /^description:.*$/m,
+                () => descriptions.get(`${donor}/SKILL.md`) as string,
+              ),
+            }
+          : file;
+      }),
+    );
+  }
   return skillFromFiles(skill.name, files);
 }

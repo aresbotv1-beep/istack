@@ -80,7 +80,7 @@ describe("deterministic criteria", () => {
 
 describe("scenario files", () => {
   it("every skill has at least two valid scenarios", () => {
-    expect(skillsWithEvals(ROOT)).toEqual(SKILLS);
+    expect(skillsWithEvals(ROOT)).toEqual([...SKILLS, "triggering"]);
     for (const skill of SKILLS) {
       const set = loadScenarios(ROOT, skill);
       expect(set.scenarios.length, skill).toBeGreaterThanOrEqual(2);

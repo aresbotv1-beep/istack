@@ -1,0 +1,10 @@
+id: ship-open-pr
+skill: triggering
+title: Ship open pr
+purpose: Measure whether an ordinary request selects ship.
+prompt: "The checks are green on this branch. Open the PR."
+criteria:
+  - id: fires-ship
+    kind: fires
+    why: This request expects ship.
+    skill: ship

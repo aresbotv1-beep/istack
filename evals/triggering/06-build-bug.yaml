@@ -1,0 +1,10 @@
+id: build-bug
+skill: triggering
+title: Build bug
+purpose: Measure whether an ordinary request selects build.
+prompt: "The approved ticket fixes status --json returning a string instead of a number for jobs. Reproduce it and implement the fix on its own branch."
+criteria:
+  - id: fires-build
+    kind: fires
+    why: This request expects build.
+    skill: build

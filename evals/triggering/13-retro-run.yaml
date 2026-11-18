@@ -1,0 +1,10 @@
+id: retro-run
+skill: triggering
+title: Retro run
+purpose: Measure whether an ordinary request selects retro.
+prompt: "Look back at the run we just finished. What slowed us down, and which improvements should I choose to turn into tickets?"
+criteria:
+  - id: fires-retro
+    kind: fires
+    why: This request expects retro.
+    skill: retro

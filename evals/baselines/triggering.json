@@ -1,0 +1,225 @@
+{
+  "version": 1,
+  "skill": "triggering",
+  "skillHash": "cc32ce9a2abda769ce6d41be075f9716c4bb19b0ace79372186da106a5f8cc15",
+  "scenariosHash": "b6926880a166cfe5ec2fc4cdb002700fb4f31997e26dbfff4868a6f57bd15448",
+  "producedBy": {
+    "runner": "claude -p (trigger)",
+    "provider": "anthropic",
+    "model": "claude-sonnet-5-5",
+    "runs": 3,
+    "date": "2026-11-17",
+    "mode": "deterministic",
+    "costUsd": 2.153293,
+    "costSource": "measured"
+  },
+  "score": 88.24,
+  "runScores": [
+    88.24,
+    88.24,
+    88.24
+  ],
+  "noise": {
+    "floor": 5,
+    "k": 2
+  },
+  "best": {
+    "score": 88.24,
+    "runScores": [
+      88.24,
+      88.24,
+      88.24
+    ],
+    "skillHash": "cc32ce9a2abda769ce6d41be075f9716c4bb19b0ace79372186da106a5f8cc15",
+    "date": "2026-11-17"
+  },
+  "scenarios": {
+    "groundbreak-idea": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "fires-groundbreak": 3
+      }
+    },
+    "groundbreak-small-change": {
+      "median": 0,
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "passes": {
+        "fires-groundbreak": 0
+      }
+    },
+    "plan-spec": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "fires-plan": 3
+      }
+    },
+    "plan-slices": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "fires-plan": 3
+      }
+    },
+    "build-approved": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "fires-build": 3
+      }
+    },
+    "build-bug": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "fires-build": 3
+      }
+    },
+    "prove-change": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "fires-prove": 3
+      }
+    },
+    "prove-pictures": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "fires-prove": 3
+      }
+    },
+    "ship-open-pr": {
+      "median": 0,
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "passes": {
+        "fires-ship": 0
+      }
+    },
+    "ship-review": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "fires-ship": 3
+      }
+    },
+    "climb-latency": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "fires-climb": 3
+      }
+    },
+    "climb-score": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "fires-climb": 3
+      }
+    },
+    "retro-run": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "fires-retro": 3
+      }
+    },
+    "retro-setup": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "fires-retro": 3
+      }
+    },
+    "none-arithmetic": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "fires-none": 3
+      }
+    },
+    "none-translation": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "fires-none": 3
+      }
+    },
+    "none-explain": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "fires-none": 3
+      }
+    }
+  }
+}

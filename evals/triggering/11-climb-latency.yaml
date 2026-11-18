@@ -1,0 +1,10 @@
+id: climb-latency
+skill: triggering
+title: Climb latency
+purpose: Measure whether an ordinary request selects climb.
+prompt: "We need the status command p95 latency below 100ms. The benchmark is stable. Plan a ladder of candidate improvements and try them one at a time against the frozen benchmark."
+criteria:
+  - id: fires-climb
+    kind: fires
+    why: This request expects climb.
+    skill: climb

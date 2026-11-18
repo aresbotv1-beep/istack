@@ -187,6 +187,10 @@ export const degradeSchema = z.strictObject({
   removeSections: z.array(z.string().min(1)).default([]),
   /** Lines matching any of these (case-insensitive) are deleted. */
   removeLines: z.array(pattern).default([]),
+  /** Trigger controls: target skill name -> original description's skill name. */
+  swapDescriptions: z
+    .record(z.string().regex(/^[a-z0-9-]+$/), z.string().regex(/^[a-z0-9-]+$/))
+    .optional(),
 });
 export type Degrade = z.output<typeof degradeSchema>;
 

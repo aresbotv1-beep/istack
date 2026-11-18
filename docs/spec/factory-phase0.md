@@ -32,8 +32,9 @@ Jesse Vincent. Gate 2 and the per-PR yes are unchanged.
    check (`istack evals check`) all run offline with no tokens.
 2. **`istack evals compare <skill>`** for `build` and `ship` — the score after the edit, judged
    against the baseline and its best with the measured noise.
-3. **`istack evals run triggering`** — prints, per plain prompt, which skill fired and the
-   share that fired right; `--degraded` runs the same set with broken descriptions.
+3. **`istack evals run --skill triggering --transcript <file.jsonl>`** — prints the score and
+   records the skill selected for each plain prompt. Add
+   `--degrade evals/degraded/triggering.json` to run the same set with swapped descriptions.
 
 ## Out of scope
 

@@ -1,0 +1,10 @@
+id: prove-pictures
+skill: triggering
+title: Prove pictures
+purpose: Measure whether an ordinary request selects prove.
+prompt: "Before we call this settings-page change finished, capture before and after pictures from the running app and give me steps to try it myself."
+criteria:
+  - id: fires-prove
+    kind: fires
+    why: This request expects prove.
+    skill: prove

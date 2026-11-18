@@ -1,0 +1,10 @@
+id: build-approved
+skill: triggering
+title: Build approved
+purpose: Measure whether an ordinary request selects build.
+prompt: "Ticket T7 is approved: add --json to status, returning the current job count. Set up its worktree and start implementing it."
+criteria:
+  - id: fires-build
+    kind: fires
+    why: This request expects build.
+    skill: build
