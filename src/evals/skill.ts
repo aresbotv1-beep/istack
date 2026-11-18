@@ -48,15 +48,30 @@ export function frontmatterOf(text: string): string {
   }
   const { name, description } = (data ?? {}) as { name?: unknown; description?: unknown };
   if (typeof name !== "string" || !/^[a-z0-9-]+$/.test(name)) return "";
-  if (typeof description !== "string") return "";
+  if (typeof description !== "string" || description.trim() === "") return "";
   return `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\n---\n`;
 }
 
 function triggerSet(skills: { name: string; text: string }[]): SkillText {
+  if (skills.length === 0) throw new Error("no skills available for trigger eval");
   return skillFromFiles(
     TRIGGER_SET,
-    skills.map((s) => ({ path: `${s.name}/SKILL.md`, text: frontmatterOf(s.text) })),
+    skills.map((s) => {
+      const path = `${s.name}/SKILL.md`;
+      const text = frontmatterOf(s.text);
+      assertTriggerSkill({ path, text });
+      return { path, text };
+    }),
   );
+}
+
+/** The catalog path and the name Claude registers must agree. */
+export function assertTriggerSkill(file: { path: string; text: string }): string {
+  const name = /^([a-z0-9-]+)\/SKILL\.md$/.exec(file.path)?.[1];
+  if (!name || name === "none" || !frontmatterOf(file.text).startsWith(`---\nname: ${name}\n`)) {
+    throw new Error(`invalid trigger skill metadata: ${file.path}`);
+  }
+  return name;
 }
 
 /** Reads `skills/<name>/` (text files only). Throws when the skill has no SKILL.md. */

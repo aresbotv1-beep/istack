@@ -14,6 +14,12 @@ const ROOT = new URL("..", import.meta.url).pathname;
 
 const line = (o: unknown) => JSON.stringify(o);
 const init = line({ type: "system", subtype: "init", skills: ["istack:ship"], tools: ["Skill"] });
+const catalog = line({
+  type: "system",
+  subtype: "init",
+  skills: loadSkill(ROOT, TRIGGER_SET).files.map((f) => `istack:${f.path.split("/")[0]}`),
+  tools: ["Skill"],
+});
 const skillCall = (skill: string) =>
   line({
     type: "assistant",
@@ -109,6 +115,18 @@ describe("trigger eval: which istack skill fired (research 2026-11-16, roadmap 1
     });
   });
 
+  it("requires an initialized stream with exactly one terminal result", () => {
+    for (const records of [
+      [result],
+      [init, result],
+      [init, result, skillCall("istack:ship")],
+      [init, say("Done."), result, result],
+      [say("Done."), init, result],
+    ]) {
+      expect(parseTriggerStream(stream(...records))).toMatchObject({ kind: "error" });
+    }
+  });
+
   it("rejects malformed stream shapes and unsuccessful result records", () => {
     for (const record of [
       null,
@@ -186,7 +204,7 @@ describe("trigger eval: which istack skill fired (research 2026-11-16, roadmap 1
       GIT_CONFIG_VALUE_0: hooks,
     });
     try {
-      const exec: SpawnExec = async () => stream(init, result);
+      const exec: SpawnExec = async () => stream(catalog, say("Done."), result);
       const reply = await triggerRunner({ exec }).run(
         buildRequest(loadSkill(ROOT, TRIGGER_SET), scenario),
       );
@@ -254,6 +272,27 @@ describe("trigger eval: which istack skill fired (research 2026-11-16, roadmap 1
     expect(loadSkill(copy, TRIGGER_SET).hash).not.toBe(set.hash);
   });
 
+  it("refuses broken metadata instead of creating an empty catalog entry", () => {
+    const copy = mkdtempSync(join(tmpdir(), "ms-trigger-bad-"));
+    const dir = join(copy, "skills", "ship");
+    fs.mkdirSync(dir, { recursive: true });
+    try {
+      for (const description of ["[invalid YAML", '""']) {
+        writeFileSync(join(dir, "SKILL.md"), `---\nname: ship\ndescription: ${description}\n---\n`);
+        expect(() => loadSkill(copy, TRIGGER_SET)).toThrow(/ship\/SKILL\.md/);
+      }
+    } finally {
+      fs.rmSync(copy, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses to score a launch that did not register the tested skills", async () => {
+    const exec: SpawnExec = async () => stream(init, say("Done."), result);
+    const runner = triggerRunner({ exec });
+    const reply = await runner.run(buildRequest(loadSkill(ROOT, TRIGGER_SET), scenario));
+    expect(reply).toMatchObject({ kind: "error" });
+  });
+
   it("the triggering set can be read as it was at a commit", () => {
     const repo = mkdtempSync(join(tmpdir(), "ms-trigger-at-"));
     cpSync(join(ROOT, "skills"), join(repo, "skills"), { recursive: true });
@@ -291,7 +330,7 @@ describe("trigger eval: which istack skill fired (research 2026-11-16, roadmap 1
         ],
       });
       expect(existsSync(join(options.cwd, ".git"))).toBe(true);
-      return stream(init, skillCall("istack:ship"), result);
+      return stream(catalog, skillCall("istack:ship"), result);
     };
     const runner = triggerRunner({ exec, model: "claude-sonnet-5-5" });
     const reply = await runner.run(buildRequest(loadSkill(ROOT, TRIGGER_SET), scenario));

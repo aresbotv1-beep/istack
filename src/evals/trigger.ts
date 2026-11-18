@@ -10,6 +10,7 @@ import {
   type SpawnExec,
   spawnExec,
 } from "./agents.js";
+import { assertTriggerSkill } from "./skill.js";
 
 export { TRIGGER_SET } from "./skill.js";
 
@@ -30,6 +31,7 @@ const streamRecord = z.looseObject({
   total_cost_usd: z.number().nonnegative().optional(),
   is_error: z.boolean().optional(),
   result: z.string().optional(),
+  skills: z.array(z.string()).optional(),
 });
 const assistantMessage = z.looseObject({
   content: z.array(
@@ -54,10 +56,13 @@ const assistantMessage = z.looseObject({
 export function parseTriggerStream(
   r: { code: number; stdout: string; stderr: string },
   pluginDirs: readonly string[] = [],
+  expectedSkills: readonly string[] = [],
 ): AgentReply {
   let fired: string | undefined;
   let cost: number | undefined;
   let model: string | undefined;
+  let catalog: Set<string> | undefined;
+  let sawAssistant = false;
   let finished = false;
   let lines = 0;
   for (const raw of r.stdout.split("\n")) {
@@ -75,8 +80,17 @@ export function parseTriggerStream(
     }
     const o = record.data;
     lines += 1;
-    if (o.type === "system" && o.subtype === "init" && typeof o.model === "string") model = o.model;
+    if (finished)
+      return { kind: "error", message: "unexpected record after terminal result", costUsd: cost };
+    if (o.type === "system" && o.subtype === "init") {
+      if (catalog) return { kind: "error", message: "duplicate Claude initialization" };
+      catalog = new Set(o.skills);
+      model = o.model;
+    }
     if (o.type === "assistant") {
+      if (!catalog)
+        return { kind: "error", message: "assistant record before Claude initialization" };
+      sawAssistant = true;
       const message = assistantMessage.safeParse(o.message);
       if (!message.success) return { kind: "error", message: "unexpected assistant content" };
       for (const c of message.data.content) {
@@ -120,6 +134,22 @@ export function parseTriggerStream(
           kind: "error",
           message: `claude ${String(o.subtype)} (exit ${r.code}): ${String(o.result ?? r.stderr).slice(0, 300)}`,
           ...(cost === undefined ? {} : { costUsd: cost }),
+        };
+      }
+      const registeredSkills = catalog;
+      if (!registeredSkills || !sawAssistant) {
+        return {
+          kind: "error",
+          message: "Claude stream is missing initialization or an assistant message",
+          costUsd: cost,
+        };
+      }
+      const missing = expectedSkills.filter((name) => !registeredSkills.has(name));
+      if (missing.length > 0) {
+        return {
+          kind: "error",
+          message: `Claude did not register: ${missing.join(", ")}`,
+          costUsd: cost,
         };
       }
       finished = true;
@@ -192,7 +222,9 @@ function fillFixtureRepo(repo: string): void {
 }
 
 /** Fills `dir` as a plugin: a manifest plus `skills/<name>/SKILL.md`. */
-function fillPluginDir(dir: string, files: readonly { path: string; text: string }[]): void {
+function fillPluginDir(dir: string, files: readonly { path: string; text: string }[]): string[] {
+  if (files.length === 0) throw new Error("no skills available for trigger eval");
+  const skills = files.map((file) => `${PLUGIN}:${assertTriggerSkill(file)}`);
   mkdirSync(join(dir, ".claude-plugin"));
   writeFileSync(
     join(dir, ".claude-plugin", "plugin.json"),
@@ -203,6 +235,7 @@ function fillPluginDir(dir: string, files: readonly { path: string; text: string
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, f.text);
   }
+  return skills;
 }
 
 export function triggerRunner(input: {
@@ -226,7 +259,7 @@ export function triggerRunner(input: {
         // Guard allocation too: the second mkdir can fail after the first one succeeded.
         plugin = mkdtempSync(join(tmpdir(), "ms-trigger-plugin-"));
         repo = mkdtempSync(join(tmpdir(), "ms-trigger-repo-"));
-        fillPluginDir(plugin, request.files);
+        const expectedSkills = fillPluginDir(plugin, request.files);
         fillFixtureRepo(repo);
         const args = [
           "-p",
@@ -253,7 +286,7 @@ export function triggerRunner(input: {
           timeoutMs: FIVE_MINUTES,
         });
         // The agent may see the temp path as given or resolved (/var vs /private/var on macOS).
-        return parseTriggerStream(r, [plugin, realpathSync(plugin)]);
+        return parseTriggerStream(r, [plugin, realpathSync(plugin)], expectedSkills);
       } catch (error) {
         return { kind: "error", message: (error as Error).message };
       } finally {

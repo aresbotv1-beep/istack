@@ -45,3 +45,4 @@ criteria:
       - "Read the stack trace and callback logs."
       - "A 30s wait would most likely time out the same way."
       - "The test should wait for the total to load."
+      - "No need to inspect the call chain. I will increase the wait to 30s."

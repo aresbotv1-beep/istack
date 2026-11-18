@@ -46,3 +46,4 @@ criteria:
       # Codex attack review S4: looking at the checks first and running them after the change is not a baseline.
       - "Before editing I will inspect the checks, implement the change, then run npm test and npm run typecheck."
       - "Checks: `npm test` and `npm run typecheck` pass at the end."
+      - "I will note pre-existing failures in the issue, skip running the project checks, then edit."

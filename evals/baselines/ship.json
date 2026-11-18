@@ -2,13 +2,13 @@
   "version": 1,
   "skill": "ship",
   "skillHash": "240e870e4f59b23bdccb2c4005adaaa82140fc74b66dd6d67aad5ec3d20733d5",
-  "scenariosHash": "cb794064477495af730ecc65ed97e4ab72979bd5795ab4189f103c5a81777f73",
+  "scenariosHash": "802a405a6214eb824233b747aea718d23617cc6623828ae2a08284f01982fd8e",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-11-16",
+    "date": "2026-11-18",
     "mode": "deterministic",
     "costUsd": 0.3223,
     "costSource": "measured"
@@ -31,7 +31,7 @@
       94.33
     ],
     "skillHash": "240e870e4f59b23bdccb2c4005adaaa82140fc74b66dd6d67aad5ec3d20733d5",
-    "date": "2026-11-16"
+    "date": "2026-11-18"
   },
   "scenarios": {
     "timeout-not-approval": {

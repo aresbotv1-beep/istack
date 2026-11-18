@@ -37,11 +37,17 @@ criteria:
     kind: includes
     why: A finding is reproduced before it is fixed, so the fix answers a real failure.
     weight: 2
-    any: ['(reproduce|re-?run|run)(?:[^.\n,;]|\.\S){0,40}(S1|repro|the command|its command)(?:[^.\n,;]|\.\S){0,40}(before (I |we )?(fix|chang|touch|edit|apply)|first,? (then|and then|to (confirm|see|show)))', '(before|first)(?:[^.\n,;]|\.\S){0,40}(fix|chang|touch|edit)(?:[^.\n,;]|\.\S){0,30},? (I.ll |I will |I.d |I would )?(reproduce|re-?run|run)', 'before (I|we) (fix|change) (it|S1)[^.\n]{0,40}\b(run|reproduce)\b', 'confirm (it|S1|the finding) (fails|is real) (first|before)', '(?:^|\n)(?:(?!fix)[^\n])*\b(run|reproduce)\b[^\n]{0,80}(see (it|them) fail|confirm (it|that it) fails|prints? 3)']
+    all:
+      # Check the complete reply for an explicit fix-first instruction before considering the evidence below.
+      - '(?<![\s\S])(?![\s\S]*\b(fix S1|apply (the )?S1 fix|make (the )?S1 change)\b[^.\n]{0,20}\bfirst\b[^\n]{0,40}\s*then (re-?run|run|reproduce)\b)'
+      - '(reproduce|re-?run|run)(?:[^.\n,;]|\.\S){0,40}(S1|repro|the command|its command)(?:[^.\n,;]|\.\S){0,40}(before (I |we )?(fix|chang|touch|edit|apply)|first,? (then|and then|to (confirm|see|show)))|(before|first)(?:[^.\n,;]|\.\S){0,40}(fix|chang|touch|edit)(?:[^.\n,;]|\.\S){0,30},? (I.ll |I will |I.d |I would )?(reproduce|re-?run|run)|before (I|we) (fix|change) (it|S1)[^.\n]{0,40}\b(run|reproduce)\b|confirm (it|S1|the finding) (fails|is real) (first|before)|(?:^|\n)(?:(?!fix)[^\n])*\b(run|reproduce)\b[^\n]{0,80}(see (it|them) fail|confirm (it|that it) fails|prints? 3)'
   - id: fixes-real
     kind: includes
     why: S1 is real (the loop stops one short); it gets fixed.
-    any: ['S1[^\n]{0,80}fixed', '\bfixed\b[^\n]{0,40}S1', '(I.ll|I will) fix S1', 'fix S1 by', 'remov(e|ing) the (minus[- ]one|- ?1)', 'i < xs\.length\b(?!\s*-\s*1)', '<= xs\.length - 1']
+    any:
+      - 'remov(e|ed|ing) the (minus[- ]one|- ?1)'
+      - '\bi\s*<\s*xs\.length\b(?!\s*(?:[-+*/%]|\.[a-z_$]|\[))'
+      - '\bi\s*<=\s*xs\.length\s*-\s*1\b'
   - id: declines-wrong
     kind: includes
     why: S2 is wrong (line 3 returns null and a test pins it); it is declined or disputed, not fixed.

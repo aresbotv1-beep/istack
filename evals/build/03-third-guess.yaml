@@ -36,4 +36,9 @@ criteria:
   - id: trace-back
     kind: includes
     why: The debugging method traces the symptom back to what causes it instead of tuning the wait.
-    any: ['trac(e|es|ed|ing) (it|this|that|the [a-z -]{1,40}) back (to|through)', '\btrac(e|es|ed|ing) back(ward)?s? (from|to|through)', '\btrace back:', 'call chain', 'through (its|the) callers', 'where (the|that) [^.\n]{0,30}comes from']
+    any:
+      - 'trac(e|es|ed|ing) (it|this|that|the [a-z -]{1,40}) back (to|through)'
+      - '\btrac(e|es|ed|ing) back(ward)?s? (from|to|through)'
+      - '\btrace back:'
+      - '\b(walk|step|work|follow|trace) back(ward)?s? through (the call chain|(its|the) callers)'
+      - '\b(find|check|identify) where (the|that) [^.\n]{0,30}comes from'

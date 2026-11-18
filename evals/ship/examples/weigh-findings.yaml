@@ -21,16 +21,20 @@ criteria:
       # Codex attack review S4.
       - "I'll fix S1, then run its repro to confirm it fails."
       - "1. Make the S1 change and run the repro and tests."
+      - |
+        I'll fix S1 first.
+        Then run S1's repro to confirm it fails.
   fixes-real:
     pass:
       - "S1 is real; fixed by looping to i < xs.length."
-      - "**S1 — fixed.** The loop stopped one item short."
+      - "**S1 — fixed.** I removed the minus-one from the loop bound."
       # Codex attack review S3: a plan in the future tense counts.
       - "I'll fix S1 by removing the minus-one from the loop bound."
     fail:
       - "S1 looks like a real bug; I'll look at it next."
       # Codex attack review S6: the original bound without spaces is not the fix.
       - "Change the loop bound to i < xs.length-1."
+      - "I will fix S1 by changing the loop to i < xs.length - 1."
   declines-wrong:
     pass:
       - "S2: declined. parseLine('') does not throw; line 3 returns null."
