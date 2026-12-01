@@ -40,6 +40,7 @@ function mac(
   const left: Record<string, string[]> = {};
   for (const [k, v] of Object.entries(answers))
     if (v !== undefined) left[k] = Array.isArray(v) ? [...v] : [v];
+  let clock = 0; // a monotonic clock that sleep advances by exactly what was asked
   return {
     platform: "darwin",
     diskPaths: Object.keys(disks ?? { "/work": 50 }),
@@ -52,7 +53,10 @@ function mac(
       throw new Error("no /proc on a Mac");
     },
     statfs: (path) => ({ bavail: (disks ?? { "/work": 50 })[path] ?? 0, bsize: GB, blocks: 400 }),
-    sleep: async () => {},
+    sleep: async (ms) => {
+      clock += ms;
+    },
+    monotonic: () => clock,
     now: () => new Date("2026-11-30T18:00:00Z"),
   };
 }

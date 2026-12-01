@@ -275,6 +275,7 @@ describe("R7 an unknown Linux page size makes swap-out unknown", () => {
       },
       statfs: () => ({ bavail: 100, bsize: 2 ** 30, blocks: 200 }),
       sleep: async () => {},
+      monotonic: () => 0,
       now: () => new Date(),
     };
     const r = await readMachine(deps, 1);

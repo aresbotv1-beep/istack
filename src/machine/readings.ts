@@ -43,6 +43,8 @@ export interface ReadDeps {
   readFile: (path: string) => string;
   statfs: (path: string) => { bavail: number; bsize: number; blocks: number };
   sleep: (ms: number) => Promise<void>;
+  /** A monotonic clock in milliseconds: times the swap-out samples, since sleep can overrun. */
+  monotonic: () => number;
   now: () => Date;
 }
 
@@ -54,6 +56,7 @@ export function realReadDeps(diskPaths: string[]): ReadDeps {
     readFile: (path) => readFileSync(path, "utf8"),
     statfs: (path) => statfsSync(path),
     sleep: (ms) => new Promise((ok) => setTimeout(ok, ms)),
+    monotonic: () => performance.now(),
     now: () => new Date(),
   };
 }
@@ -218,19 +221,20 @@ export async function readMachine(deps: ReadDeps, intervalSeconds: number): Prom
       return { pages, pageSize };
     };
     const first = sample();
+    const startedMs = deps.monotonic();
     let why = typeof first === "string" ? first : "";
     if (typeof first !== "string") {
       await deps.sleep(intervalSeconds * 1000);
       const second = sample();
+      // The rate is over the time that really passed: on a loaded machine the timer can fire late,
+      // and dividing by the interval asked for would overstate it.
+      const overSeconds = (deps.monotonic() - startedMs) / 1000;
       if (typeof second === "string") why = second;
       else if (second.pages < first.pages) why = "the swap-out counter went backwards";
+      else if (!(overSeconds > 0)) why = "no time passed between the swap-out samples";
       else {
-        const pagesPerSec = (second.pages - first.pages) / intervalSeconds;
-        swapOut = {
-          pagesPerSec,
-          bytesPerSec: pagesPerSec * second.pageSize,
-          overSeconds: intervalSeconds,
-        };
+        const pagesPerSec = (second.pages - first.pages) / overSeconds;
+        swapOut = { pagesPerSec, bytesPerSec: pagesPerSec * second.pageSize, overSeconds };
       }
     }
     if (why) unknown.push({ metric: "swapOut", reason: why });

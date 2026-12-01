@@ -194,6 +194,7 @@ function fakeDeps(platform: NodeJS.Platform, files: Record<string, string[]>): R
     if (!list || list.length === 0) return null;
     return list.length > 1 ? (list.shift() as string) : (list[0] as string);
   };
+  let clock = 0; // a monotonic clock that sleep advances by exactly what was asked
   return {
     platform,
     diskPaths: ["/home/sam"],
@@ -209,7 +210,10 @@ function fakeDeps(platform: NodeJS.Platform, files: Record<string, string[]>): R
       return text;
     },
     statfs: () => ({ bavail: 50 * 1024, bsize: 1024 * 1024, blocks: 400 * 1024 }),
-    sleep: async () => {},
+    sleep: async (ms) => {
+      clock += ms;
+    },
+    monotonic: () => clock,
     now: () => new Date("2026-11-30T18:00:00Z"),
   };
 }
@@ -263,6 +267,29 @@ describe("readMachine (injected OS)", () => {
       overSeconds: 5,
     });
     expect(r.readings.memoryPressure).toEqual({ source: "psi memory some avg10", value: 0 });
+  });
+
+  it("divides by the time that really passed, not the interval asked for", async () => {
+    // A loaded machine: a 10 ms sleep takes 100 ms. 4 pages in 0.1 s is 40 pages/s, not 400.
+    let clock = 0;
+    const deps: ReadDeps = {
+      ...fakeDeps("darwin", {
+        "sysctl -n vm.swapusage": ["total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)"],
+        vm_stat: [vmStat(1000), vmStat(1004)],
+        "sysctl -n vm.loadavg": ["{ 1.00 1.00 1.00 }"],
+        "sysctl -n kern.memorystatus_vm_pressure_level": ["1"],
+      }),
+      sleep: async () => {
+        clock += 100;
+      },
+      monotonic: () => clock,
+    };
+    const r = await readMachine(deps, 0.01);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.readings.swapOut?.pagesPerSec).toBeCloseTo(40);
+    expect(r.readings.swapOut?.bytesPerSec).toBeCloseTo(40 * 16384);
+    expect(r.readings.swapOut?.overSeconds).toBeCloseTo(0.1);
   });
 
   it("skips the swap-out sample when the interval is 0", async () => {
