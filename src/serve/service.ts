@@ -5,7 +5,7 @@ import { loadConfig } from "../config/load.js";
 import { type EnvConfig, envSchema } from "../config/schema.js";
 import { gatedPorts } from "../env/actions.js";
 import { type Exec, realExec, registryPathFor, resolveWorktree } from "../env/git.js";
-import { allocatePorts, findLease } from "../env/ports.js";
+import { allocatePorts } from "../env/ports.js";
 import { machineDirProblem } from "../machine/machine-dir.js";
 import {
   endpointAnswers,
@@ -63,8 +63,9 @@ export function parseDuration(text: string): number | null {
 const OUTSIDE = "which is outside the started group";
 
 /**
- * The port an env lease gives `name` in the worktree around `cwd`: the existing lease when there
- * is one, otherwise a new lease taken exactly as `istack env up` takes it.
+ * The port an env lease gives `name` in the worktree around `cwd`, taken exactly as `istack env up`
+ * takes it: the existing lease is reused only while the current istack.yaml still allows it (same
+ * names, inside the range, no port reserved by an ownership gate since); otherwise it is replaced.
  */
 export function leasedPort(input: {
   cwd: string;
@@ -76,10 +77,6 @@ export function leasedPort(input: {
   if (!wt.ok) return { ok: false, reason: `--lease needs a git worktree: ${wt.reason}` };
   const { root, commonDir } = wt.info;
   const registryPath = registryPathFor(commonDir);
-  const existing = findLease({ worktree: root, registryPath });
-  const fromExisting = existing?.ports[input.name];
-  if (fromExisting !== undefined) return { ok: true, port: fromExisting, worktree: root };
-
   let env: EnvConfig = envSchema.parse(undefined);
   let reserved: number[] = [];
   const configPath = join(root, "istack.yaml");

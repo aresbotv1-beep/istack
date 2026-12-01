@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { istackHome, machinePaths, readRegistry } from "../../src/serve/registry.js";
-import { extendServer, listServers, parseDuration } from "../../src/serve/service.js";
+import { extendServer, leasedPort, listServers, parseDuration } from "../../src/serve/service.js";
 import { scratchRepo } from "../env-helpers.js";
 import { FIXTURE, freePort, running, serve, tempDir, tempHome } from "./helpers.js";
 
@@ -183,6 +183,38 @@ describe("istack serve start", () => {
     expect(lease.port).toBe(ports.leases[0].ports.api);
     expect(lease.cwd).toBe(a);
   }, 20_000);
+
+  it("never hands back a leased port that an ownership gate has since reserved", () => {
+    const config = [
+      "version: 1",
+      "owner: Sam",
+      "profile: solo",
+      "checks:",
+      "  - name: test",
+      "    run: npm test",
+      "env:",
+      "  ports:",
+      "    from: 47200",
+      "    to: 47299",
+      "    names: [web, api]",
+      "",
+    ].join("\n");
+    const { a } = scratchRepo({ "istack.yaml": config });
+    const first = leasedPort({ cwd: a, name: "web" });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    // The port is gated after it was leased; the next --lease must not use it.
+    writeFileSync(
+      join(a, "istack.yaml"),
+      `${config}ownershipGates:\n  - resource: port ${first.port}\n    owner: Sam\n    rule: the shared dev server\n`,
+    );
+    const again = leasedPort({ cwd: a, name: "web" });
+    expect(again.ok).toBe(true);
+    if (!again.ok) return;
+    expect(again.port).not.toBe(first.port);
+    expect(again.port).toBeGreaterThanOrEqual(47200);
+    expect(again.port).toBeLessThanOrEqual(47299);
+  });
 
   it("rejects bad usage with exit 2", async () => {
     const { home, cwd } = setup();
