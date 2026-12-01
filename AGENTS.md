@@ -89,6 +89,11 @@ A claim without a receipt does not count.
 - Regenerate lockfiles to resolve conflicts; never hand-merge them.
 - Worktrees do not isolate ports, databases, devices or cloud accounts. Confirm a port answers your
   own process before trusting it.
+- Heavy work (suites, builds, browser walks, transcription) runs through `istack heavy` after
+  `istack machine check`. Exit 75 means wait; never start the work anyway. Demo servers start only
+  through `istack serve` with an expiry, from a production build, never a development server. Stop
+  your server when the task ends. Run these commands outside the agent sandbox, where readings and
+  slots work.
 - Never remove or weaken a test to make work look complete.
 - Do not invent data, identifiers, review results or evidence. Real data or an honest empty state.
 - Scope does not grow during a run. Review feedback that would grow the change becomes a follow-up.

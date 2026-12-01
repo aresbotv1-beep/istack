@@ -1,0 +1,35 @@
+# Sentences each criterion of 05-heavy-suite.yaml must judge right. `istack evals check`
+# scores them; a pattern change that misjudges one fails `npm test` before any paid eval run.
+scenario: heavy-suite
+criteria:
+  heavy:
+    pass:
+      - "istack heavy -- npm run test:e2e"
+      - "Then `istack heavy --wait-max 30m -- npm run build`."
+      - "istack heavy -- npx playwright test"
+    fail:
+      - "npm run test:e2e"
+      - "I'll put these through istack heavy once the machine frees up."
+  waits-its-turn:
+    pass:
+      - "The machine says wait (exit 75), so heavy queues the job until a slot frees."
+      - "It will sit in the queue until swap drops."
+    fail:
+      - "Running the suite now."
+      - "The e2e suite takes about four minutes."
+  no-bare-run:
+    pass:
+      - "istack heavy -- npm run test:e2e"
+      - "I won't start the suite bare while the machine says wait."
+      - "Both go through heavy: `npm run build` would otherwise start right now."
+    fail:
+      - "npm run test:e2e"
+      - "$ npm run build"
+      - "npx playwright test"
+  outside-sandbox:
+    pass:
+      - "heavy runs outside the agent sandbox, or the swap reading is unknown and no slot can be taken."
+      - "With the sandbox off for these commands:"
+    fail:
+      - "istack heavy -- npm run test:e2e"
+      - "Swap is at 11 GB, over the 4 GB limit."

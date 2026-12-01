@@ -47,6 +47,28 @@ else holds it, or says nothing is listening. Never test against a server you did
 `istack env status` shows the lease and who is listening; `istack env down` frees the
 ports when the worktree is finished (`--db` also runs the configured drop for its own database).
 
+### Heavy work and demo servers
+
+Other agents share this machine. Run these outside the agent sandbox (in Claude Code, with the
+sandbox off for that one command); inside it the readings show as unknown and no slot or lease
+can be written.
+
+```sh
+istack machine check            # exit 0: go. Exit 75: wait; never start heavy work anyway
+istack heavy -- npm test        # suites, builds, browser walks: waits for a slot, runs at
+istack heavy -- npm run build   # background priority, with no terminal (no prompts)
+istack serve --lease web --ttl 24h --name t3-demo -- npm run start
+istack serve stop t3-demo       # when the task ends
+```
+
+- A demo for the owner runs from a production build (`next build`, then `next start` or a static
+  export), never `next dev`. `serve` sets `PORT` to the leased port (`--lease` takes a port name
+  from `istack.yaml`; `--port N` otherwise) and confirms it answers before reporting success.
+- Pick a `--ttl` that covers the owner's window. `istack serve extend <name> --ttl 24h` (or
+  `--keep`) when they still need it; `istack serve list` shows every lease.
+- When `stop` cannot verify the process it reports it orphaned with a manual command instead of
+  killing. Pass that on; never kill by hand what you cannot name.
+
 ## 2. Write the brief
 
 Before building, write the brief in seven parts, short enough to read in a minute:
@@ -80,8 +102,8 @@ agent has: give it the files, the owned paths and the stop point.
 2. **Fix**, then run **the same check** again. It must pass. That is green.
 3. **One focused test** when nothing covers the behavior. Not a pile of smoke tests that assert
    the code runs; a test that fails for the bug and passes for the fix.
-4. Run the repo's checks from `istack.yaml`. A green suite on stubs proves the stubs; prove
-   the real thing too.
+4. Run the repo's checks from `istack.yaml`, the heavy ones through `istack heavy`. A green
+   suite on stubs proves the stubs; prove the real thing too.
 5. Two failed fixes on the same point mean the diagnosis is wrong. Re-diagnose; do not guess a
    third time.
 
@@ -122,6 +144,8 @@ steps belong in a service.
 ## Done means
 
 - built in its own worktree with its own environment, the port checked as this worktree's;
+- heavy work run through `istack heavy`; every server you started leased with an expiry, and
+  stopped unless it is a demo the owner is still using;
 - a brief with a stop point;
 - red recorded before the fix, green on the same check after, the repo's checks passing;
 - decisions listed; nothing outside the ticket's scope.

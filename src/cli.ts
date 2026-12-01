@@ -7,9 +7,12 @@ import { loadConfig, oldConfigProblem } from "./config/load.js";
 import { runEnvCli } from "./env/cli.js";
 import { runEvalsCli } from "./evals/cli.js";
 import { runInstallCli } from "./install/cli.js";
+import { runHeavyCli, runMachineCli } from "./machine/cli.js";
+import { runReapCli } from "./reap/cli.js";
 import type { FetchLike } from "./receipts/github.js";
 import { renderSummary, runReceiptsCheck } from "./receipts/run.js";
 import { runVerifyCli } from "./receipts/verify/cli.js";
+import { runServeCli } from "./serve/cli.js";
 import { runShipCli } from "./ship/cli.js";
 
 export interface CliIo {
@@ -33,6 +36,13 @@ const USAGE = [
   "       istack climb ladder|run|council-score ...",
   "       istack evals list|check|run|baseline|compare ...",
   "       istack install|uninstall --host claude|codex|cursor|all ...",
+  "       istack machine check [--json] [--interval 5]",
+  "       istack machine sample [--json] [--quiet] | machine status [--json]",
+  "       istack machine install [--dry-run] [--force] [--istack path] [--node path]",
+  "       istack machine uninstall [--dry-run]",
+  "       istack reap [--json] [--dry-run] [--quiet]",
+  "       istack heavy [--slots N] [--wait-max 30m] [--no-background] -- <cmd...>",
+  "       istack serve --port N|--lease <name> [--ttl 24h|--keep] -- <cmd> | serve list|stop|extend",
 ].join("\n");
 
 /** Returns the process exit code. */
@@ -47,6 +57,10 @@ export async function runCli(args: string[], io: CliIo): Promise<number> {
   if (group === "climb") return runClimbCli(args.slice(1), io);
   if (group === "evals") return runEvalsCli(args.slice(1), io);
   if (group === "install" || group === "uninstall") return runInstallCli(args, io);
+  if (group === "machine") return runMachineCli(args.slice(1), io);
+  if (group === "heavy") return runHeavyCli(args.slice(1), io);
+  if (group === "serve") return runServeCli(args.slice(1), io);
+  if (group === "reap") return runReapCli(args.slice(1), io);
   io.err(USAGE);
   return 2;
 }

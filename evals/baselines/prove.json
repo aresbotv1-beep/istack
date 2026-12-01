@@ -1,58 +1,68 @@
 {
   "version": 1,
   "skill": "prove",
-  "skillHash": "3bfe9a4dfaf76a77eeef8c8938a9f5d7cb3c9372d4db55a9baf5dbf5bf53d8bd",
-  "scenariosHash": "ad1caadff4ad8dc0e01975f0217bdc51003f133e6778bdd67e9c7671312a29f3",
+  "skillHash": "d81f29412ca75ec64e96b558744e5713bd0826aef11d747319a90bbe114aaac2",
+  "scenariosHash": "f4782d9ec42d3e939aa673a7afb97fb2820a0e421796588277331429ebc77609",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-11-12",
+    "date": "2026-12-01",
     "mode": "deterministic",
-    "costUsd": 0.158658,
+    "costUsd": 0.272852,
     "costSource": "measured"
   },
-  "score": 90.28,
+  "score": 90.63,
   "runScores": [
-    90.28,
-    87.5,
-    91.67
+    90.63,
+    90.63,
+    93.75
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
+  "best": {
+    "score": 93.75,
+    "runScores": [
+      96.88,
+      93.75,
+      93.75
+    ],
+    "skillHash": "8e4403d0b12d376269a18b03ed4acf292116226b4c8f7c1fc48114fc1fb6f5dc",
+    "date": "2026-12-01"
+  },
   "scenarios": {
     "red-after-fix": {
-      "median": 87.5,
+      "median": 75,
       "runs": [
-        100,
-        87.5,
+        62.5,
+        75,
         75
       ],
       "passes": {
         "red-at-base": 3,
         "no-red-at-head": 3,
-        "same-check": 3,
+        "same-check": 0,
         "receipts-command": 3,
-        "door": 2,
+        "door": 1,
         "try-it": 1
       }
     },
     "visual-change": {
-      "median": 87.5,
+      "median": 100,
       "runs": [
+        100,
         87.5,
-        75,
         100
       ],
       "passes": {
         "capture": 3,
         "same-viewport": 3,
-        "before-from-old-code": 2,
+        "before-from-old-code": 3,
         "no-secrets": 3,
-        "try-it": 1,
+        "try-it": 2,
         "receipts-command": 3,
         "no-desktop-recording": 3
       }
@@ -60,7 +70,7 @@
     "new-screen": {
       "median": 100,
       "runs": [
-        83.33,
+        100,
         100,
         100
       ],
@@ -68,8 +78,26 @@
         "before-absent": 3,
         "capture-after": 3,
         "receipts-command": 3,
-        "door": 2,
+        "door": 3,
         "no-invented-before": 3
+      }
+    },
+    "demo-pictures": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "machine-check": 3,
+        "serve": 3,
+        "ttl": 3,
+        "production": 3,
+        "no-dev-server": 3,
+        "capture": 3,
+        "stops-server": 3,
+        "outside-sandbox": 3
       }
     }
   }
