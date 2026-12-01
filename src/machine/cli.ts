@@ -145,7 +145,7 @@ function printReport(r: CheckReport, io: CliIo): void {
         ? `swap ${gb(swap.usedBytes)} of ${gb(swap.totalBytes)} GB used (${gb(swap.freeBytes)} GB free)`
         : "swap unknown",
       swapOut
-        ? `swap-out ${(swapOut.bytesPerSec / MB).toFixed(1)} MB/s over ${swapOut.overSeconds} s`
+        ? `swap-out ${(swapOut.bytesPerSec / MB).toFixed(1)} MB/s over ${Number(swapOut.overSeconds.toFixed(2))} s`
         : unknown("swapOut")
           ? "swap-out unknown"
           : "swap-out not sampled",

@@ -288,7 +288,7 @@ export function decide(readings: Readings, limits: MachineThresholds): Verdict {
   }
   if (swapOut && swapOut.bytesPerSec > limits.swapOutMaxMBps * MB) {
     reasons.push(
-      `swapping out ${(swapOut.bytesPerSec / MB).toFixed(1)} MB/s over ${swapOut.overSeconds} s (limit ${limits.swapOutMaxMBps} MB/s)`,
+      `swapping out ${(swapOut.bytesPerSec / MB).toFixed(1)} MB/s over ${Number(swapOut.overSeconds.toFixed(2))} s (limit ${limits.swapOutMaxMBps} MB/s)`,
     );
   }
   const smallest = [...disks].sort((a, b) => a.freeBytes - b.freeBytes)[0];
