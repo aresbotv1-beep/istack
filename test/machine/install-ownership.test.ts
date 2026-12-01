@@ -141,46 +141,52 @@ describe("MG2-R15: a file istack did not write is never adopted", () => {
 });
 
 describe("MG2-R16: install and uninstall are serialized with the ownership record", () => {
-  it("an install by a second process during an uninstall never leaves a plist without its record", async () => {
-    const w = world();
-    await install(w);
-    let child: ChildProcess | undefined;
-    const r = await machine(w, ["uninstall"], {
-      // Runs after the plist was removed, right before the record is written.
-      beforeRecord: () => {
-        if (child) return;
-        child = spawn(process.execPath, [VITE_NODE, RUNNER], {
-          cwd: w.root,
-          env: {
-            ...process.env,
-            HOME: w.user,
-            ISTACK_HOME: w.home,
-            ISTACK_TEST_ARGV: JSON.stringify([
-              "machine",
-              "install",
-              "--istack",
-              w.istack,
-              "--node",
-              w.node,
-            ]),
-          },
-          stdio: "ignore",
-        });
-        const started = child;
-        cleanups.push(() => {
-          if (started.exitCode === null) started.kill("SIGKILL");
-        });
-        // Without a lock the second install finishes in here; with one it waits for us.
-        waitSync(() => started.exitCode !== null, 6_000);
-      },
-    });
-    expect(r.code).toBe(0);
-    expect(child).toBeDefined();
-    if (child && child.exitCode === null) await once(child, "exit");
-    expect(child?.exitCode).toBe(0);
-    expect(existsSync(w.path)).toBe(true);
-    expect(recorded(w)).toBe(sha(w.path));
-  }, 60_000);
+  // The second install runs as a real process on the host platform, and only macOS installs
+  // LaunchAgents (Linux prints systemd units), so this race exists on macOS only.
+  it.skipIf(process.platform !== "darwin")(
+    "an install by a second process during an uninstall never leaves a plist without its record",
+    async () => {
+      const w = world();
+      await install(w);
+      let child: ChildProcess | undefined;
+      const r = await machine(w, ["uninstall"], {
+        // Runs after the plist was removed, right before the record is written.
+        beforeRecord: () => {
+          if (child) return;
+          child = spawn(process.execPath, [VITE_NODE, RUNNER], {
+            cwd: w.root,
+            env: {
+              ...process.env,
+              HOME: w.user,
+              ISTACK_HOME: w.home,
+              ISTACK_TEST_ARGV: JSON.stringify([
+                "machine",
+                "install",
+                "--istack",
+                w.istack,
+                "--node",
+                w.node,
+              ]),
+            },
+            stdio: "ignore",
+          });
+          const started = child;
+          cleanups.push(() => {
+            if (started.exitCode === null) started.kill("SIGKILL");
+          });
+          // Without a lock the second install finishes in here; with one it waits for us.
+          waitSync(() => started.exitCode !== null, 6_000);
+        },
+      });
+      expect(r.code).toBe(0);
+      expect(child).toBeDefined();
+      if (child && child.exitCode === null) await once(child, "exit");
+      expect(child?.exitCode).toBe(0);
+      expect(existsSync(w.path)).toBe(true);
+      expect(recorded(w)).toBe(sha(w.path));
+    },
+    60_000,
+  );
 });
 
 describe("MG2-R17: a failure after the move-aside puts the old plist back", () => {
