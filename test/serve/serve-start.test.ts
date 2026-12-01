@@ -232,6 +232,57 @@ describe("istack serve start", () => {
     expect(ports.leases[0].ports.web).toBe(first.port);
   });
 
+  it("refuses a lease when any of its ports is now gated, not only the one asked for", () => {
+    const config = [
+      "version: 1",
+      "owner: Sam",
+      "profile: solo",
+      "checks:",
+      "  - name: test",
+      "    run: npm test",
+      "env:",
+      "  ports:",
+      "    from: 47700",
+      "    to: 47799",
+      "    names: [web, api]",
+      "",
+    ].join("\n");
+    const { a } = scratchRepo({ "istack.yaml": config });
+    expect(envUp({ cwd: a, exec: realExec, install: false, db: false }).ok).toBe(true);
+    const api = leasedPort({ cwd: a, name: "api" });
+    expect(api.ok).toBe(true);
+    if (!api.ok) return;
+    writeFileSync(
+      join(a, "istack.yaml"),
+      `${config}ownershipGates:\n  - resource: port ${api.port}\n    owner: Sam\n    rule: shared\n`,
+    );
+    const web = leasedPort({ cwd: a, name: "web" });
+    expect(web.ok).toBe(false);
+    if (!web.ok) expect(web.reason).toContain(`port ${api.port}`);
+  });
+
+  it("never treats an inherited property name as a leased port", () => {
+    const config = [
+      "version: 1",
+      "owner: Sam",
+      "profile: solo",
+      "checks:",
+      "  - name: test",
+      "    run: npm test",
+      "env:",
+      "  ports:",
+      "    from: 47800",
+      "    to: 47899",
+      "    names: [web, constructor]",
+      "",
+    ].join("\n");
+    const { a } = scratchRepo({ "istack.yaml": config.replace("[web, constructor]", "[web]") });
+    expect(envUp({ cwd: a, exec: realExec, install: false, db: false }).ok).toBe(true);
+    writeFileSync(join(a, "istack.yaml"), config);
+    const r = leasedPort({ cwd: a, name: "constructor" });
+    expect(r.ok).toBe(false);
+  });
+
   it("refuses a lease outside a changed port range, without touching it", () => {
     const config = (from: number, to: number) =>
       [

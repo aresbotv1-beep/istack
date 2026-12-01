@@ -101,23 +101,28 @@ export function leasedPort(input: {
   if (!lease) {
     return { ok: false, reason: `this worktree has no port lease yet; run istack env up first` };
   }
-  const port = lease.ports[input.name];
-  if (port === undefined) {
+  // Own properties only, so a name like "constructor" can never read an inherited value.
+  const port = Object.hasOwn(lease.ports, input.name) ? lease.ports[input.name] : undefined;
+  if (!Number.isInteger(port)) {
     return { ok: false, reason: `this worktree's lease has no ${input.name} port; ${fix}` };
   }
-  if (port < env.ports.from || port > env.ports.to) {
-    return {
-      ok: false,
-      reason: `this worktree's ${input.name} lease uses port ${port}, outside env.ports ${env.ports.from}-${env.ports.to}; ${fix}`,
-    };
+  // The whole lease must still be valid: env files set every leased port, so a gated or
+  // out-of-range port anywhere in it would reach the server too.
+  for (const [name, p] of Object.entries(lease.ports)) {
+    if (p < env.ports.from || p > env.ports.to) {
+      return {
+        ok: false,
+        reason: `this worktree's ${name} lease uses port ${p}, outside env.ports ${env.ports.from}-${env.ports.to}; ${fix}`,
+      };
+    }
+    if (reserved.includes(p)) {
+      return {
+        ok: false,
+        reason: `this worktree's ${name} lease uses port ${p}, which an ownership gate now reserves; ${fix}`,
+      };
+    }
   }
-  if (reserved.includes(port)) {
-    return {
-      ok: false,
-      reason: `this worktree's ${input.name} lease uses port ${port}, which an ownership gate now reserves; ${fix}`,
-    };
-  }
-  return { ok: true, port, worktree: root };
+  return { ok: true, port: port as number, worktree: root };
 }
 
 // ---------------------------------------------------------------- start
