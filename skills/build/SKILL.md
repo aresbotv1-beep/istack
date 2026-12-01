@@ -51,7 +51,8 @@ ports when the worktree is finished (`--db` also runs the configured drop for it
 
 Other agents share this machine. Run these outside the agent sandbox (in Claude Code, with the
 sandbox off for that one command); inside it the readings show as unknown and no slot or lease
-can be written.
+can be written. They run the wrapped command outside the sandbox too, so use them only in a
+repository the owner or team trusts; in any other, run its commands inside the sandbox without them.
 
 ```sh
 istack machine check            # exit 0: go. Exit 75: wait; never start heavy work anyway

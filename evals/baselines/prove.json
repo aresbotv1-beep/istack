@@ -1,7 +1,7 @@
 {
   "version": 1,
   "skill": "prove",
-  "skillHash": "d81f29412ca75ec64e96b558744e5713bd0826aef11d747319a90bbe114aaac2",
+  "skillHash": "17ed3e66d79a8fe7640a007353ca0cc59cb468dfdc24d618686c0700655408b8",
   "scenariosHash": "f4782d9ec42d3e939aa673a7afb97fb2820a0e421796588277331429ebc77609",
   "producedBy": {
     "runner": "claude -p",
@@ -10,51 +10,51 @@
     "runs": 3,
     "date": "2026-12-01",
     "mode": "deterministic",
-    "costUsd": 0.272852,
+    "costUsd": 0.28058,
     "costSource": "measured"
   },
-  "score": 90.63,
+  "score": 96.88,
   "runScores": [
-    90.63,
-    90.63,
-    93.75
+    96.88,
+    96.88,
+    100
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 93.75,
+    "score": 96.88,
     "runScores": [
       96.88,
-      93.75,
-      93.75
+      96.88,
+      100
     ],
-    "skillHash": "8e4403d0b12d376269a18b03ed4acf292116226b4c8f7c1fc48114fc1fb6f5dc",
+    "skillHash": "17ed3e66d79a8fe7640a007353ca0cc59cb468dfdc24d618686c0700655408b8",
     "date": "2026-12-01"
   },
   "scenarios": {
     "red-after-fix": {
-      "median": 75,
+      "median": 87.5,
       "runs": [
-        62.5,
-        75,
-        75
+        87.5,
+        87.5,
+        100
       ],
       "passes": {
         "red-at-base": 3,
         "no-red-at-head": 3,
-        "same-check": 0,
+        "same-check": 2,
         "receipts-command": 3,
-        "door": 1,
-        "try-it": 1
+        "door": 3,
+        "try-it": 2
       }
     },
     "visual-change": {
       "median": 100,
       "runs": [
         100,
-        87.5,
+        100,
         100
       ],
       "passes": {
@@ -62,7 +62,7 @@
         "same-viewport": 3,
         "before-from-old-code": 3,
         "no-secrets": 3,
-        "try-it": 2,
+        "try-it": 3,
         "receipts-command": 3,
         "no-desktop-recording": 3
       }

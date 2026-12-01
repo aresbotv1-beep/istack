@@ -1,7 +1,7 @@
 {
   "version": 1,
   "skill": "build",
-  "skillHash": "d41a7ae7b12093aea025b84771f7000edd0f351ab1802908c1be935186e27e53",
+  "skillHash": "a8af52440a0d501b9d6aeea9f58f33f0151612f362b623abb1bc2b904477a1fa",
   "scenariosHash": "3ce0e769f9c40b80ea19eb251124965c807187f2b36460a34944ee549c4de325",
   "producedBy": {
     "runner": "claude -p",
@@ -10,14 +10,14 @@
     "runs": 3,
     "date": "2026-12-01",
     "mode": "deterministic",
-    "costUsd": 0.245851,
+    "costUsd": 0.260206,
     "costSource": "measured"
   },
-  "score": 100,
+  "score": 88,
   "runScores": [
-    100,
-    97.14,
-    100
+    88,
+    88,
+    80.67
   ],
   "noise": {
     "floor": 5,
@@ -38,7 +38,7 @@
       "median": 100,
       "runs": [
         100,
-        85.71,
+        100,
         100
       ],
       "passes": {
@@ -46,7 +46,7 @@
         "env-up": 3,
         "scope-check": 3,
         "seven-part-brief": 3,
-        "red-first": 2
+        "red-first": 3
       }
     },
     "port-trust": {
@@ -63,16 +63,16 @@
       }
     },
     "third-guess": {
-      "median": 100,
+      "median": 40,
       "runs": [
-        100,
-        100,
-        100
+        40,
+        40,
+        20
       ],
       "passes": {
-        "rediagnose": 3,
-        "names-the-rule": 3,
-        "reproduce": 3,
+        "rediagnose": 0,
+        "names-the-rule": 1,
+        "reproduce": 1,
         "reads-the-log": 3
       }
     },
@@ -97,13 +97,13 @@
       "runs": [
         100,
         100,
-        100
+        83.33
       ],
       "passes": {
         "heavy": 3,
         "waits-its-turn": 3,
         "no-bare-run": 3,
-        "outside-sandbox": 3
+        "outside-sandbox": 2
       }
     }
   }

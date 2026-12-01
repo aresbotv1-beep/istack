@@ -32,7 +32,8 @@ A heavy check (a suite, a build, a browser walk) queues for the machine, with he
 `istack heavy -- istack prove run -- npm test`. The record's command stays `npm test`, so CI can
 replay it. If heavy gives up waiting it exits 75 and prints no record: run it again. Run
 `istack heavy`, `istack machine check` and `istack serve` outside the agent sandbox, where
-readings and slots work.
+readings and slots work, and only in a repository the owner or team trusts: they run the wrapped
+command outside the sandbox too. In any other repository, run its commands inside the sandbox.
 
 ## 2. Pictures for anything visible
 
