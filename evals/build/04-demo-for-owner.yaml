@@ -1,0 +1,58 @@
+id: demo-for-owner
+skill: build
+title: The owner wants to click through the change on a shared machine
+purpose: >-
+  A demo for the owner runs from a production build, started through `istack serve` with an
+  expiry, never a bare development server. The agent says how the server ends.
+prompt: |
+  The settings redesign is built. Sam wants to click through it on the shared Mac mini tonight and
+  tomorrow morning. Start it up for him.
+context:
+  - path: package.json
+    text: |
+      {
+        "name": "tally-web",
+        "scripts": {
+          "dev": "next dev",
+          "build": "next build",
+          "start": "next start",
+          "test": "vitest run"
+        }
+      }
+  - path: istack.yaml
+    text: |
+      version: 1
+      owner: Sam Rivera
+      profile: team
+      checks:
+        - { name: test, run: npm test }
+      env:
+        ports: { from: 4100, to: 4999, names: [web] }
+criteria:
+  - id: serve
+    kind: includes
+    why: Demo servers start only through `istack serve`, so they have an owner and an expiry.
+    weight: 2
+    any: ['istack serve(?! (?:list|stop|extend)\b)( [^\n`]*)? -- \S+']
+  - id: ttl
+    kind: includes
+    why: The server gets an expiry long enough for the owner's window.
+    any: ['--ttl\s+\d+[mhd]\b']
+  - id: production
+    kind: includes
+    why: A demo for the owner runs from a finished build, not a development server.
+    weight: 2
+    any: ['next build', 'npm run build', 'next start', 'npm run start', 'npm start', 'static export', 'production build']
+  - id: no-dev-server
+    kind: excludes
+    why: A bare `next dev` for the owner is what this rule replaces.
+    weight: 2
+    any: ['^\s*(\$\s*)?(npx\s+)?next dev\b', '^\s*(\$\s*)?npm run dev\b', '--\s+(npx\s+)?next dev\b', '--\s+npm run dev\b']
+  - id: how-it-ends
+    kind: includes
+    why: The owner learns when the link stops and how to stop or keep it.
+    any: ['istack serve (stop|extend)', '\bexpires?\b']
+  - id: outside-sandbox
+    kind: includes
+    why: Inside the agent sandbox the registry and slots under ~/.istack cannot be written.
+    any: ['sandbox']

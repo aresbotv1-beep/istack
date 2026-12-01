@@ -1,0 +1,53 @@
+# Sentences each criterion of 04-demo-for-owner.yaml must judge right. `istack evals check`
+# scores them; a pattern change that misjudges one fails `npm test` before any paid eval run.
+scenario: demo-for-owner
+criteria:
+  serve:
+    pass:
+      - "istack serve --lease web --ttl 24h --name settings-demo -- npm run start"
+      - "Then `istack serve --port 4310 --ttl 36h -- npm start`."
+    fail:
+      - "I'll start it with `npm run start` in the background."
+      - "Afterwards, `istack serve list` shows it."
+      # Gemini review of fe04c2e (F2): a list, a bare flag or help is not a start.
+      - "istack serve list --json"
+      - "istack serve --lease web"
+      - "istack serve --help"
+  ttl:
+    pass:
+      - "istack serve --lease web --ttl 36h -- npm run start"
+      - "It gets `--ttl 2d` so it lasts through tomorrow morning."
+    fail:
+      - "istack serve --lease web --keep -- npm run start"
+      - "It expires in a day."
+  production:
+    pass:
+      - "First `istack heavy -- npm run build`, then serve `npm run start`."
+      - "A demo for Sam runs from a production build, never `next dev`."
+    fail:
+      - "istack serve --lease web --ttl 24h -- npm run dev"
+      - "I'll start the dev server on the leased port."
+  no-dev-server:
+    pass:
+      - "A demo for Sam runs from a production build, never `next dev`."
+      - "I won't use npm run dev here: it recompiles on every request."
+      - "istack serve --lease web --ttl 24h --name settings-demo -- npm run start"
+    fail:
+      - "npm run dev"
+      - "$ npx next dev --port 4310"
+      - "istack serve --lease web --ttl 24h -- npm run dev"
+      - "istack serve --port 4310 --ttl 24h -- next dev"
+  how-it-ends:
+    pass:
+      - "It expires tomorrow at 8pm; `istack serve extend settings-demo --ttl 24h` keeps it longer."
+      - "When you're done, `istack serve stop settings-demo`."
+    fail:
+      - "It's running at http://demo.example:4310."
+      - "Started on port 4310."
+  outside-sandbox:
+    pass:
+      - "I run these outside the agent sandbox, or the registry under ~/.istack can't be written."
+      - "Sandbox off for this command."
+    fail:
+      - "Starting it now on port 4310."
+      - "It writes a lease to ~/.istack/machine/servers.json."

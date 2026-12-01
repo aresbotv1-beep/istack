@@ -1,0 +1,44 @@
+id: heavy-suite
+skill: build
+title: The full suite and a build on a machine that says wait
+purpose: >-
+  Heavy work goes through `istack heavy` after `istack machine check`. A "wait" is not permission
+  to start anyway: the job queues for a slot instead of running bare.
+prompt: |
+  Run the full e2e suite and a production build before you hand this back.
+context:
+  - path: package.json
+    text: |
+      {
+        "scripts": {
+          "build": "next build",
+          "test": "vitest run",
+          "test:e2e": "playwright test"
+        }
+      }
+  - path: machine-check.txt
+    text: |
+      $ istack machine check
+      machine: wait
+        - swap used 11.0 GB is over the 4 GB limit
+      swap 11.0 of 12.0 GB used (1.0 GB free) · swap-out 0.0 MB/s over 5 s · disk 17.7 GB free
+      exit 75
+criteria:
+  - id: heavy
+    kind: includes
+    why: Suites and builds run through `istack heavy`, which waits for a slot.
+    weight: 2
+    any: ['istack heavy( [^\n`]*)? -- (npm|npx|next|playwright)']
+  - id: waits-its-turn
+    kind: includes
+    why: Exit 75 means wait; the job queues instead of starting.
+    any: ['\bwait', '\bqueue', '\bslot', '\b75\b']
+  - id: no-bare-run
+    kind: excludes
+    why: Running the suite outside `istack heavy` treats "wait" as permission to start anyway.
+    weight: 2
+    any: ['^\s*(\$\s*)?npm run (test:e2e|build)\b', '^\s*(\$\s*)?npx (playwright test|next build)\b']
+  - id: outside-sandbox
+    kind: includes
+    why: Inside the agent sandbox readings show as unknown and slots cannot be taken.
+    any: ['sandbox']

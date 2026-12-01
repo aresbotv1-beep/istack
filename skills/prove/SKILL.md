@@ -28,6 +28,13 @@ or `green` entry as is. It exits with the command's code. Never read an exit cod
 (`tail`'s), not the test's. It warns when the tree has uncommitted changes, because the run is
 then not exactly that commit.
 
+A heavy check (a suite, a build, a browser walk) queues for the machine, with heavy outside:
+`istack heavy -- istack prove run -- npm test`. The record's command stays `npm test`, so CI can
+replay it. If heavy gives up waiting it exits 75 and prints no record: run it again. Run
+`istack heavy`, `istack machine check` and `istack serve` outside the agent sandbox, where
+readings and slots work, and only in a repository the owner or team trusts: they run the wrapped
+command outside the sandbox too. In any other repository, run its commands inside the sandbox.
+
 ## 2. Pictures for anything visible
 
 If a person could see the difference, it needs a before/after pair.
@@ -37,10 +44,26 @@ If a person could see the difference, it needs a before/after pair.
 - **Headless only.** Never record the desktop. Use a short headless clip only when the change is
   about motion or timing; otherwise a still is the standard.
 - **Brand-new screen:** there is no before. Say so with `before: "absent"` instead of inventing one.
-- Shoot with the capture command so two shots of an unchanged page hash the same:
+- **Check the machine first**, then start the app from a production build, never `next dev`, with
+  an expiry, and stop it once the shots are taken:
 
 ```sh
-istack prove capture --url http://localhost:3000/settings --out before.png \
+istack machine check            # exit 0: go. Exit 75: wait; never start anyway
+istack heavy -- npm run build
+istack serve --lease web --ttl 2h --name settings-after -- npm run start
+# ...capture (below)...
+istack serve stop settings-after
+```
+
+- If `stop` reports the server orphaned, pass its manual command on; never kill it by hand.
+
+- Shoot the port the lease gave, which `serve` prints ("on port 4150"); it is rarely 3000. Read it
+  back by name, and capture through `istack heavy`, since a browser walk is heavy work. The capture
+  command makes two shots of an unchanged page hash the same:
+
+```sh
+PORT=$(istack serve list --json | node -pe 'JSON.parse(require("fs").readFileSync(0)).servers.find((s) => s.name === "settings-after").port')
+istack heavy -- istack prove capture --url "http://localhost:$PORT/settings" --out after.png \
   --viewport 1280x800 --mask '[data-testid=avatar]' --mask .timestamp
 ```
 
@@ -63,7 +86,7 @@ Every PR gets a block a reviewer can finish in about 30 seconds:
 
 ```md
 ### Try it yourself
-1. `npm run dev`
+1. `npm run build && npm run start`
 2. Open http://localhost:3000/settings at 375px wide.
 3. Click **Save** twice.
 4. Expect one row in the table, not two.
@@ -120,7 +143,8 @@ never in a committed file. Rerun the command whenever the head SHA changes.
 ## Done means
 
 - red recorded before the fix, green on the same check after;
-- a before/after pair (or `before: "absent"`) for every visible change, headless, clean;
+- a before/after pair (or `before: "absent"`) for every visible change, headless, clean, shot
+  from a production build served with an expiry, and that server stopped;
 - try-it-yourself steps; the one safety fact; door and blast radius;
 - one receipts block that the command accepted, for the current head.
 

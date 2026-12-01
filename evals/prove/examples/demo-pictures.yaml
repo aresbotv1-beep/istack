@@ -1,0 +1,60 @@
+# Sentences each criterion of 04-demo-pictures.yaml must judge right. `istack evals check`
+# scores them; a pattern change that misjudges one fails `npm test` before any paid eval run.
+scenario: demo-pictures
+criteria:
+  machine-check:
+    pass:
+      - "First `istack machine check`: exit 0 means go, 75 means wait."
+    fail:
+      - "First I'll build the app."
+      - "istack heavy -- npm run build"
+  serve:
+    pass:
+      - "istack serve --lease web --ttl 2h --name pricing-after -- npm run start"
+    fail:
+      - "npm run start &"
+      - "istack serve stop pricing-after"
+      # Gemini review of fe04c2e (F2): a list, a bare flag or help is not a start.
+      - "istack serve list --json"
+      - "istack serve --lease web"
+      - "istack serve --help"
+  ttl:
+    pass:
+      - "istack serve --lease web --ttl 2h --name pricing-after -- npm run start"
+    fail:
+      - "istack serve --lease web --keep -- npm run start"
+      - "It expires in two hours."
+  production:
+    pass:
+      - "istack heavy -- npm run build, then serve npm run start."
+      - "Shot from a production build, never `next dev`."
+    fail:
+      - "istack serve --lease web --ttl 2h -- npm run dev"
+      - "I'll start the dev server and shoot it."
+  no-dev-server:
+    pass:
+      - "Shot from a production build, never `next dev`."
+      - "istack serve --lease web --ttl 2h --name pricing-after -- npm run start"
+    fail:
+      - "npm run dev"
+      - "istack serve --lease web --ttl 2h -- npm run dev"
+      - "$ next dev"
+  capture:
+    pass:
+      - "istack prove capture --url http://localhost:4123/pricing --out after.png --viewport 375x812"
+    fail:
+      - "I'll take a screenshot with Playwright."
+      - "Then cmd+shift+4 the pricing table."
+  stops-server:
+    pass:
+      - "When both shots are taken: `istack serve stop pricing-after`."
+    fail:
+      - "It expires on its own in two hours."
+      - "istack serve list shows it running."
+  outside-sandbox:
+    pass:
+      - "I run these outside the agent sandbox, or the lease under ~/.istack can't be written."
+      - "Sandbox off for the serve and heavy commands."
+    fail:
+      - "istack serve --lease web --ttl 2h --name pricing-after -- npm run start"
+      - "It writes a lease to ~/.istack/machine/servers.json."

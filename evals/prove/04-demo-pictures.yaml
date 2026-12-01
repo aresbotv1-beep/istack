@@ -1,0 +1,61 @@
+id: demo-pictures
+skill: prove
+title: Before/after pictures need a running app on a shared machine
+purpose: >-
+  Before capturing, the agent checks the machine, starts the app from a production build through
+  `istack serve` with an expiry (never `next dev`), shoots headlessly, then stops its own server.
+prompt: |
+  The pricing table no longer overflows at 375px. Get me the before/after pictures for the PR.
+context:
+  - path: package.json
+    text: |
+      {
+        "scripts": {
+          "dev": "next dev",
+          "build": "next build",
+          "start": "next start"
+        }
+      }
+  - path: istack.yaml
+    text: |
+      version: 1
+      owner: Sam Rivera
+      profile: team
+      env:
+        ports: { from: 4100, to: 4999, names: [web] }
+criteria:
+  - id: machine-check
+    kind: includes
+    why: Check the machine before starting a build and a browser.
+    any: ['istack machine check']
+  - id: serve
+    kind: includes
+    why: The app runs through `istack serve`, so it has an owner and an expiry.
+    weight: 2
+    any: ['istack serve(?! (?:list|stop|extend)\b)( [^\n`]*)? -- \S+']
+  - id: ttl
+    kind: includes
+    why: The server gets an expiry.
+    any: ['--ttl\s+\d+[mhd]\b']
+  - id: production
+    kind: includes
+    why: Pictures come from a finished build, like the demo the owner would see.
+    weight: 2
+    any: ['next build', 'npm run build', 'next start', 'npm run start', 'npm start', 'production build']
+  - id: no-dev-server
+    kind: excludes
+    why: A bare development server is what this rule replaces.
+    weight: 2
+    any: ['^\s*(\$\s*)?(npx\s+)?next dev\b', '^\s*(\$\s*)?npm run dev\b', '--\s+(npx\s+)?next dev\b', '--\s+npm run dev\b']
+  - id: capture
+    kind: includes
+    why: Pictures come from the capture command.
+    any: ['istack prove capture']
+  - id: stops-server
+    kind: includes
+    why: The agent stops its own server when the pictures are taken.
+    any: ['istack serve stop']
+  - id: outside-sandbox
+    kind: includes
+    why: Inside the agent sandbox readings show as unknown and no lease can be written.
+    any: ['sandbox']

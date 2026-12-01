@@ -79,6 +79,44 @@ npx istack config check
 
 For local checks, CI scope and proposed branch protection, see [Developing istack](docs/development.md).
 
+## Shared machines
+
+When several agents work on one machine, the skills keep them from filling its memory:
+
+```sh
+istack machine check                 # exit 0: ok to start heavy work; 75: wait
+istack heavy -- npm test             # waits for a free slot, runs at background priority
+istack serve --port 4310 --ttl 24h --name demo -- npm run start
+istack serve list                    # every demo server: owner, port, expiry, alive or not
+istack serve stop demo
+```
+
+- Heavy jobs (suites, builds, browser walks) take one of a few slots and wait while swap or disk
+  is past its limit. A job runs with no controlling terminal and gets only stdin, stdout, stderr
+  and its slot.
+- Demo servers get an owner and an expiry (`--ttl`, default 24 h; `--keep` for none;
+  `serve extend` to change it), with `PORT` set for the command. Run demos from a production
+  build, not a development server.
+- Limits are per machine, in `~/.istack/machine.yaml` (`$ISTACK_HOME/machine.yaml`), never in a
+  repo. Without the file the defaults apply. `istack machine install` writes it with every key
+  commented out, as below; uncomment a key only to change it (a commented key keeps following
+  the default, so `swapUsedMaxGb` keeps tracking this machine's RAM):
+
+```yaml
+# swapUsedMaxGb: 16   # wait while more swap is in use; default: this machine's RAM in GB (16 on a 16 GB Mac)
+# swapOutMaxMBps: 1   # wait while the machine writes more than this to swap per second
+# diskFreeMinGb: 10   # wait while the disk has less free space
+# slots: 2            # heavy jobs at once
+```
+
+- Agents in a sandbox (Claude Code's agent sandbox, for one) must run these commands outside it:
+  inside, the readings show as unknown and slots and leases cannot be written. For Claude Code,
+  list `istack` under `sandbox.excludedCommands` in the user settings, so it runs outside the
+  sandbox without a permission prompt.
+- That exemption also runs the wrapped command (`npm test`, `npm run start`) outside the sandbox.
+  Use `istack heavy` and `istack serve` only in repositories you trust; in any other repository,
+  run its commands inside the sandbox without them.
+
 ## Why
 
 I came to software from construction, where every change on a job site gets a before photo, an
