@@ -114,15 +114,52 @@ export function sessionLookupProblem(): string | undefined {
   return problem;
 }
 
-/** One Linux /proc/<pid>/stat: session (field 6) and start time (field 22, clock ticks). */
-function linuxStat(text: string): { sid: number; startTicks: number } | undefined {
+/**
+ * One Linux /proc/<pid>/stat: state (field 3), session (field 6) and start time (field 22, clock
+ * ticks).
+ */
+function linuxStat(text: string): { state: string; sid: number; startTicks: number } | undefined {
   const close = text.lastIndexOf(")");
   if (close < 0) return undefined;
   const rest = text.slice(close + 2).split(" ");
   if (rest.length < 20) return undefined;
+  const state = rest[0] as string;
   const sid = Number(rest[3]);
   const startTicks = Number(rest[19]);
-  return Number.isSafeInteger(sid) && Number.isFinite(startTicks) ? { sid, startTicks } : undefined;
+  return Number.isSafeInteger(sid) && Number.isFinite(startTicks)
+    ? { state, sid, startTicks }
+    : undefined;
+}
+
+/** Process states that hold nothing: a zombie (finished, not yet reaped) or a dead process. */
+const GONE = /^[ZX]/;
+
+/**
+ * The start time (clock ticks) of the process behind one /proc/<pid>/stat line when it counts as
+ * a member of session `sid`, or undefined when it does not. A zombie (Z) or dead (X) process is
+ * not a member: its work is done, it only waits for its parent to reap it.
+ */
+export function linuxMemberStart(text: string, sid: number): number | undefined {
+  const stat = linuxStat(text);
+  if (!stat || stat.sid !== sid || GONE.test(stat.state)) return undefined;
+  return stat.startTicks;
+}
+
+/**
+ * macOS: the pids in `ps -A -o pid=,stat=,lstart=` output that started at or after `floor` (ms),
+ * or whose start time does not parse. Zombies (stat Z) are left out, as on Linux. getsid(2) on
+ * macOS already fails with ESRCH for a zombie (checked on macOS 26), so the session lookup would
+ * drop them anyway; filtering here does not depend on that.
+ */
+export function psRecent(out: string, floor: number): number[] {
+  const recent: number[] = [];
+  for (const line of out.split("\n")) {
+    const m = /^\s*(\d+)\s+(\S+)\s+(.+?)\s*$/.exec(line);
+    if (!m || GONE.test(m[2] as string)) continue;
+    const started = Date.parse(m[3] as string);
+    if (!Number.isFinite(started) || started >= floor) recent.push(Number(m[1]));
+  }
+  return recent;
 }
 
 /** This process's own session id, or undefined when it cannot be read. */
@@ -149,20 +186,14 @@ export function sessionMembers(sid: number, since: Date): number[] | undefined {
   if (process.platform === "linux") return linuxMembers(sid, floor);
   let out: string;
   try {
-    out = execFileSync("ps", ["-A", "-o", "pid=,lstart="], {
+    out = execFileSync("ps", ["-A", "-o", "pid=,stat=,lstart="], {
       encoding: "utf8",
       env: { ...process.env, LC_ALL: "C" },
     });
   } catch {
     return undefined;
   }
-  const recent: number[] = [];
-  for (const line of out.split("\n")) {
-    const m = /^\s*(\d+)\s+(.+?)\s*$/.exec(line);
-    if (!m) continue;
-    const started = Date.parse(m[2] as string);
-    if (!Number.isFinite(started) || started >= floor) recent.push(Number(m[1]));
-  }
+  const recent = psRecent(out, floor);
   const found = getsids(recent);
   if (!found) return undefined;
   return recent.filter((pid) => found.sids.get(pid) === sid);
@@ -193,14 +224,14 @@ function linuxMembers(sid: number, floor: number): number[] | undefined {
   }
   for (const name of names) {
     if (!/^\d+$/.test(name)) continue;
-    let stat: ReturnType<typeof linuxStat>;
+    let startTicks: number | undefined;
     try {
-      stat = linuxStat(readFileSync(`/proc/${name}/stat`, "utf8"));
+      startTicks = linuxMemberStart(readFileSync(`/proc/${name}/stat`, "utf8"), sid);
     } catch {
       continue; // exited while we looked
     }
-    if (!stat || stat.sid !== sid) continue;
-    if (bootMs + (stat.startTicks / ticks) * 1000 >= floor) members.push(Number(name));
+    if (startTicks === undefined) continue;
+    if (bootMs + (startTicks / ticks) * 1000 >= floor) members.push(Number(name));
   }
   return members;
 }
