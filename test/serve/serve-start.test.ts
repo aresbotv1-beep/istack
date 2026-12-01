@@ -3,6 +3,8 @@ import { createServer, type Server } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { envUp } from "../../src/env/actions.js";
+import { realExec } from "../../src/env/git.js";
 import { istackHome, machinePaths, readRegistry } from "../../src/serve/registry.js";
 import { extendServer, leasedPort, listServers, parseDuration } from "../../src/serve/service.js";
 import { scratchRepo } from "../env-helpers.js";
@@ -164,6 +166,11 @@ describe("istack serve start", () => {
     });
     const home = tempHome();
     homes.push({ home, cwd: a });
+    // serve --lease never takes a lease itself; env up does.
+    const none = leasedPort({ cwd: a, name: "api" });
+    expect(none.ok).toBe(false);
+    if (!none.ok) expect(none.reason).toContain("istack env up");
+    expect(envUp({ cwd: a, exec: realExec, install: false, db: false }).ok).toBe(true);
     const r = await serve(home, a, [
       "--name",
       "leased",
@@ -200,6 +207,7 @@ describe("istack serve start", () => {
       "",
     ].join("\n");
     const { a } = scratchRepo({ "istack.yaml": config });
+    expect(envUp({ cwd: a, exec: realExec, install: false, db: false }).ok).toBe(true);
     const first = leasedPort({ cwd: a, name: "web" });
     expect(first.ok).toBe(true);
     if (!first.ok) return;
@@ -217,6 +225,42 @@ describe("istack serve start", () => {
     expect(again.reason).toContain("istack env up");
     const still = leasedPort({ cwd: a, name: "web" });
     expect(still.ok).toBe(false);
+    // The registry still holds the original lease: nothing was replaced.
+    const ports = JSON.parse(
+      readFileSync(join(a, "..", "app", ".git", "istack", "ports.json"), "utf8"),
+    );
+    expect(ports.leases[0].ports.web).toBe(first.port);
+  });
+
+  it("refuses a lease outside a changed port range, without touching it", () => {
+    const config = (from: number, to: number) =>
+      [
+        "version: 1",
+        "owner: Sam",
+        "profile: solo",
+        "checks:",
+        "  - name: test",
+        "    run: npm test",
+        "env:",
+        "  ports:",
+        `    from: ${from}`,
+        `    to: ${to}`,
+        "    names: [web]",
+        "",
+      ].join("\n");
+    const { a } = scratchRepo({ "istack.yaml": config(47500, 47599) });
+    expect(envUp({ cwd: a, exec: realExec, install: false, db: false }).ok).toBe(true);
+    const first = leasedPort({ cwd: a, name: "web" });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    writeFileSync(join(a, "istack.yaml"), config(47600, 47699));
+    const moved = leasedPort({ cwd: a, name: "web" });
+    expect(moved.ok).toBe(false);
+    if (!moved.ok) expect(moved.reason).toContain("outside env.ports 47600-47699");
+    const ports = JSON.parse(
+      readFileSync(join(a, "..", "app", ".git", "istack", "ports.json"), "utf8"),
+    );
+    expect(ports.leases[0].ports.web).toBe(first.port);
   });
 
   it("rejects bad usage with exit 2", async () => {

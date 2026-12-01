@@ -5,7 +5,7 @@ import { loadConfig } from "../config/load.js";
 import { type EnvConfig, envSchema } from "../config/schema.js";
 import { gatedPorts } from "../env/actions.js";
 import { type Exec, realExec, registryPathFor, resolveWorktree } from "../env/git.js";
-import { allocatePorts, findLease } from "../env/ports.js";
+import { findLease } from "../env/ports.js";
 import { machineDirProblem } from "../machine/machine-dir.js";
 import {
   endpointAnswers,
@@ -93,27 +93,31 @@ export function leasedPort(input: {
       reason: `no env port named ${input.name}; env.ports.names has: ${env.ports.names.join(", ")}`,
     };
   }
-  // A lease whose port an ownership gate has reserved since is refused, not replaced here:
-  // replacing it would leave env files written by `istack env up` pointing at the old port.
-  const existing = findLease({ worktree: root, registryPath });
-  const gated = existing
-    ? Object.entries(existing.ports).find(([, port]) => reserved.includes(port))
-    : undefined;
-  if (gated) {
+  // Read-only: serve uses the lease `istack env up` made and never takes or replaces one, so the
+  // env files env up wrote can never drift from the lease (PR #15 review S2, S3).
+  const lease = findLease({ worktree: root, registryPath });
+  const fix =
+    "run istack env up for a fresh lease (it keeps an existing env file such as .env.local, so update its port keys or delete it first)";
+  if (!lease) {
+    return { ok: false, reason: `this worktree has no port lease yet; run istack env up first` };
+  }
+  const port = lease.ports[input.name];
+  if (port === undefined) {
+    return { ok: false, reason: `this worktree's lease has no ${input.name} port; ${fix}` };
+  }
+  if (port < env.ports.from || port > env.ports.to) {
     return {
       ok: false,
-      reason: `this worktree's ${gated[0]} lease uses port ${gated[1]}, which an ownership gate now reserves; run istack env up to take a new lease, then retry`,
+      reason: `this worktree's ${input.name} lease uses port ${port}, outside env.ports ${env.ports.from}-${env.ports.to}; ${fix}`,
     };
   }
-  const lease = allocatePorts({
-    worktree: root,
-    registryPath,
-    range: { from: env.ports.from, to: env.ports.to },
-    names: env.ports.names,
-    reserved,
-  });
-  if (!lease.ok) return lease;
-  return { ok: true, port: lease.ports[input.name] as number, worktree: root };
+  if (reserved.includes(port)) {
+    return {
+      ok: false,
+      reason: `this worktree's ${input.name} lease uses port ${port}, which an ownership gate now reserves; ${fix}`,
+    };
+  }
+  return { ok: true, port, worktree: root };
 }
 
 // ---------------------------------------------------------------- start
