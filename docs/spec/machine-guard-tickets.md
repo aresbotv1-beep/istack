@@ -379,6 +379,8 @@ Codex gpt-6.2-sol, plus a fresh-context Claude review of the whole run.
 - **Sandbox (Isaac, 2026-12-01, after the final review): "Exempt istack".** Claude Code's agent sandbox blocks the machine readings and the slot and lease files. At rollout, `istack` is added to Claude Code's `sandbox.excludedCommands` on the MacBook and the mini, so these commands run outside the sandbox with no prompt. That settings change is a rollout step with its own yes.
 - **Swap wait limit (Isaac, 2026-12-01): "Size of RAM".** On swap, `machine check` waits by default only when swap used is over the machine's RAM, or when it is actively swapping out. Free disk under its limit (10 GB by default) still makes it wait.
 
+- **Trusted repos only (Isaac, 2026-12-01, after the Codex security review on PR #15): "Trusted repos, ship".** Exempting istack from the sandbox also runs the wrapped repo command outside it, so the contract law and README limit `heavy` and `serve` to repositories the owner or team trusts. Follow-up: split istack so only the slot and lease broker runs outside the sandbox and the command itself stays inside.
+
 ## Challenges as asked
 
 - **C1. Home: build this into iStack (public repo), or as private scripts on the mini only?**

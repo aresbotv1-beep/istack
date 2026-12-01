@@ -113,6 +113,9 @@ istack serve stop demo
   inside, the readings show as unknown and slots and leases cannot be written. For Claude Code,
   list `istack` under `sandbox.excludedCommands` in the user settings, so it runs outside the
   sandbox without a permission prompt.
+- That exemption also runs the wrapped command (`npm test`, `npm run start`) outside the sandbox.
+  Use `istack heavy` and `istack serve` only in repositories you trust; in any other repository,
+  run its commands inside the sandbox without them.
 
 ## Why
 

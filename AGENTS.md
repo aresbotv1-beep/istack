@@ -93,7 +93,8 @@ A claim without a receipt does not count.
   `istack machine check`. Exit 75 means wait; never start the work anyway. Demo servers start only
   through `istack serve` with an expiry, from a production build, never a development server. Stop
   your server when the task ends. Run these commands outside the agent sandbox, where readings and
-  slots work.
+  slots work, and only in a repository the owner or the team trusts: they run its code outside the
+  sandbox too. In a repository you don't trust, run its commands inside the sandbox, without them.
 - Never remove or weaken a test to make work look complete.
 - Do not invent data, identifiers, review results or evidence. Real data or an honest empty state.
 - Scope does not grow during a run. Review feedback that would grow the change becomes a follow-up.
