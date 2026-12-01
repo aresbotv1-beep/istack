@@ -184,7 +184,7 @@ describe("istack serve start", () => {
     expect(lease.cwd).toBe(a);
   }, 20_000);
 
-  it("never hands back a leased port that an ownership gate has since reserved", () => {
+  it("refuses a leased port an ownership gate has since reserved, without touching the lease", () => {
     const config = [
       "version: 1",
       "owner: Sam",
@@ -209,11 +209,14 @@ describe("istack serve start", () => {
       `${config}ownershipGates:\n  - resource: port ${first.port}\n    owner: Sam\n    rule: the shared dev server\n`,
     );
     const again = leasedPort({ cwd: a, name: "web" });
-    expect(again.ok).toBe(true);
-    if (!again.ok) return;
-    expect(again.port).not.toBe(first.port);
-    expect(again.port).toBeGreaterThanOrEqual(47200);
-    expect(again.port).toBeLessThanOrEqual(47299);
+    // Refused, and the worktree's lease is left as it was, so env files written by `env up`
+    // never drift from the lease when a start fails (PR #15 review S2).
+    expect(again.ok).toBe(false);
+    if (again.ok) return;
+    expect(again.reason).toContain(`port ${first.port}`);
+    expect(again.reason).toContain("istack env up");
+    const still = leasedPort({ cwd: a, name: "web" });
+    expect(still.ok).toBe(false);
   });
 
   it("rejects bad usage with exit 2", async () => {

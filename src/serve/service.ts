@@ -5,7 +5,7 @@ import { loadConfig } from "../config/load.js";
 import { type EnvConfig, envSchema } from "../config/schema.js";
 import { gatedPorts } from "../env/actions.js";
 import { type Exec, realExec, registryPathFor, resolveWorktree } from "../env/git.js";
-import { allocatePorts } from "../env/ports.js";
+import { allocatePorts, findLease } from "../env/ports.js";
 import { machineDirProblem } from "../machine/machine-dir.js";
 import {
   endpointAnswers,
@@ -91,6 +91,18 @@ export function leasedPort(input: {
     return {
       ok: false,
       reason: `no env port named ${input.name}; env.ports.names has: ${env.ports.names.join(", ")}`,
+    };
+  }
+  // A lease whose port an ownership gate has reserved since is refused, not replaced here:
+  // replacing it would leave env files written by `istack env up` pointing at the old port.
+  const existing = findLease({ worktree: root, registryPath });
+  const gated = existing
+    ? Object.entries(existing.ports).find(([, port]) => reserved.includes(port))
+    : undefined;
+  if (gated) {
+    return {
+      ok: false,
+      reason: `this worktree's ${gated[0]} lease uses port ${gated[1]}, which an ownership gate now reserves; run istack env up to take a new lease, then retry`,
     };
   }
   const lease = allocatePorts({
