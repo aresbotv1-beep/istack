@@ -149,6 +149,33 @@ describe("snapshotFromGraphql", () => {
     ]);
   });
 
+  it.each([
+    ["FAILURE", "blocked"],
+    [null, "waiting"],
+  ])("retains a same-named job in the latest workflow run (%s)", (conclusion, verdict) => {
+    const json = fixture();
+    const pr = json.data.repository.pullRequest;
+    pr.reviewThreads.nodes = [];
+    pr.comments.nodes = [];
+    pr.reviews.nodes = [];
+    const job = (name: string, runId: number, jobId: number, result: string | null) => ({
+      __typename: "CheckRun",
+      name,
+      status: result === null ? "IN_PROGRESS" : "COMPLETED",
+      conclusion: result,
+      databaseId: jobId,
+      checkSuite: { workflowRun: { databaseId: runId, workflow: { databaseId: 20 } } },
+    });
+    pr.commits.nodes[0].commit.statusCheckRollup.contexts.nodes = [
+      job("istack/quality", 100, 101, conclusion),
+      job("istack/quality", 100, 102, "SUCCESS"),
+      job("istack/quality", 99, 99, "CANCELLED"),
+      job("istack/receipts", 100, 103, "SUCCESS"),
+    ];
+
+    expect(decide(snapshotFromGraphql(json)).verdict).toBe(verdict);
+  });
+
   it("does not credit a rollup attached to a different commit", () => {
     const json = fixture();
     json.data.repository.pullRequest.headRefOid = "2222222222222222222222222222222222222222";

@@ -43,7 +43,7 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
         nodes {
           __typename
           ... on CheckRun {
-            name status conclusion databaseId
+            name status conclusion
             checkSuite { workflowRun { databaseId workflow { databaseId } } }
           }
           ... on StatusContext { context state }
@@ -161,7 +161,6 @@ type CheckNode =
       name: string;
       status: string;
       conclusion: string | null;
-      databaseId: number | null;
       checkSuite: {
         workflowRun: {
           databaseId: number | null;
@@ -182,30 +181,28 @@ const FAILED = new Set([
 
 /** A PR body edit can start a new Actions run on the same head while the old one is canceled. */
 function latestChecks(nodes: CheckNode[]): CheckNode[] {
-  const latest = new Map<string, { node: CheckNode; run: number; job: number }>();
+  const latest = new Map<string, { jobs: CheckNode[]; run: number }>();
   const other: CheckNode[] = [];
   for (const node of nodes) {
-    const run = node.__typename === "CheckRun" ? node.checkSuite?.workflowRun : null;
-    if (
-      run?.databaseId == null ||
-      run.workflow?.databaseId == null ||
-      node.__typename !== "CheckRun" ||
-      node.databaseId == null
-    ) {
+    if (node.__typename !== "CheckRun") {
+      other.push(node);
+      continue;
+    }
+    const run = node.checkSuite?.workflowRun;
+    if (run?.databaseId == null || run.workflow?.databaseId == null) {
       other.push(node);
       continue;
     }
     const key = `${run.workflow.databaseId}/${node.name}`;
     const prior = latest.get(key);
-    if (
-      !prior ||
-      run.databaseId > prior.run ||
-      (run.databaseId === prior.run && node.databaseId > prior.job)
-    ) {
-      latest.set(key, { node, run: run.databaseId, job: node.databaseId });
+    if (!prior || run.databaseId > prior.run) {
+      latest.set(key, { jobs: [node], run: run.databaseId });
+    } else if (run.databaseId === prior.run) {
+      // Matrix legs can share a check name even though they are distinct jobs.
+      prior.jobs.push(node);
     }
   }
-  return [...other, ...[...latest.values()].map(({ node }) => node)];
+  return [...other, ...[...latest.values()].flatMap(({ jobs }) => jobs)];
 }
 
 function checkState(node: CheckNode): CheckState {
