@@ -194,6 +194,65 @@ describe("snapshotFromGraphql", () => {
     expect(snapshotFromGraphql(json).checks).toEqual([]);
   });
 
+  it.each([
+    { status: "QUEUED", conclusion: null, edit: null, fresh: null, verdict: "waiting" },
+    { status: "COMPLETED", conclusion: "SUCCESS", edit: null, fresh: null, verdict: "blocked" },
+    {
+      status: null,
+      conclusion: null,
+      edit: "2026-12-04T21:19:01Z",
+      fresh: null,
+      verdict: "waiting",
+    },
+    {
+      status: null,
+      conclusion: null,
+      edit: "2026-12-04T21:19:01Z",
+      fresh: "2026-12-04T21:19:03Z",
+      verdict: "ready",
+    },
+  ])(
+    "requires a fresh identified receipt ($verdict)",
+    ({ status, conclusion, edit, fresh, verdict }) => {
+      const json = fixture();
+      const pr = json.data.repository.pullRequest;
+      pr.lastEditedAt = edit;
+      pr.reviewThreads.nodes = [];
+      pr.comments.nodes = [];
+      pr.reviews.nodes = [];
+      const job = (
+        name: string,
+        id: number,
+        nodes: Array<{ name: string }>,
+        createdAt = "2026-12-04T21:19:00Z",
+      ) => ({
+        __typename: "CheckRun",
+        name,
+        status: "COMPLETED",
+        conclusion: "SUCCESS",
+        steps: { nodes },
+        checkSuite: {
+          app: { slug: "github-actions" },
+          workflowRun: {
+            databaseId: id,
+            event: "pull_request",
+            createdAt,
+            workflow: { databaseId: 20 },
+          },
+        },
+      });
+      const identity = [{ name: "iStack PR #7 base main" }];
+      pr.commits.nodes[0].commit.statusCheckRollup.contexts.nodes = [
+        job("istack/quality", 100, identity),
+        job("istack/receipts", 100, identity),
+        ...(status ? [{ ...job("istack/receipts", 101, []), status, conclusion }] : []),
+        ...(fresh ? [job("istack/receipts", 101, identity, fresh)] : []),
+        { ...job("istack/receipts-verified", 102, []), conclusion: "SKIPPED" },
+      ];
+      expect(decide(snapshotFromGraphql(json)).verdict).toBe(verdict);
+    },
+  );
+
   it("feeds decide: the fixture PR is blocked on the open thread and comments", () => {
     const decision = decide(snapshotFromGraphql(fixture()));
     expect(decision.verdict).toBe("blocked");
@@ -269,6 +328,7 @@ describe("ghSnapshot", () => {
     expect(result.snapshot.checks).toEqual([
       { name: "istack/quality", state: "success" },
       { name: "istack/receipts", state: "failure" },
+      { name: "istack/receipts", state: "unverified" },
     ]);
     expect(decide(result.snapshot).verdict).toBe("blocked");
     expect(snapshots).toHaveLength(1);

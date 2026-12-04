@@ -102,6 +102,8 @@ Add this as the first configured step of each iStack CI job, including any opt-i
 GitHub records the evaluated step name on the job. The watcher matches the PR number and base
 branch there before comparing runs on the current head. Older workflows need this step and a
 fresh run before the watcher can credit their iStack checks.
+The watcher waits while a newer job is queued without steps. If a PR description changes on the
+same commit, the receipts check must run again before handoff.
 Optional jobs such as `istack/receipts-verified` can skip. Require the two checks in GitHub and
 protect the workflow files when setting up the repository's merge rules.
 

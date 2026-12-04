@@ -26,7 +26,7 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
   repository(owner: $owner, name: $name) {
     autoMergeAllowed
     pullRequest(number: $number) {
-      number url state mergeable headRefOid baseRefName
+      number url state mergeable headRefOid baseRefName lastEditedAt
       autoMergeRequest { enabledAt }
       mergeQueueEntry { state }
       baseRef {
@@ -48,7 +48,7 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
             steps(first: 3) { nodes { name } }
             checkSuite {
               app { slug }
-              workflowRun { databaseId event workflow { databaseId } }
+              workflowRun { databaseId event createdAt workflow { databaseId } }
             }
           }
           ... on StatusContext { context state }
@@ -141,6 +141,7 @@ interface Gql {
         mergeable: "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
         headRefOid: string;
         baseRefName: string;
+        lastEditedAt: string | null;
         autoMergeRequest: object | null;
         mergeQueueEntry: object | null;
         baseRef: {
@@ -164,6 +165,7 @@ interface Gql {
 interface WorkflowRun {
   databaseId: number | null;
   event: string;
+  createdAt: string;
   workflow: { databaseId: number | null } | null;
 }
 
@@ -192,14 +194,22 @@ const FAILED = new Set([
 
 const ISTACK_PR_JOBS = new Set<string>([...ISTACK_CI_CHECKS, "istack/receipts-verified"]);
 
-/** Compare reruns only after matching the triggering PR recorded in each iStack job. */
-function latestChecks(nodes: CheckNode[], prStepName: string): CheckNode[] {
-  const latest = new Map<string, { jobs: CheckNode[]; run: number }>();
-  const other: CheckNode[] = [];
+type NamedCheck = PrSnapshot["checks"][number];
+type JobGroup = { jobs: NamedCheck[]; run: number };
+
+function latestChecks(
+  nodes: CheckNode[],
+  prStepName: string,
+  lastEditedAt: string | null,
+): NamedCheck[] {
+  const recorded = new Map<string, JobGroup>();
+  const unrecorded = new Map<string, JobGroup>();
+  const other: NamedCheck[] = [];
   for (const node of nodes) {
     const name = node.__typename === "CheckRun" ? node.name : node.context;
+    let state = checkState(node);
     if (!ISTACK_PR_JOBS.has(name)) {
-      other.push(node);
+      other.push({ name, state });
       continue;
     }
     if (node.__typename !== "CheckRun" || node.checkSuite?.app?.slug !== "github-actions") continue;
@@ -211,18 +221,32 @@ function latestChecks(nodes: CheckNode[], prStepName: string): CheckNode[] {
     ) {
       continue;
     }
-    const markers = node.steps?.nodes?.filter((step) => step?.name.startsWith(PR_STEP_PREFIX));
-    if (markers?.length !== 1 || markers[0]?.name !== prStepName) continue;
+    const markers =
+      node.steps?.nodes?.filter((step) => step?.name.startsWith(PR_STEP_PREFIX)) ?? [];
+    const matchesPr = markers.some((step) => step?.name === prStepName);
+    if (markers.length > 0 && !matchesPr) continue;
+    const identified = matchesPr && markers.length === 1;
+    if (!identified && state !== "pending" && state !== "skipped") state = "unverified";
+    if (name === "istack/receipts" && lastEditedAt && !(run.createdAt > lastEditedAt)) {
+      // Receipt content can change on the same head before GitHub reports its next run.
+      state = "pending";
+    }
     const key = `${run.workflow.databaseId}/${name}`;
-    const prior = latest.get(key);
+    const groups = identified ? recorded : unrecorded;
+    const prior = groups.get(key);
+    const check = { name, state };
     if (!prior || run.databaseId > prior.run) {
-      latest.set(key, { jobs: [node], run: run.databaseId });
+      groups.set(key, { jobs: [check], run: run.databaseId });
     } else if (run.databaseId === prior.run) {
       // Matrix legs can share a check name even though they are distinct jobs.
-      prior.jobs.push(node);
+      prior.jobs.push(check);
     }
   }
-  return [...other, ...[...latest.values()].flatMap(({ jobs }) => jobs)];
+  // A queued job may have no steps yet. It can delay handoff but cannot replace a known result.
+  const unresolved = [...unrecorded].flatMap(([key, group]) =>
+    group.run >= (recorded.get(key)?.run ?? 0) ? group.jobs : [],
+  );
+  return [...other, ...[...recorded.values()].flatMap(({ jobs }) => jobs), ...unresolved];
 }
 
 function checkState(node: CheckNode): CheckState {
@@ -322,10 +346,8 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
     checks: latestChecks(
       contexts.nodes,
       `${PR_STEP_PREFIX}${pr.number} base ${pr.baseRefName}`,
-    ).map((node) => ({
-      name: node.__typename === "CheckRun" ? node.name : node.context,
-      state: checkState(node),
-    })),
+      pr.lastEditedAt,
+    ),
     requiredChecks,
     conversations,
     autoMerge: pr.autoMergeRequest ? "on" : repo.autoMergeAllowed ? "off" : "disallowed",

@@ -1,6 +1,6 @@
 import { ISTACK_CI_CHECKS } from "../ci-checks.js";
 
-export type CheckState = "pending" | "success" | "failure" | "skipped" | "neutral";
+export type CheckState = "pending" | "success" | "failure" | "skipped" | "neutral" | "unverified";
 
 export interface Conversation {
   id: string;
@@ -83,7 +83,10 @@ export function decide(snapshot: PrSnapshot): WatchDecision {
       reasons.push(`${name} is missing on this PR head`);
     }
     for (const check of checks) {
-      if (check.state === "skipped" || check.state === "neutral") {
+      if (check.state === "unverified") {
+        actions.push(`verify the triggering PR and rerun the required check: ${name}`);
+        reasons.push(`${name} is missing a verified PR identity`);
+      } else if (check.state === "skipped" || check.state === "neutral") {
         actions.push(`rerun the required check: ${name}`);
         reasons.push(`${name} did not pass (${check.state})`);
       }
