@@ -30,6 +30,7 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
       mergeQueueEntry { state }
       baseRef {
         branchProtectionRule { requiresStatusChecks requiredStatusCheckContexts }
+        refUpdateRule { requiredStatusCheckContexts }
         rules(first: 100) {
           pageInfo { hasNextPage }
           nodes { parameters { ... on RequiredStatusChecksParameters {
@@ -139,8 +140,9 @@ interface Gql {
         baseRef: {
           branchProtectionRule: {
             requiresStatusChecks: boolean;
-            requiredStatusCheckContexts: string[];
+            requiredStatusCheckContexts: string[] | null;
           } | null;
+          refUpdateRule: { requiredStatusCheckContexts: string[] | null } | null;
           rules: Page<{ parameters: { requiredStatusChecks?: Array<{ context: string }> } | null }>;
         } | null;
         commits: Page<{
@@ -235,7 +237,8 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
   };
   const protection = pr.baseRef?.branchProtectionRule;
   const requiredChecks = [
-    ...(protection?.requiresStatusChecks ? protection.requiredStatusCheckContexts : []),
+    ...(protection?.requiresStatusChecks ? (protection.requiredStatusCheckContexts ?? []) : []),
+    ...(pr.baseRef?.refUpdateRule?.requiredStatusCheckContexts ?? []),
     ...(pr.baseRef?.rules.nodes.flatMap(
       (rule) => rule.parameters?.requiredStatusChecks?.map(({ context }) => context) ?? [],
     ) ?? []),

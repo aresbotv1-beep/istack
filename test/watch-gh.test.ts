@@ -115,6 +115,21 @@ describe("snapshotFromGraphql", () => {
     expect(decide(snap).reasons.join("\n")).toMatch(/integration.*missing/i);
   });
 
+  it.each([null, { requiresStatusChecks: true, requiredStatusCheckContexts: null }])(
+    "reads classic required checks visible to non-admins (%j)",
+    (branchProtectionRule) => {
+      const json = fixture();
+      json.data.repository.pullRequest.baseRef = {
+        branchProtectionRule,
+        refUpdateRule: { requiredStatusCheckContexts: ["security scan"] },
+        rules: { nodes: [] },
+      };
+      const snap = snapshotFromGraphql(json);
+      expect(snap.requiredChecks).toEqual(["security scan"]);
+      expect(decide(snap).reasons.join("\n")).toMatch(/security scan.*missing/i);
+    },
+  );
+
   it("keeps the newest check for each workflow and job across PR body edits", () => {
     const json = fixture();
     const contexts =
