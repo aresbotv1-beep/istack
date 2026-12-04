@@ -25,5 +25,7 @@ jobs:
     name: istack/receipts
     runs-on: ubuntu-latest
     steps:
+      - name: 'iStack PR #${{ github.event.pull_request.number }} base ${{ github.event.pull_request.base.ref }}'
+        run: 'true'
       # 0e4a66b: istack v1, reviewed by Codex over the integration review and three retro rounds.
       - uses: aresbotv1-beep/mitchstack/action/receipts@0e4a66b998a905c7a35845dd2e80298f1efa55ff

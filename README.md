@@ -92,9 +92,16 @@ jobs under `.github/workflows/`:
 
 `istack ship watch` requires both jobs and the target branch's required status checks to pass on the
 current head before handing off the PR. A skipped or neutral required check blocks the handoff.
-The watcher needs GitHub Actions read access to confirm which PR ran the jobs. It credits
-`istack/quality` and `istack/receipts` only when GitHub associates the run with that PR alone.
-GitHub can omit this association for fork runs, so those checks may appear missing in the watcher.
+Add this as the first configured step of each iStack CI job, including any opt-in receipts job:
+
+```yaml
+- name: 'iStack PR #${{ github.event.pull_request.number }} base ${{ github.event.pull_request.base.ref }}'
+  run: 'true'
+```
+
+GitHub records the evaluated step name on the job. The watcher matches the PR number and base
+branch there before comparing runs on the current head. Older workflows need this step and a
+fresh run before the watcher can credit their iStack checks.
 Optional jobs such as `istack/receipts-verified` can skip. Require the two checks in GitHub and
 protect the workflow files when setting up the repository's merge rules.
 

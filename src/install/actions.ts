@@ -108,7 +108,7 @@ export function install(options: InstallOptions): Report {
       report.items.push({
         status: "note",
         path: "",
-        detail: `PR CI is missing ${missing.join(", ")} in .github/workflows. Add pull_request jobs before shipping. See https://github.com/aresbotv1-beep/istack#configure-pr-checks`,
+        detail: `PR CI is missing ${missing.join(", ")} with the PR identity step in .github/workflows. See https://github.com/aresbotv1-beep/istack#configure-pr-checks`,
       });
     }
   }

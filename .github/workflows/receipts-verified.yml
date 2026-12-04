@@ -30,6 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: 'iStack PR #${{ github.event.pull_request.number }} base ${{ github.event.pull_request.base.ref }}'
+        run: 'true'
       - name: Check out the trusted verifier (the PR's base commit)
         uses: actions/checkout@v4
         with:

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { PR_STEP_TEMPLATE } from "../src/ci-checks.js";
 
 /**
  * F1: the code that decides the verdict must come from a trusted revision (the PR's base commit),
@@ -38,6 +39,10 @@ function load(file: string): { workflow: Workflow; steps: Step[] } {
 }
 
 const checkouts = (steps: Step[]) => steps.filter((s) => s.uses?.startsWith("actions/checkout@"));
+
+it.each(["receipts.yml", "receipts-verified.yml"])("records the triggering PR in %s", (file) => {
+  expect(load(file).steps[0]).toEqual({ name: PR_STEP_TEMPLATE, run: "true" });
+});
 
 for (const [file, action] of [["receipts-verified.yml", "action/receipts/verified"]] as const) {
   describe(`${file} runs the checker from the base commit, never the PR head`, () => {

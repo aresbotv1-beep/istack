@@ -2,6 +2,7 @@ import { type SpawnSyncReturns, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PR_STEP_TEMPLATE } from "../src/ci-checks.js";
 import { gitRepo, install, put, snapshot, tempDir } from "./install-helpers.js";
 
 const KIT = new URL("..", import.meta.url).pathname;
@@ -189,16 +190,16 @@ describe("AGENTS.md marked block", () => {
     expect(unwired.code).toBe(0);
     expect(unwired.out).toMatch(/CI.*missing.*istack\/quality.*istack\/receipts/);
 
-    put(
-      project,
-      ".github/workflows/quality.yml",
-      "on: [pull_request]\njobs:\n  quality:\n    name: istack/quality\n",
-    );
-    put(
-      project,
-      ".github/workflows/receipts.yaml",
-      "on:\n  pull_request:\njobs:\n  receipts:\n    name: istack/receipts\n",
-    );
+    const quality = "on: [pull_request]\njobs:\n  quality:\n    name: istack/quality\n";
+    const receipts = "on:\n  pull_request:\njobs:\n  receipts:\n    name: istack/receipts\n";
+    put(project, ".github/workflows/quality.yml", quality);
+    put(project, ".github/workflows/receipts.yaml", receipts);
+    const withoutIdentity = await install(project, args);
+    expect(withoutIdentity.out).toMatch(/CI.*missing.*istack\/quality.*istack\/receipts/);
+
+    const steps = `    steps:\n      - name: '${PR_STEP_TEMPLATE}'\n        run: 'true'\n`;
+    put(project, ".github/workflows/quality.yml", quality + steps);
+    put(project, ".github/workflows/receipts.yaml", receipts + steps);
     const wired = await install(project, args);
     expect(wired.code).toBe(0);
     expect(wired.out).not.toMatch(/CI.*missing/);
