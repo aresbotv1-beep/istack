@@ -226,7 +226,7 @@ function latestChecks(
     const matchesPr = markers.some((step) => step?.name === prStepName);
     if (markers.length > 0 && !matchesPr) continue;
     const identified = matchesPr && markers.length === 1;
-    if (!identified && state !== "pending" && state !== "skipped") state = "unverified";
+    if (!identified && (state === "success" || state === "neutral")) state = "unverified";
     if (name === "istack/receipts" && state === "success") {
       const bodies = node.steps?.nodes?.filter((step) =>
         step?.name.startsWith(RECEIPT_BODY_STEP_PREFIX),

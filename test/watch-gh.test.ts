@@ -204,6 +204,14 @@ describe("snapshotFromGraphql", () => {
     {
       status: null,
       conclusion: null,
+      edit: null,
+      fresh: null,
+      optionalConclusion: "STARTUP_FAILURE",
+      verdict: "blocked",
+    },
+    {
+      status: null,
+      conclusion: null,
       edit: "2026-12-04T21:19:01Z",
       fresh: null,
       verdict: "waiting",
@@ -223,8 +231,8 @@ describe("snapshotFromGraphql", () => {
       verdict: "ready",
     },
   ])(
-    "requires a fresh identified receipt ($verdict)",
-    ({ status, conclusion, edit, fresh, verdict }) => {
+    "requires valid checks ($verdict, optional result: $optionalConclusion)",
+    ({ status, conclusion, edit, fresh, optionalConclusion = "SKIPPED", verdict }) => {
       const json = fixture();
       const pr = json.data.repository.pullRequest;
       pr.lastEditedAt = edit;
@@ -260,7 +268,7 @@ describe("snapshotFromGraphql", () => {
         job("istack/receipts", 100, recordedBody("Original receipts\n")),
         ...(status ? [{ ...job("istack/receipts", 101, []), status, conclusion }] : []),
         ...(fresh ? [job("istack/receipts", 101, recordedBody(pr.body), fresh)] : []),
-        { ...job("istack/receipts-verified", 102, []), conclusion: "SKIPPED" },
+        { ...job("istack/receipts-verified", 102, []), conclusion: optionalConclusion },
       ];
       expect(decide(snapshotFromGraphql(json)).verdict).toBe(verdict);
     },
