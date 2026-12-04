@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { ISTACK_CI_CHECKS } from "../ci-checks.js";
 import type { CheckState, Conversation, PrSnapshot } from "./decide.js";
 
 export type Exec = (
@@ -25,7 +26,7 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
   repository(owner: $owner, name: $name) {
     autoMergeAllowed
     pullRequest(number: $number) {
-      number url state mergeable headRefOid
+      number url state mergeable headRefOid baseRefName
       autoMergeRequest { enabledAt }
       mergeQueueEntry { state }
       baseRef {
@@ -44,7 +45,7 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
           __typename
           ... on CheckRun {
             name status conclusion
-            checkSuite { workflowRun { databaseId workflow { databaseId } } }
+            checkSuite { workflowRun { databaseId event workflow { databaseId } } }
           }
           ... on StatusContext { context state }
         }
@@ -67,7 +68,7 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
 
 export type SnapshotResult = { ok: true; snapshot: PrSnapshot } | { ok: false; error: string };
 
-/** Read one PR through `gh api graphql`. `exec` is injected so tests never reach GitHub. */
+/** Read a PR and, when needed, the Actions runs associated with its head. */
 export async function ghSnapshot(input: {
   repo: string;
   number: number;
@@ -101,10 +102,48 @@ export async function ghSnapshot(input: {
   if (json.errors?.length) {
     return { ok: false, error: json.errors.map((e) => e.message).join("; ") };
   }
-  if (!json.data?.repository?.pullRequest) {
+  const pr = json.data?.repository?.pullRequest;
+  if (!pr) {
     return { ok: false, error: `no PR #${input.number} in ${input.repo}` };
   }
-  return { ok: true, snapshot: snapshotFromGraphql(json) };
+  const commit = pr.commits.nodes[0]?.commit;
+  const checks = commit?.oid === pr.headRefOid ? commit.statusCheckRollup?.contexts.nodes : [];
+  const runs = new Set<number>();
+  if (pr.state === "OPEN" && checks?.some((node) => isPrEvent(workflowRun(node)?.event))) {
+    const result = await exec("gh", [
+      "api",
+      `repos/${input.repo}/actions/runs?head_sha=${encodeURIComponent(pr.headRefOid)}&per_page=100`,
+    ]);
+    if (result.code !== 0) {
+      return {
+        ok: false,
+        error: `could not verify Actions run ownership: ${result.stderr.trim()}`,
+      };
+    }
+    try {
+      const { workflow_runs: workflowRuns } = JSON.parse(result.stdout) as ActionsRuns;
+      if (!Array.isArray(workflowRuns)) throw new Error("missing workflow_runs");
+      for (const run of workflowRuns) {
+        const pull = run.pull_requests?.[0];
+        // An ambiguous association cannot identify the PR event that supplied the receipt body.
+        if (
+          run.head_sha === pr.headRefOid &&
+          isPrEvent(run.event) &&
+          run.pull_requests?.length === 1 &&
+          pull?.number === pr.number &&
+          pull.base?.ref === pr.baseRefName
+        ) {
+          runs.add(run.id);
+        }
+      }
+    } catch (error) {
+      return {
+        ok: false,
+        error: `could not read Actions run ownership: ${(error as Error).message}`,
+      };
+    }
+  }
+  return { ok: true, snapshot: snapshotFromGraphql(json, runs) };
 }
 
 const execGh: Exec = (file, args) =>
@@ -124,6 +163,14 @@ interface Author {
   body: string;
   url: string;
 }
+interface ActionsRuns {
+  workflow_runs: Array<{
+    id: number;
+    head_sha: string;
+    event: string;
+    pull_requests?: Array<{ number: number; base?: { ref: string } }>;
+  }>;
+}
 interface Gql {
   errors?: Array<{ message: string }>;
   data?: {
@@ -135,6 +182,7 @@ interface Gql {
         state: "OPEN" | "CLOSED" | "MERGED";
         mergeable: "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
         headRefOid: string;
+        baseRefName: string;
         autoMergeRequest: object | null;
         mergeQueueEntry: object | null;
         baseRef: {
@@ -155,6 +203,12 @@ interface Gql {
     };
   };
 }
+interface WorkflowRun {
+  databaseId: number | null;
+  event: string;
+  workflow: { databaseId: number | null } | null;
+}
+
 type CheckNode =
   | {
       __typename: "CheckRun";
@@ -162,10 +216,7 @@ type CheckNode =
       status: string;
       conclusion: string | null;
       checkSuite: {
-        workflowRun: {
-          databaseId: number | null;
-          workflow: { databaseId: number | null } | null;
-        } | null;
+        workflowRun: WorkflowRun | null;
       } | null;
     }
   | { __typename: "StatusContext"; context: string; state: string };
@@ -179,21 +230,30 @@ const FAILED = new Set([
   "STALE",
 ]);
 
-/** A PR body edit can start a new Actions run on the same head while the old one is canceled. */
-function latestChecks(nodes: CheckNode[]): CheckNode[] {
+function workflowRun(node: CheckNode): WorkflowRun | null | undefined {
+  return node.__typename === "CheckRun" ? node.checkSuite?.workflowRun : null;
+}
+
+function isPrEvent(event: string | undefined): boolean {
+  return event === "pull_request" || event === "pull_request_target";
+}
+
+/** Discard unrelated PR runs before replacing older runs for the watched PR. */
+function latestChecks(nodes: CheckNode[], prRuns: ReadonlySet<number>): CheckNode[] {
   const latest = new Map<string, { jobs: CheckNode[]; run: number }>();
   const other: CheckNode[] = [];
   for (const node of nodes) {
-    if (node.__typename !== "CheckRun") {
-      other.push(node);
-      continue;
+    const name = node.__typename === "CheckRun" ? node.name : node.context;
+    const run = workflowRun(node);
+    const isPrRun = isPrEvent(run?.event);
+    if (isPrRun || ISTACK_CI_CHECKS.some((check) => check === name)) {
+      if (!isPrRun || run?.databaseId == null || !prRuns.has(run.databaseId)) continue;
     }
-    const run = node.checkSuite?.workflowRun;
     if (run?.databaseId == null || run.workflow?.databaseId == null) {
       other.push(node);
       continue;
     }
-    const key = `${run.workflow.databaseId}/${node.name}`;
+    const key = `${run.workflow.databaseId}/${isPrRun ? "pr" : "commit"}/${name}`;
     const prior = latest.get(key);
     if (!prior || run.databaseId > prior.run) {
       latest.set(key, { jobs: [node], run: run.databaseId });
@@ -224,7 +284,10 @@ function checkState(node: CheckNode): CheckState {
  * a thread is answered when resolved or when its last comment is the agent's; a top-level
  * comment or review is answered when an agent comment comes after it.
  */
-export function snapshotFromGraphql(json: unknown): PrSnapshot {
+export function snapshotFromGraphql(
+  json: unknown,
+  prRuns: ReadonlySet<number> = new Set(),
+): PrSnapshot {
   const repo = (json as Gql).data?.repository;
   const pr = repo?.pullRequest;
   if (!repo || !pr) throw new Error("the GraphQL response has no pull request");
@@ -299,7 +362,7 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
     headSha: pr.headRefOid,
     state: pr.state.toLowerCase() as PrSnapshot["state"],
     mergeable: pr.mergeable.toLowerCase() as PrSnapshot["mergeable"],
-    checks: latestChecks(contexts.nodes).map((node) => ({
+    checks: latestChecks(contexts.nodes, prRuns).map((node) => ({
       name: node.__typename === "CheckRun" ? node.name : node.context,
       state: checkState(node),
     })),

@@ -140,10 +140,16 @@ describe("snapshotFromGraphql", () => {
       status: "COMPLETED",
       conclusion,
       databaseId: runId + 1,
-      checkSuite: { workflowRun: { databaseId: runId, workflow: { databaseId: workflow } } },
+      checkSuite: {
+        workflowRun: {
+          databaseId: runId,
+          event: "pull_request",
+          workflow: { databaseId: workflow },
+        },
+      },
     });
     contexts.nodes = [run(20, 52, "SUCCESS"), run(20, 40, "CANCELLED"), run(21, 45, "FAILURE")];
-    expect(snapshotFromGraphql(json).checks).toEqual([
+    expect(snapshotFromGraphql(json, new Set([40, 45, 52])).checks).toEqual([
       { name: "istack/receipts", state: "success" },
       { name: "istack/receipts", state: "failure" },
     ]);
@@ -164,7 +170,9 @@ describe("snapshotFromGraphql", () => {
       status: result === null ? "IN_PROGRESS" : "COMPLETED",
       conclusion: result,
       databaseId: jobId,
-      checkSuite: { workflowRun: { databaseId: runId, workflow: { databaseId: 20 } } },
+      checkSuite: {
+        workflowRun: { databaseId: runId, event: "pull_request", workflow: { databaseId: 20 } },
+      },
     });
     pr.commits.nodes[0].commit.statusCheckRollup.contexts.nodes = [
       job("istack/quality", 100, 101, conclusion),
@@ -173,7 +181,7 @@ describe("snapshotFromGraphql", () => {
       job("istack/receipts", 100, 103, "SUCCESS"),
     ];
 
-    expect(decide(snapshotFromGraphql(json)).verdict).toBe(verdict);
+    expect(decide(snapshotFromGraphql(json, new Set([99, 100]))).verdict).toBe(verdict);
   });
 
   it("does not credit a rollup attached to a different commit", () => {
@@ -192,6 +200,64 @@ describe("snapshotFromGraphql", () => {
 });
 
 describe("ghSnapshot", () => {
+  it("keeps the watched PR's failed receipt when the same head passed elsewhere", async () => {
+    const json = fixture();
+    const pr = json.data.repository.pullRequest;
+    pr.reviewThreads.nodes = [];
+    pr.comments.nodes = [];
+    pr.reviews.nodes = [];
+    const job = (name: string, id: number, workflow: number, conclusion: string) => ({
+      __typename: "CheckRun",
+      name,
+      status: "COMPLETED",
+      conclusion,
+      checkSuite: {
+        workflowRun: { databaseId: id, event: "pull_request", workflow: { databaseId: workflow } },
+      },
+    });
+    pr.commits.nodes[0].commit.statusCheckRollup.contexts.nodes = [
+      job("istack/quality", 101, 30, "SUCCESS"),
+      job("istack/receipts", 100, 20, "FAILURE"),
+      job("istack/receipts", 200, 20, "SUCCESS"),
+      job("istack/receipts", 201, 20, "SUCCESS"),
+      job("istack/receipts", 202, 20, "SUCCESS"),
+      job("istack/receipts", 203, 20, "SUCCESS"),
+      { __typename: "StatusContext", context: "istack/receipts", state: "SUCCESS" },
+    ];
+    const association = (number: number, ref = "main") => ({ number, base: { ref } });
+    const run = (id: number, pull_requests: ReturnType<typeof association>[]) => ({
+      id,
+      head_sha: pr.headRefOid,
+      event: "pull_request",
+      pull_requests,
+    });
+    const runs = [
+      run(100, [association(7)]),
+      run(101, [association(7)]),
+      run(200, [association(8)]),
+      run(201, [association(7), association(8)]),
+      run(202, []),
+      run(203, [association(7, "release")]),
+    ];
+    const snapshots: string[][] = [];
+    const exec: Exec = async (_file, args) => {
+      snapshots.push(args);
+      const data = args[1] === "graphql" ? json : { workflow_runs: runs };
+      return { code: 0, stdout: JSON.stringify(data), stderr: "" };
+    };
+    const result = await ghSnapshot({ repo: "acme/app", number: 7, exec });
+    expect(snapshots[1]?.[1]).toBe(
+      `repos/acme/app/actions/runs?head_sha=${pr.headRefOid}&per_page=100`,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.snapshot.checks).toEqual([
+      { name: "istack/quality", state: "success" },
+      { name: "istack/receipts", state: "failure" },
+    ]);
+    expect(decide(result.snapshot).verdict).toBe("blocked");
+  });
+
   it("asks gh for one GraphQL query with the repo and PR number", async () => {
     const calls: Array<{ file: string; args: string[] }> = [];
     const exec: Exec = async (file, args) => {
