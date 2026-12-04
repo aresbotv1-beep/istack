@@ -85,7 +85,7 @@ export function decide(snapshot: PrSnapshot): WatchDecision {
     for (const check of checks) {
       if (check.state === "unverified") {
         actions.push(`verify the triggering PR and rerun the required check: ${name}`);
-        reasons.push(`${name} is missing a verified PR identity`);
+        reasons.push(`${name} is missing verified PR metadata`);
       } else if (check.state === "skipped" || check.state === "neutral") {
         actions.push(`rerun the required check: ${name}`);
         reasons.push(`${name} did not pass (${check.state})`);

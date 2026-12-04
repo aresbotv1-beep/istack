@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { ISTACK_CI_CHECKS, PR_STEP_PREFIX } from "../ci-checks.js";
+import { createHash } from "node:crypto";
+import { ISTACK_CI_CHECKS, PR_STEP_PREFIX, RECEIPT_BODY_STEP_PREFIX } from "../ci-checks.js";
 import type { CheckState, Conversation, PrSnapshot } from "./decide.js";
 
 export type Exec = (
@@ -26,7 +27,7 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
   repository(owner: $owner, name: $name) {
     autoMergeAllowed
     pullRequest(number: $number) {
-      number url state mergeable headRefOid baseRefName lastEditedAt
+      number url state mergeable headRefOid baseRefName body
       autoMergeRequest { enabledAt }
       mergeQueueEntry { state }
       baseRef {
@@ -45,10 +46,10 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
           __typename
           ... on CheckRun {
             name status conclusion
-            steps(first: 3) { nodes { name } }
+            steps(first: 5) { nodes { name } }
             checkSuite {
               app { slug }
-              workflowRun { databaseId event createdAt workflow { databaseId } }
+              workflowRun { databaseId event workflow { databaseId } }
             }
           }
           ... on StatusContext { context state }
@@ -141,7 +142,7 @@ interface Gql {
         mergeable: "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
         headRefOid: string;
         baseRefName: string;
-        lastEditedAt: string | null;
+        body: string | null;
         autoMergeRequest: object | null;
         mergeQueueEntry: object | null;
         baseRef: {
@@ -165,7 +166,6 @@ interface Gql {
 interface WorkflowRun {
   databaseId: number | null;
   event: string;
-  createdAt: string;
   workflow: { databaseId: number | null } | null;
 }
 
@@ -200,7 +200,7 @@ type JobGroup = { jobs: NamedCheck[]; run: number };
 function latestChecks(
   nodes: CheckNode[],
   prStepName: string,
-  lastEditedAt: string | null,
+  receiptBodyStep: string,
 ): NamedCheck[] {
   const recorded = new Map<string, JobGroup>();
   const unrecorded = new Map<string, JobGroup>();
@@ -227,9 +227,17 @@ function latestChecks(
     if (markers.length > 0 && !matchesPr) continue;
     const identified = matchesPr && markers.length === 1;
     if (!identified && state !== "pending" && state !== "skipped") state = "unverified";
-    if (name === "istack/receipts" && lastEditedAt && !(run.createdAt > lastEditedAt)) {
-      // Receipt content can change on the same head before GitHub reports its next run.
-      state = "pending";
+    if (name === "istack/receipts" && state === "success") {
+      const bodies = node.steps?.nodes?.filter((step) =>
+        step?.name.startsWith(RECEIPT_BODY_STEP_PREFIX),
+      );
+      const digest = bodies?.[0]?.name.slice(RECEIPT_BODY_STEP_PREFIX.length);
+      if (bodies?.length !== 1 || !/^[0-9a-f]{64}$/.test(digest ?? "")) {
+        state = "unverified";
+      } else if (bodies[0]?.name !== receiptBodyStep) {
+        // GitHub can report an old body result before it publishes the edit-triggered run.
+        state = "pending";
+      }
     }
     const key = `${run.workflow.databaseId}/${name}`;
     const groups = identified ? recorded : unrecorded;
@@ -346,7 +354,10 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
     checks: latestChecks(
       contexts.nodes,
       `${PR_STEP_PREFIX}${pr.number} base ${pr.baseRefName}`,
-      pr.lastEditedAt,
+      RECEIPT_BODY_STEP_PREFIX +
+        createHash("sha256")
+          .update(pr.body ?? "")
+          .digest("hex"),
     ),
     requiredChecks,
     conversations,

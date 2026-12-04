@@ -27,5 +27,13 @@ jobs:
     steps:
       - name: 'iStack PR #${{ github.event.pull_request.number }} base ${{ github.event.pull_request.base.ref }}'
         run: 'true'
+      - name: Hash the receipts body from the triggering event
+        id: receipt-body
+        shell: bash
+        run: |
+          digest=$(jq -j '.pull_request.body // ""' "$GITHUB_EVENT_PATH" | sha256sum)
+          printf 'sha256=%s\n' "${digest%% *}" >> "$GITHUB_OUTPUT"
+      - name: 'iStack receipts body ${{ steps.receipt-body.outputs.sha256 }}'
+        run: 'true'
       # 0e4a66b: istack v1, reviewed by Codex over the integration review and three retro rounds.
       - uses: aresbotv1-beep/mitchstack/action/receipts@0e4a66b998a905c7a35845dd2e80298f1efa55ff

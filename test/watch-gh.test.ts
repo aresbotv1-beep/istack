@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { decide } from "../src/watch/decide.js";
@@ -14,6 +15,9 @@ const fixtureText = readFileSync(
   "utf8",
 );
 const fixture = () => JSON.parse(fixtureText);
+const bodyStep = (body: string) => ({
+  name: `iStack receipts body ${createHash("sha256").update(body).digest("hex")}`,
+});
 
 describe("agent author header", () => {
   it("round-trips: a header the kit writes is recognised as an agent comment", () => {
@@ -140,7 +144,7 @@ describe("snapshotFromGraphql", () => {
       status: "COMPLETED",
       conclusion,
       databaseId: runId + 1,
-      steps: { nodes: [{ name: "iStack PR #7 base main" }] },
+      steps: { nodes: [{ name: "iStack PR #7 base main" }, bodyStep("")] },
       checkSuite: {
         app: { slug: "github-actions" },
         workflowRun: {
@@ -172,7 +176,7 @@ describe("snapshotFromGraphql", () => {
       status: result === null ? "IN_PROGRESS" : "COMPLETED",
       conclusion: result,
       databaseId: jobId,
-      steps: { nodes: [{ name: "iStack PR #7 base main" }] },
+      steps: { nodes: [{ name: "iStack PR #7 base main" }, bodyStep("")] },
       checkSuite: {
         app: { slug: "github-actions" },
         workflowRun: { databaseId: runId, event: "pull_request", workflow: { databaseId: 20 } },
@@ -208,6 +212,13 @@ describe("snapshotFromGraphql", () => {
       status: null,
       conclusion: null,
       edit: "2026-12-04T21:19:01Z",
+      fresh: "2026-12-04T21:19:01Z",
+      verdict: "ready",
+    },
+    {
+      status: null,
+      conclusion: null,
+      edit: "2026-12-04T21:19:01Z",
       fresh: "2026-12-04T21:19:03Z",
       verdict: "ready",
     },
@@ -217,6 +228,7 @@ describe("snapshotFromGraphql", () => {
       const json = fixture();
       const pr = json.data.repository.pullRequest;
       pr.lastEditedAt = edit;
+      pr.body = edit ? "Current receipts\n" : "Original receipts\n";
       pr.reviewThreads.nodes = [];
       pr.comments.nodes = [];
       pr.reviews.nodes = [];
@@ -242,11 +254,12 @@ describe("snapshotFromGraphql", () => {
         },
       });
       const identity = [{ name: "iStack PR #7 base main" }];
+      const recordedBody = (body: string) => [...identity, bodyStep(body)];
       pr.commits.nodes[0].commit.statusCheckRollup.contexts.nodes = [
         job("istack/quality", 100, identity),
-        job("istack/receipts", 100, identity),
+        job("istack/receipts", 100, recordedBody("Original receipts\n")),
         ...(status ? [{ ...job("istack/receipts", 101, []), status, conclusion }] : []),
-        ...(fresh ? [job("istack/receipts", 101, identity, fresh)] : []),
+        ...(fresh ? [job("istack/receipts", 101, recordedBody(pr.body), fresh)] : []),
         { ...job("istack/receipts-verified", 102, []), conclusion: "SKIPPED" },
       ];
       expect(decide(snapshotFromGraphql(json)).verdict).toBe(verdict);

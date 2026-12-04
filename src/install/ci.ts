@@ -1,7 +1,7 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isMap, isScalar, isSeq, parseDocument } from "yaml";
-import { ISTACK_CI_CHECKS, PR_STEP_TEMPLATE } from "../ci-checks.js";
+import { ISTACK_CI_CHECKS, PR_STEP_TEMPLATE, RECEIPT_BODY_STEP_TEMPLATE } from "../ci-checks.js";
 
 /** Check the local setup only. The watcher verifies that GitHub ran the jobs. */
 export function missingPrChecks(root: string): string[] {
@@ -29,7 +29,9 @@ export function missingPrChecks(root: string): string[] {
       if (
         typeof name === "string" &&
         isMap(firstStep) &&
-        firstStep.get("name") === PR_STEP_TEMPLATE
+        firstStep.get("name") === PR_STEP_TEMPLATE &&
+        (name !== "istack/receipts" ||
+          job.value.getIn(["steps", 2, "name"]) === RECEIPT_BODY_STEP_TEMPLATE)
       ) {
         found.add(name);
       }

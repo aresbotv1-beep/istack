@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { PR_STEP_TEMPLATE } from "../src/ci-checks.js";
+import { PR_STEP_TEMPLATE, RECEIPT_BODY_STEP_TEMPLATE } from "../src/ci-checks.js";
 
 /**
  * F1: the code that decides the verdict must come from a trusted revision (the PR's base commit),
@@ -124,6 +124,13 @@ describe("receipts-verified.yml treats the PR head as the thing under test", () 
  * the checker.)
  */
 describe("receipts.yml runs the checker pinned to a full commit SHA, never from the PR", () => {
+  it("records the checked body digest from the event before running the pinned action", () => {
+    const { steps } = load("receipts.yml");
+    expect(steps[1]?.run).toMatch(/jq -j .*GITHUB_EVENT_PATH.*sha256sum/);
+    expect(steps[1]?.run).toContain('>> "$GITHUB_OUTPUT"');
+    expect(steps[2]).toEqual({ name: RECEIPT_BODY_STEP_TEMPLATE, run: "true" });
+  });
+
   it("triggers on pull_request only, with read-only permissions", () => {
     const { workflow } = load("receipts.yml");
     expect(Object.keys(workflow.on)).toEqual(["pull_request"]);
