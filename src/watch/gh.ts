@@ -28,11 +28,23 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
       number url state mergeable headRefOid
       autoMergeRequest { enabledAt }
       mergeQueueEntry { state }
-      commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) {
+      baseRef {
+        branchProtectionRule { requiresStatusChecks requiredStatusCheckContexts }
+        rules(first: 100) {
+          pageInfo { hasNextPage }
+          nodes { parameters { ... on RequiredStatusChecksParameters {
+            requiredStatusChecks { context }
+          } } }
+        }
+      }
+      commits(last: 1) { nodes { commit { oid statusCheckRollup { contexts(first: 100) {
         pageInfo { hasNextPage }
         nodes {
           __typename
-          ... on CheckRun { name status conclusion }
+          ... on CheckRun {
+            name status conclusion databaseId
+            checkSuite { workflowRun { databaseId workflow { databaseId } } }
+          }
           ... on StatusContext { context state }
         }
       } } } } }
@@ -124,7 +136,16 @@ interface Gql {
         headRefOid: string;
         autoMergeRequest: object | null;
         mergeQueueEntry: object | null;
-        commits: Page<{ commit: { statusCheckRollup: { contexts: Page<CheckNode> } | null } }>;
+        baseRef: {
+          branchProtectionRule: {
+            requiresStatusChecks: boolean;
+            requiredStatusCheckContexts: string[];
+          } | null;
+          rules: Page<{ parameters: { requiredStatusChecks?: Array<{ context: string }> } | null }>;
+        } | null;
+        commits: Page<{
+          commit: { oid: string; statusCheckRollup: { contexts: Page<CheckNode> } | null };
+        }>;
         reviewThreads: Page<{ id: string; isResolved: boolean; comments: Page<Author> }>;
         comments: Page<Author & { id: string; createdAt: string }>;
         reviews: Page<Author & { id: string; state: string; submittedAt: string | null }>;
@@ -133,10 +154,57 @@ interface Gql {
   };
 }
 type CheckNode =
-  | { __typename: "CheckRun"; name: string; status: string; conclusion: string | null }
+  | {
+      __typename: "CheckRun";
+      name: string;
+      status: string;
+      conclusion: string | null;
+      databaseId: number | null;
+      checkSuite: {
+        workflowRun: {
+          databaseId: number | null;
+          workflow: { databaseId: number | null } | null;
+        } | null;
+      } | null;
+    }
   | { __typename: "StatusContext"; context: string; state: string };
 
-const FAILED = new Set(["FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"]);
+const FAILED = new Set([
+  "FAILURE",
+  "TIMED_OUT",
+  "CANCELLED",
+  "ACTION_REQUIRED",
+  "STARTUP_FAILURE",
+  "STALE",
+]);
+
+/** A PR body edit can start a new Actions run on the same head while the old one is canceled. */
+function latestChecks(nodes: CheckNode[]): CheckNode[] {
+  const latest = new Map<string, { node: CheckNode; run: number; job: number }>();
+  const other: CheckNode[] = [];
+  for (const node of nodes) {
+    const run = node.__typename === "CheckRun" ? node.checkSuite?.workflowRun : null;
+    if (
+      run?.databaseId == null ||
+      run.workflow?.databaseId == null ||
+      node.__typename !== "CheckRun" ||
+      node.databaseId == null
+    ) {
+      other.push(node);
+      continue;
+    }
+    const key = `${run.workflow.databaseId}/${node.name}`;
+    const prior = latest.get(key);
+    if (
+      !prior ||
+      run.databaseId > prior.run ||
+      (run.databaseId === prior.run && node.databaseId > prior.job)
+    ) {
+      latest.set(key, { node, run: run.databaseId, job: node.databaseId });
+    }
+  }
+  return [...other, ...[...latest.values()].map(({ node }) => node)];
+}
 
 function checkState(node: CheckNode): CheckState {
   if (node.__typename === "StatusContext") {
@@ -161,7 +229,17 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
   const repo = (json as Gql).data?.repository;
   const pr = repo?.pullRequest;
   if (!repo || !pr) throw new Error("the GraphQL response has no pull request");
-  const contexts = pr.commits.nodes[0]?.commit.statusCheckRollup?.contexts ?? { nodes: [] };
+  const commit = pr.commits.nodes[0]?.commit;
+  const contexts = (commit?.oid === pr.headRefOid && commit.statusCheckRollup?.contexts) || {
+    nodes: [],
+  };
+  const protection = pr.baseRef?.branchProtectionRule;
+  const requiredChecks = [
+    ...(protection?.requiresStatusChecks ? protection.requiredStatusCheckContexts : []),
+    ...(pr.baseRef?.rules.nodes.flatMap(
+      (rule) => rule.parameters?.requiredStatusChecks?.map(({ context }) => context) ?? [],
+    ) ?? []),
+  ];
   const login = (a: Author) => a.author?.login ?? "ghost";
   const agentTimes = pr.comments.nodes
     .filter((c) => isAgentComment(c.body))
@@ -209,6 +287,7 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
   // A thread's own comments are a page too: an unread newest reply must not read as answered.
   const pages = [
     contexts,
+    ...(pr.baseRef ? [pr.baseRef.rules] : []),
     pr.reviewThreads,
     pr.comments,
     pr.reviews,
@@ -220,10 +299,11 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
     headSha: pr.headRefOid,
     state: pr.state.toLowerCase() as PrSnapshot["state"],
     mergeable: pr.mergeable.toLowerCase() as PrSnapshot["mergeable"],
-    checks: contexts.nodes.map((node) => ({
+    checks: latestChecks(contexts.nodes).map((node) => ({
       name: node.__typename === "CheckRun" ? node.name : node.context,
       state: checkState(node),
     })),
+    requiredChecks,
     conversations,
     autoMerge: pr.autoMergeRequest ? "on" : repo.autoMergeAllowed ? "off" : "disallowed",
     mergeQueue: pr.mergeQueueEntry ? "queued" : "none",

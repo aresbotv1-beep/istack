@@ -1,3 +1,5 @@
+import { ISTACK_CI_CHECKS } from "../ci-checks.js";
+
 export type CheckState = "pending" | "success" | "failure" | "skipped" | "neutral";
 
 export interface Conversation {
@@ -18,6 +20,7 @@ export interface PrSnapshot {
   state: "open" | "closed" | "merged";
   mergeable: "mergeable" | "conflicting" | "unknown";
   checks: Array<{ name: string; state: CheckState }>;
+  requiredChecks: string[];
   /** Other people's and bots' threads, comments and reviews. The agent's own are left out. */
   conversations: Conversation[];
   /** "disallowed" = the repo does not allow auto-merge, which counts as off. */
@@ -73,6 +76,19 @@ export function decide(snapshot: PrSnapshot): WatchDecision {
     actions.push(`fix the failing check: ${check.name}`);
     reasons.push(`${check.name} failed`);
   }
+  for (const name of new Set([...ISTACK_CI_CHECKS, ...snapshot.requiredChecks])) {
+    const checks = snapshot.checks.filter((check) => check.name === name);
+    if (checks.length === 0) {
+      actions.push(`configure or trigger the required check: ${name}`);
+      reasons.push(`${name} is missing on this PR head`);
+    }
+    for (const check of checks) {
+      if (check.state === "skipped" || check.state === "neutral") {
+        actions.push(`rerun the required check: ${name}`);
+        reasons.push(`${name} did not pass (${check.state})`);
+      }
+    }
+  }
   for (const c of snapshot.conversations.filter((c) => !c.answered)) {
     actions.push(`answer ${c.kind} by ${c.author}: ${c.url ?? c.id}`);
     reasons.push(`${c.kind} by ${c.author} has no written answer`);
@@ -90,8 +106,6 @@ export function decide(snapshot: PrSnapshot): WatchDecision {
   if (actions.length > 0) return { verdict: "blocked", actions, reasons, fullStop: stop };
 
   const pending = snapshot.checks.filter((c) => c.state === "pending").map((c) => c.name);
-  if (snapshot.checks.length === 0)
-    reasons.push(`no checks have reported on ${snapshot.headSha} yet`);
   if (pending.length > 0) reasons.push(`waiting on ${pending.join(", ")}`);
   if (snapshot.mergeable === "unknown") reasons.push("GitHub has not computed mergeability yet");
   if (reasons.length > 0) return { verdict: "waiting", actions: [], reasons, fullStop: stop };

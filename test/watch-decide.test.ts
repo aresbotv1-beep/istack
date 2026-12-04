@@ -9,9 +9,11 @@ function snapshot(overrides: Partial<PrSnapshot> = {}): PrSnapshot {
     state: "open",
     mergeable: "mergeable",
     checks: [
-      { name: "test", state: "success" },
+      { name: "istack/quality", state: "success" },
       { name: "istack/receipts", state: "success" },
+      { name: "istack/receipts-verified", state: "skipped" },
     ],
+    requiredChecks: [],
     conversations: [],
     autoMerge: "off",
     mergeQueue: "none",
@@ -34,6 +36,23 @@ describe("fullStop", () => {
 });
 
 describe("decide", () => {
+  it.each([
+    { other: [{ name: "lint", state: "success" }], reason: /istack\/quality.*missing/i },
+    { other: [{ name: "istack/quality", state: "skipped" }], reason: /istack\/quality.*skipped/i },
+    { other: [{ name: "istack/quality", state: "neutral" }], reason: /istack\/quality.*neutral/i },
+  ] as const)("blocks when required quality CI did not pass ($other)", ({ other, reason }) => {
+    const checks = [{ name: "istack/receipts", state: "success" } as const, ...other];
+    const decision = decide(snapshot({ checks }));
+    expect(decision.verdict).toBe("blocked");
+    expect(decision.reasons.join("\n")).toMatch(reason);
+  });
+
+  it("blocks when quality passes but the receipts check never reports", () => {
+    const decision = decide(snapshot({ checks: [{ name: "istack/quality", state: "success" }] }));
+    expect(decision.verdict).toBe("blocked");
+    expect(decision.reasons.join("\n")).toMatch(/istack\/receipts.*missing/i);
+  });
+
   it("is ready when checks pass, every conversation is answered and full stop holds", () => {
     const decision = decide(
       snapshot({
@@ -49,13 +68,25 @@ describe("decide", () => {
   });
 
   it("waits on pending checks with nothing else to do", () => {
-    const decision = decide(snapshot({ checks: [{ name: "test", state: "pending" }] }));
+    const decision = decide(
+      snapshot({
+        checks: [
+          { name: "istack/quality", state: "pending" },
+          { name: "istack/receipts", state: "success" },
+        ],
+      }),
+    );
     expect(decision.verdict).toBe("waiting");
-    expect(decision.reasons.join(" ")).toMatch(/test/);
+    expect(decision.reasons.join(" ")).toMatch(/istack\/quality/);
   });
 
-  it("waits when no checks have reported yet", () => {
-    expect(decide(snapshot({ checks: [] })).verdict).toBe("waiting");
+  it("blocks and names the missing workflows when no checks have reported", () => {
+    const decision = decide(snapshot({ checks: [] }));
+    expect(decision.verdict).toBe("blocked");
+    expect(decision.reasons).toEqual([
+      "istack/quality is missing on this PR head",
+      "istack/receipts is missing on this PR head",
+    ]);
   });
 
   it("blocks on a failing check", () => {

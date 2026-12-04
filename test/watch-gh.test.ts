@@ -97,6 +97,49 @@ describe("snapshotFromGraphql", () => {
     expect(states).toEqual(["failure", "pending", "failure"]);
   });
 
+  it("blocks when an active base-branch rule expects a check that never reports", () => {
+    const json = fixture();
+    const pr = json.data.repository.pullRequest;
+    pr.baseRef = {
+      branchProtectionRule: {
+        requiresStatusChecks: true,
+        requiredStatusCheckContexts: ["security scan"],
+      },
+      rules: {
+        nodes: [{ parameters: { requiredStatusChecks: [{ context: "integration" }] } }],
+        pageInfo: { hasNextPage: false },
+      },
+    };
+    const snap = snapshotFromGraphql(json);
+    expect(snap.requiredChecks).toEqual(["security scan", "integration"]);
+    expect(decide(snap).reasons.join("\n")).toMatch(/integration.*missing/i);
+  });
+
+  it("keeps the newest check for each workflow and job across PR body edits", () => {
+    const json = fixture();
+    const contexts =
+      json.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup.contexts;
+    const run = (workflow: number, runId: number, conclusion: string) => ({
+      __typename: "CheckRun",
+      name: "istack/receipts",
+      status: "COMPLETED",
+      conclusion,
+      databaseId: runId + 1,
+      checkSuite: { workflowRun: { databaseId: runId, workflow: { databaseId: workflow } } },
+    });
+    contexts.nodes = [run(20, 52, "SUCCESS"), run(20, 40, "CANCELLED"), run(21, 45, "FAILURE")];
+    expect(snapshotFromGraphql(json).checks).toEqual([
+      { name: "istack/receipts", state: "success" },
+      { name: "istack/receipts", state: "failure" },
+    ]);
+  });
+
+  it("does not credit a rollup attached to a different commit", () => {
+    const json = fixture();
+    json.data.repository.pullRequest.headRefOid = "2222222222222222222222222222222222222222";
+    expect(snapshotFromGraphql(json).checks).toEqual([]);
+  });
+
   it("feeds decide: the fixture PR is blocked on the open thread and comments", () => {
     const decision = decide(snapshotFromGraphql(fixture()));
     expect(decision.verdict).toBe("blocked");

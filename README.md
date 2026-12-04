@@ -79,6 +79,22 @@ npx istack config check
 
 For local checks, CI scope and proposed branch protection, see [Developing istack](docs/development.md).
 
+### Configure PR checks
+
+Project installs report missing PR workflow jobs without modifying the workflow files. Set up these
+jobs under `.github/workflows/`:
+
+- `istack/quality` runs the project's `istack.yaml` checks on each pull request. See the
+  [quality workflow](.github/workflows/quality.yml).
+- `istack/receipts` checks the PR body against the current head. Use the
+  [pinned receipts action](action/receipts/README.md) and include the `edited` event so receipt updates
+  trigger a new run.
+
+`istack ship watch` requires both jobs and the target branch's required status checks to pass on the
+current head before handing off the PR. A skipped or neutral required check blocks the handoff.
+Optional jobs such as `istack/receipts-verified` can skip. Require the two checks in GitHub and
+protect the workflow files when setting up the repository's merge rules.
+
 ## Shared machines
 
 When several agents work on one machine, the skills keep them from filling its memory:
