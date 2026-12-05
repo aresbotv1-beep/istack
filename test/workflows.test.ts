@@ -16,6 +16,7 @@ const BASE_SHA = "${{ github.event.pull_request.base.sha }}";
 const HEAD_SHA = "${{ github.event.pull_request.head.sha }}";
 
 interface Step {
+  if?: string;
   name?: string;
   uses?: string;
   run?: string;
@@ -102,6 +103,18 @@ for (const [file, action] of [["receipts-verified.yml", "action/receipts/verifie
 }
 
 describe("receipts-verified.yml treats the PR head as the thing under test", () => {
+  it("records an identifiable opt-out and only runs the verifier when opted in", () => {
+    const { workflow, steps } = load("receipts-verified.yml");
+    expect(workflow.on.pull_request).toMatchObject({
+      types: expect.arrayContaining(["unlabeled"]),
+    });
+    expect(workflow.jobs["receipts-verified"]).not.toHaveProperty("if");
+    expect(steps[1]?.name).toMatch(/iStack receipts verification .*enabled.*disabled/);
+    expect(steps.slice(0, 2).every((step) => !step.if)).toBe(true);
+    expect(steps.slice(2).every((step) => step.if === steps[2]?.if)).toBe(true);
+    expect(steps[2]?.if).toBe("env.VERIFY_RECEIPTS == 'true'");
+  });
+
   it("checks the head out separately, with full history, and points the verifier at it", () => {
     const { steps } = load("receipts-verified.yml");
     const head = checkouts(steps).filter((s) => s.with?.ref === HEAD_SHA);

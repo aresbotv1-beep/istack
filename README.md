@@ -84,11 +84,14 @@ For local checks, CI scope and proposed branch protection, see [Developing istac
 Project installs report missing PR workflow jobs without modifying the workflow files. Set up these
 jobs under `.github/workflows/`:
 
-- `istack/quality` runs the project's `istack.yaml` checks on each pull request. See the
+- `istack/quality` runs the project's `istack.yaml` checks on each pull request, including when its
+  target branch changes. See the
   [quality workflow](.github/workflows/quality.yml).
 - `istack/receipts` checks the PR body against the current head. Use the
-  [pinned receipts action](action/receipts/README.md) and include the `edited` event so receipt updates
-  trigger a new run.
+  [pinned receipts action](action/receipts/README.md).
+
+Include `opened`, `edited`, `synchronize`, and `reopened` in both jobs' `pull_request` activity
+types. The edit trigger covers target branch changes and updated receipt text.
 
 `istack ship watch` requires both jobs and the target branch's required status checks to pass on the
 current head before handing off the PR. A skipped or neutral required check blocks the handoff.
@@ -106,8 +109,11 @@ The watcher waits while a newer job is queued without steps. The
 [receipts workflow](.github/workflows/receipts.yml) also records the SHA-256 digest of the body from
 the triggering event. The watcher checks that digest against the current description, including
 edits made on the same commit.
-Optional jobs such as `istack/receipts-verified` can skip. Require the two checks in GitHub and
-protect the workflow files when setting up the repository's merge rules.
+App-specific requirements need a check run with the configured App ID. GitHub's legacy commit
+status response provides no App ID for the watcher to verify. The watcher treats the verifier's
+recorded opt-out as a skip and keeps failures from runs that did opt in.
+Require the two standard checks in GitHub and protect the workflow files when setting up the
+repository's merge rules.
 
 ## Shared machines
 

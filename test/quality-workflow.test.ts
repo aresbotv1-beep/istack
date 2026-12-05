@@ -32,7 +32,9 @@ it("runs every repo check on the PR head without skipping or masking failures", 
   ]);
   // An unconditional pull_request trigger includes forks and avoids pending required checks
   // caused by path/branch filters. The ordinary quality job executes submitted code.
-  expect(workflow.on).toEqual({ pull_request: null });
+  expect(workflow.on).toEqual({
+    pull_request: { types: ["opened", "edited", "synchronize", "reopened"] },
+  });
   expect(workflow.permissions).toEqual({ contents: "read" });
   expect(Object.keys(workflow.jobs)).toEqual(["quality"]);
   const job = workflow.jobs.quality;

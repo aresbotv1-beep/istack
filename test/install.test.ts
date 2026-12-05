@@ -190,8 +190,9 @@ describe("AGENTS.md marked block", () => {
     expect(unwired.code).toBe(0);
     expect(unwired.out).toMatch(/CI.*missing.*istack\/quality.*istack\/receipts/);
 
-    const quality = "on: [pull_request]\njobs:\n  quality:\n    name: istack/quality\n";
-    const receipts = "on:\n  pull_request:\njobs:\n  receipts:\n    name: istack/receipts\n";
+    const trigger = "on:\n  pull_request:\n    types: [opened, edited, synchronize, reopened]\n";
+    const quality = `${trigger}jobs:\n  quality:\n    name: istack/quality\n`;
+    const receipts = `${trigger}jobs:\n  receipts:\n    name: istack/receipts\n`;
     put(project, ".github/workflows/quality.yml", quality);
     put(project, ".github/workflows/receipts.yaml", receipts);
     const withoutIdentity = await install(project, args);
@@ -209,6 +210,14 @@ describe("AGENTS.md marked block", () => {
     const wired = await install(project, args);
     expect(wired.code).toBe(0);
     expect(wired.out).not.toMatch(/CI.*missing/);
+
+    const receiptsFile = ".github/workflows/receipts.yaml";
+    put(
+      project,
+      receiptsFile,
+      readFileSync(join(project, receiptsFile), "utf8").replace("edited, ", ""),
+    );
+    expect((await install(project, args)).out).toMatch(/CI.*missing.*istack\/receipts/);
   });
 
   it("refuses a file with a broken block instead of guessing", async () => {

@@ -115,7 +115,10 @@ describe("snapshotFromGraphql", () => {
       },
     };
     const snap = snapshotFromGraphql(json);
-    expect(snap.requiredChecks).toEqual(["security scan", "integration"]);
+    expect(snap.requiredChecks).toEqual([
+      { name: "security scan", source: "github-reported" },
+      { name: "integration" },
+    ]);
     expect(decide(snap).reasons.join("\n")).toMatch(/integration.*missing/i);
   });
 
@@ -129,10 +132,76 @@ describe("snapshotFromGraphql", () => {
         rules: { nodes: [] },
       };
       const snap = snapshotFromGraphql(json);
-      expect(snap.requiredChecks).toEqual(["security scan"]);
+      expect(snap.requiredChecks).toEqual([{ name: "security scan", source: "github-reported" }]);
       expect(decide(snap).reasons.join("\n")).toMatch(/security scan.*missing/i);
     },
   );
+
+  it.each(["classic protection", "ruleset"])("requires the configured app for %s", (policy) => {
+    const json = fixture();
+    const pr = json.data.repository.pullRequest;
+    pr.baseRef =
+      policy === "classic protection"
+        ? {
+            branchProtectionRule: {
+              requiresStatusChecks: true,
+              requiredStatusCheckContexts: ["integration"],
+              requiredStatusChecks: [{ context: "integration", app: { databaseId: 42 } }],
+            },
+            refUpdateRule: { requiredStatusCheckContexts: ["integration"] },
+            rules: { nodes: [] },
+          }
+        : {
+            rules: {
+              nodes: [
+                {
+                  parameters: {
+                    requiredStatusChecks: [{ context: "integration", integrationId: 42 }],
+                  },
+                },
+              ],
+            },
+          };
+    const run = {
+      __typename: "CheckRun",
+      name: "integration",
+      status: "COMPLETED",
+      conclusion: "SUCCESS",
+      checkSuite: { app: { databaseId: 24 } },
+    };
+    pr.commits.nodes[0].commit.statusCheckRollup.contexts.nodes = [run];
+
+    expect(decide(snapshotFromGraphql(json)).reasons.join("\n")).toMatch(
+      /integration from GitHub App #42 is missing/,
+    );
+    run.checkSuite.app.databaseId = 42;
+    expect(decide(snapshotFromGraphql(json)).reasons.join("\n")).not.toMatch(
+      /integration.*missing/,
+    );
+  });
+
+  it("requires GitHub's confirmation when classic source settings aren't visible", () => {
+    const json = fixture();
+    const pr = json.data.repository.pullRequest;
+    pr.baseRef = {
+      branchProtectionRule: null,
+      refUpdateRule: { requiredStatusCheckContexts: ["integration"] },
+      rules: { nodes: [] },
+    };
+    const status = {
+      __typename: "StatusContext",
+      context: "integration",
+      state: "SUCCESS",
+      isRequired: false,
+    };
+    pr.commits.nodes[0].commit.statusCheckRollup.contexts.nodes = [status];
+
+    expect(decide(snapshotFromGraphql(json)).reasons.join("\n")).toMatch(/integration.*missing/);
+    status.isRequired = true;
+    expect(decide(snapshotFromGraphql(json)).reasons.join("\n")).not.toMatch(
+      /integration.*missing/,
+    );
+  });
 
   it("keeps the newest check for each workflow and job across PR body edits", () => {
     const json = fixture();
@@ -196,6 +265,31 @@ describe("snapshotFromGraphql", () => {
     const json = fixture();
     json.data.repository.pullRequest.headRefOid = "2222222222222222222222222222222222222222";
     expect(snapshotFromGraphql(json).checks).toEqual([]);
+  });
+
+  it("replaces an old optional verifier failure with the watched PR's recorded opt-out", () => {
+    const json = fixture();
+    const pr = json.data.repository.pullRequest;
+    const job = (id: number, conclusion: string, nodes: Array<{ name: string }>) => ({
+      __typename: "CheckRun",
+      name: "istack/receipts-verified",
+      status: "COMPLETED",
+      conclusion,
+      steps: { nodes },
+      checkSuite: {
+        app: { slug: "github-actions" },
+        workflowRun: { databaseId: id, event: "pull_request", workflow: { databaseId: 20 } },
+      },
+    });
+    const identity = { name: "iStack PR #7 base main" };
+    const optedOut = { name: "iStack receipts verification disabled" };
+    pr.commits.nodes[0].commit.statusCheckRollup.contexts.nodes = [
+      job(99, "FAILURE", [identity]),
+      job(100, "SUCCESS", [identity, optedOut]),
+    ];
+    expect(snapshotFromGraphql(json).checks).toEqual([
+      { name: "istack/receipts-verified", state: "skipped" },
+    ]);
   });
 
   it.each([

@@ -2,6 +2,18 @@ import { ISTACK_CI_CHECKS } from "../ci-checks.js";
 
 export type CheckState = "pending" | "success" | "failure" | "skipped" | "neutral" | "unverified";
 
+export interface NamedCheck {
+  name: string;
+  state: CheckState;
+  appId?: number;
+  requiredByGithub?: boolean;
+}
+
+export interface RequiredCheck {
+  name: string;
+  source?: number | "github-reported";
+}
+
 export interface Conversation {
   id: string;
   kind: "thread" | "comment" | "review";
@@ -19,8 +31,8 @@ export interface PrSnapshot {
   headSha: string;
   state: "open" | "closed" | "merged";
   mergeable: "mergeable" | "conflicting" | "unknown";
-  checks: Array<{ name: string; state: CheckState }>;
-  requiredChecks: string[];
+  checks: NamedCheck[];
+  requiredChecks: RequiredCheck[];
   /** Other people's and bots' threads, comments and reviews. The agent's own are left out. */
   conversations: Conversation[];
   /** "disallowed" = the repo does not allow auto-merge, which counts as off. */
@@ -76,19 +88,32 @@ export function decide(snapshot: PrSnapshot): WatchDecision {
     actions.push(`fix the failing check: ${check.name}`);
     reasons.push(`${check.name} failed`);
   }
-  for (const name of new Set([...ISTACK_CI_CHECKS, ...snapshot.requiredChecks])) {
-    const checks = snapshot.checks.filter((check) => check.name === name);
+  const required = snapshot.requiredChecks.slice();
+  for (const name of ISTACK_CI_CHECKS) {
+    if (!required.some((check) => check.name === name && check.source === undefined)) {
+      required.push({ name });
+    }
+  }
+  for (const { name, source } of required) {
+    const label = typeof source === "number" ? `${name} from GitHub App #${source}` : name;
+    const checks = snapshot.checks.filter(
+      (check) =>
+        check.name === name &&
+        (source === "github-reported"
+          ? check.requiredByGithub
+          : source === undefined || check.appId === source),
+    );
     if (checks.length === 0) {
-      actions.push(`configure or trigger the required check: ${name}`);
-      reasons.push(`${name} is missing on this PR head`);
+      actions.push(`configure or trigger the required check: ${label}`);
+      reasons.push(`${label} is missing on this PR head`);
     }
     for (const check of checks) {
       if (check.state === "unverified") {
-        actions.push(`verify the triggering PR and rerun the required check: ${name}`);
-        reasons.push(`${name} is missing verified PR metadata`);
+        actions.push(`verify the triggering PR and rerun the required check: ${label}`);
+        reasons.push(`${label} is missing verified PR metadata`);
       } else if (check.state === "skipped" || check.state === "neutral") {
-        actions.push(`rerun the required check: ${name}`);
-        reasons.push(`${name} did not pass (${check.state})`);
+        actions.push(`rerun the required check: ${label}`);
+        reasons.push(`${label} did not pass (${check.state})`);
       }
     }
   }

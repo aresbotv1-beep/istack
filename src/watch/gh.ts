@@ -1,7 +1,12 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { ISTACK_CI_CHECKS, PR_STEP_PREFIX, RECEIPT_BODY_STEP_PREFIX } from "../ci-checks.js";
-import type { CheckState, Conversation, PrSnapshot } from "./decide.js";
+import {
+  ISTACK_CI_CHECKS,
+  PR_STEP_PREFIX,
+  RECEIPT_BODY_STEP_PREFIX,
+  VERIFIER_OPT_OUT_STEP,
+} from "../ci-checks.js";
+import type { CheckState, Conversation, NamedCheck, PrSnapshot, RequiredCheck } from "./decide.js";
 
 export type Exec = (
   file: string,
@@ -31,12 +36,15 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
       autoMergeRequest { enabledAt }
       mergeQueueEntry { state }
       baseRef {
-        branchProtectionRule { requiresStatusChecks requiredStatusCheckContexts }
+        branchProtectionRule {
+          requiresStatusChecks requiredStatusCheckContexts
+          requiredStatusChecks { context app { databaseId } }
+        }
         refUpdateRule { requiredStatusCheckContexts }
         rules(first: 100) {
           pageInfo { hasNextPage }
           nodes { parameters { ... on RequiredStatusChecksParameters {
-            requiredStatusChecks { context }
+            requiredStatusChecks { context integrationId }
           } } }
         }
       }
@@ -46,13 +54,14 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
           __typename
           ... on CheckRun {
             name status conclusion
+            isRequired(pullRequestNumber: $number)
             steps(first: 5) { nodes { name } }
             checkSuite {
-              app { slug }
+              app { slug databaseId }
               workflowRun { databaseId event workflow { databaseId } }
             }
           }
-          ... on StatusContext { context state }
+          ... on StatusContext { context state isRequired(pullRequestNumber: $number) }
         }
       } } } } }
       reviewThreads(first: 100) {
@@ -130,6 +139,23 @@ interface Author {
   body: string;
   url: string;
 }
+
+interface BaseRef {
+  branchProtectionRule: {
+    requiresStatusChecks: boolean;
+    requiredStatusCheckContexts: string[] | null;
+    requiredStatusChecks: Array<{
+      context: string;
+      app: { databaseId: number | null } | null;
+    }> | null;
+  } | null;
+  refUpdateRule: { requiredStatusCheckContexts: string[] | null } | null;
+  rules: Page<{
+    parameters: {
+      requiredStatusChecks?: Array<{ context: string; integrationId: number | null }>;
+    } | null;
+  }>;
+}
 interface Gql {
   errors?: Array<{ message: string }>;
   data?: {
@@ -145,14 +171,7 @@ interface Gql {
         body: string | null;
         autoMergeRequest: object | null;
         mergeQueueEntry: object | null;
-        baseRef: {
-          branchProtectionRule: {
-            requiresStatusChecks: boolean;
-            requiredStatusCheckContexts: string[] | null;
-          } | null;
-          refUpdateRule: { requiredStatusCheckContexts: string[] | null } | null;
-          rules: Page<{ parameters: { requiredStatusChecks?: Array<{ context: string }> } | null }>;
-        } | null;
+        baseRef: BaseRef | null;
         commits: Page<{
           commit: { oid: string; statusCheckRollup: { contexts: Page<CheckNode> } | null };
         }>;
@@ -175,13 +194,14 @@ type CheckNode =
       name: string;
       status: string;
       conclusion: string | null;
+      isRequired: boolean;
       steps: { nodes?: Array<{ name: string } | null> | null } | null;
       checkSuite: {
-        app: { slug: string } | null;
+        app: { slug: string; databaseId: number | null } | null;
         workflowRun: WorkflowRun | null;
       } | null;
     }
-  | { __typename: "StatusContext"; context: string; state: string };
+  | { __typename: "StatusContext"; context: string; state: string; isRequired: boolean };
 
 const FAILED = new Set([
   "FAILURE",
@@ -194,8 +214,37 @@ const FAILED = new Set([
 
 const ISTACK_PR_JOBS = new Set<string>([...ISTACK_CI_CHECKS, "istack/receipts-verified"]);
 
-type NamedCheck = PrSnapshot["checks"][number];
 type JobGroup = { jobs: NamedCheck[]; run: number };
+
+function requiredChecks(base: BaseRef | null): RequiredCheck[] {
+  const protection = base?.branchProtectionRule;
+  const classic = protection?.requiresStatusChecks ? protection : undefined;
+  const hiddenContexts = new Set([
+    ...(classic?.requiredStatusCheckContexts ?? []),
+    ...(base?.refUpdateRule?.requiredStatusCheckContexts ?? []),
+  ]);
+  const requirements: RequiredCheck[] = [];
+  for (const { context, app } of classic?.requiredStatusChecks ?? []) {
+    hiddenContexts.delete(context);
+    requirements.push({
+      name: context,
+      source: app ? (app.databaseId ?? "github-reported") : undefined,
+    });
+  }
+  for (const name of hiddenContexts) {
+    // Non-admin tokens may see the context name without the configured GitHub App.
+    requirements.push({ name, source: "github-reported" });
+  }
+  for (const rule of base?.rules.nodes ?? []) {
+    for (const { context, integrationId } of rule.parameters?.requiredStatusChecks ?? []) {
+      const source = integrationId != null && integrationId > 0 ? integrationId : undefined;
+      if (!requirements.some((check) => check.name === context && check.source === source)) {
+        requirements.push({ name: context, source });
+      }
+    }
+  }
+  return requirements;
+}
 
 function latestChecks(
   nodes: CheckNode[],
@@ -206,10 +255,16 @@ function latestChecks(
   const unrecorded = new Map<string, JobGroup>();
   const other: NamedCheck[] = [];
   for (const node of nodes) {
-    const name = node.__typename === "CheckRun" ? node.name : node.context;
-    let state = checkState(node);
+    const appId = node.__typename === "CheckRun" ? node.checkSuite?.app?.databaseId : undefined;
+    const check: NamedCheck = {
+      name: node.__typename === "CheckRun" ? node.name : node.context,
+      state: checkState(node),
+      ...(appId == null ? {} : { appId }),
+      ...(node.isRequired ? { requiredByGithub: true } : {}),
+    };
+    const { name } = check;
     if (!ISTACK_PR_JOBS.has(name)) {
-      other.push({ name, state });
+      other.push(check);
       continue;
     }
     if (node.__typename !== "CheckRun" || node.checkSuite?.app?.slug !== "github-actions") continue;
@@ -226,23 +281,31 @@ function latestChecks(
     const matchesPr = markers.some((step) => step?.name === prStepName);
     if (markers.length > 0 && !matchesPr) continue;
     const identified = matchesPr && markers.length === 1;
-    if (!identified && (state === "success" || state === "neutral")) state = "unverified";
-    if (name === "istack/receipts" && state === "success") {
+    if (!identified && (check.state === "success" || check.state === "neutral")) {
+      check.state = "unverified";
+    }
+    if (
+      name === "istack/receipts-verified" &&
+      check.state === "success" &&
+      node.steps?.nodes?.some((step) => step?.name === VERIFIER_OPT_OUT_STEP)
+    ) {
+      check.state = "skipped";
+    }
+    if (name === "istack/receipts" && check.state === "success") {
       const bodies = node.steps?.nodes?.filter((step) =>
         step?.name.startsWith(RECEIPT_BODY_STEP_PREFIX),
       );
       const digest = bodies?.[0]?.name.slice(RECEIPT_BODY_STEP_PREFIX.length);
       if (bodies?.length !== 1 || !/^[0-9a-f]{64}$/.test(digest ?? "")) {
-        state = "unverified";
+        check.state = "unverified";
       } else if (bodies[0]?.name !== receiptBodyStep) {
         // GitHub can report an old body result before it publishes the edit-triggered run.
-        state = "pending";
+        check.state = "pending";
       }
     }
     const key = `${run.workflow.databaseId}/${name}`;
     const groups = identified ? recorded : unrecorded;
     const prior = groups.get(key);
-    const check = { name, state };
     if (!prior || run.databaseId > prior.run) {
       groups.set(key, { jobs: [check], run: run.databaseId });
     } else if (run.databaseId === prior.run) {
@@ -284,14 +347,6 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
   const contexts = (commit?.oid === pr.headRefOid && commit.statusCheckRollup?.contexts) || {
     nodes: [],
   };
-  const protection = pr.baseRef?.branchProtectionRule;
-  const requiredChecks = [
-    ...(protection?.requiresStatusChecks ? (protection.requiredStatusCheckContexts ?? []) : []),
-    ...(pr.baseRef?.refUpdateRule?.requiredStatusCheckContexts ?? []),
-    ...(pr.baseRef?.rules.nodes.flatMap(
-      (rule) => rule.parameters?.requiredStatusChecks?.map(({ context }) => context) ?? [],
-    ) ?? []),
-  ];
   const login = (a: Author) => a.author?.login ?? "ghost";
   const agentTimes = pr.comments.nodes
     .filter((c) => isAgentComment(c.body))
@@ -359,7 +414,7 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
           .update(pr.body ?? "")
           .digest("hex"),
     ),
-    requiredChecks,
+    requiredChecks: requiredChecks(pr.baseRef),
     conversations,
     autoMerge: pr.autoMergeRequest ? "on" : repo.autoMergeAllowed ? "off" : "disallowed",
     mergeQueue: pr.mergeQueueEntry ? "queued" : "none",
