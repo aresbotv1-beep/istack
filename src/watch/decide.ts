@@ -1,4 +1,18 @@
-export type CheckState = "pending" | "success" | "failure" | "skipped" | "neutral";
+import { ISTACK_CI_CHECKS } from "../ci-checks.js";
+
+export type CheckState = "pending" | "success" | "failure" | "skipped" | "neutral" | "unverified";
+
+export interface NamedCheck {
+  name: string;
+  state: CheckState;
+  appId?: number;
+  requiredByGithub?: boolean;
+}
+
+export interface RequiredCheck {
+  name: string;
+  source?: number | "github-reported";
+}
 
 export interface Conversation {
   id: string;
@@ -17,7 +31,8 @@ export interface PrSnapshot {
   headSha: string;
   state: "open" | "closed" | "merged";
   mergeable: "mergeable" | "conflicting" | "unknown";
-  checks: Array<{ name: string; state: CheckState }>;
+  checks: NamedCheck[];
+  requiredChecks: RequiredCheck[];
   /** Other people's and bots' threads, comments and reviews. The agent's own are left out. */
   conversations: Conversation[];
   /** "disallowed" = the repo does not allow auto-merge, which counts as off. */
@@ -73,6 +88,35 @@ export function decide(snapshot: PrSnapshot): WatchDecision {
     actions.push(`fix the failing check: ${check.name}`);
     reasons.push(`${check.name} failed`);
   }
+  const required = snapshot.requiredChecks.slice();
+  for (const name of ISTACK_CI_CHECKS) {
+    if (!required.some((check) => check.name === name && check.source === undefined)) {
+      required.push({ name });
+    }
+  }
+  for (const { name, source } of required) {
+    const label = typeof source === "number" ? `${name} from GitHub App #${source}` : name;
+    const checks = snapshot.checks.filter(
+      (check) =>
+        check.name === name &&
+        (source === "github-reported"
+          ? check.requiredByGithub
+          : source === undefined || check.appId === source),
+    );
+    if (checks.length === 0) {
+      actions.push(`configure or trigger the required check: ${label}`);
+      reasons.push(`${label} is missing on this PR head`);
+    }
+    for (const check of checks) {
+      if (check.state === "unverified") {
+        actions.push(`verify the triggering PR and rerun the required check: ${label}`);
+        reasons.push(`${label} is missing verified PR metadata`);
+      } else if (check.state === "skipped" || check.state === "neutral") {
+        actions.push(`rerun the required check: ${label}`);
+        reasons.push(`${label} did not pass (${check.state})`);
+      }
+    }
+  }
   for (const c of snapshot.conversations.filter((c) => !c.answered)) {
     actions.push(`answer ${c.kind} by ${c.author}: ${c.url ?? c.id}`);
     reasons.push(`${c.kind} by ${c.author} has no written answer`);
@@ -90,8 +134,6 @@ export function decide(snapshot: PrSnapshot): WatchDecision {
   if (actions.length > 0) return { verdict: "blocked", actions, reasons, fullStop: stop };
 
   const pending = snapshot.checks.filter((c) => c.state === "pending").map((c) => c.name);
-  if (snapshot.checks.length === 0)
-    reasons.push(`no checks have reported on ${snapshot.headSha} yet`);
   if (pending.length > 0) reasons.push(`waiting on ${pending.join(", ")}`);
   if (snapshot.mergeable === "unknown") reasons.push("GitHub has not computed mergeability yet");
   if (reasons.length > 0) return { verdict: "waiting", actions: [], reasons, fullStop: stop };

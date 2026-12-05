@@ -8,12 +8,14 @@
         "state": "OPEN",
         "mergeable": "MERGEABLE",
         "headRefOid": "abc1234def5678abc1234def5678abc1234def56",
+        "baseRefName": "main",
         "autoMergeRequest": null,
         "mergeQueueEntry": null,
         "commits": {
           "nodes": [
             {
               "commit": {
+                "oid": "abc1234def5678abc1234def5678abc1234def56",
                 "statusCheckRollup": {
                   "contexts": {
                     "pageInfo": { "hasNextPage": false },

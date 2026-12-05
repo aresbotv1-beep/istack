@@ -2,6 +2,7 @@ name: quality
 
 on:
   pull_request:
+    types: [opened, edited, synchronize, reopened]
 
 permissions:
   contents: read
@@ -16,6 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: 'iStack PR #${{ github.event.pull_request.number }} base ${{ github.event.pull_request.base.ref }}'
+        run: 'true'
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}

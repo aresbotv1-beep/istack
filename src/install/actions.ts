@@ -12,6 +12,7 @@ import {
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { loadConfig, oldConfigProblem } from "../config/load.js";
 import { mergeBlock, removeBlock, renderBlock } from "./block.js";
+import { missingPrChecks } from "./ci.js";
 import { type Host, hostTarget, type Scope } from "./hosts.js";
 import { type Kit, prefixSkills } from "./kit.js";
 import { checkLocations, gitHooksDir, type HOOK_NAMES } from "./locations.js";
@@ -87,8 +88,31 @@ export function install(options: InstallOptions): Report {
       `the install would write outside istack's install locations, so nothing was written: ${problems.join("; ")}`,
     );
   }
-  if (options.dryRun) return finish(planned, options.scope);
-  return finish(installInto(context(options.scope, false), options), options.scope);
+  const report = finish(
+    options.dryRun ? planned : installInto(context(options.scope, false), options),
+    options.scope,
+  );
+  if (options.scope.kind === "project") {
+    let missing: string[];
+    try {
+      missing = missingPrChecks(options.scope.root);
+    } catch {
+      report.items.push({
+        status: "note",
+        path: "",
+        detail: "PR CI could not be read in .github/workflows.",
+      });
+      return report;
+    }
+    if (missing.length > 0) {
+      report.items.push({
+        status: "note",
+        path: "",
+        detail: `PR CI is missing ${missing.join(", ")} with the required PR metadata steps in .github/workflows. See https://github.com/aresbotv1-beep/istack#configure-pr-checks`,
+      });
+    }
+  }
+  return report;
 }
 
 function installInto(ctx: Ctx, options: InstallOptions): Ctx {

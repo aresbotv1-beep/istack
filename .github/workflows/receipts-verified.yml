@@ -1,7 +1,7 @@
 # Dogfood, opt-in per PR: re-run this repo's own receipts (istack/receipts-verified) when a PR
 # carries the "receipts: verify" label. Kept out of receipts.yml so the present-tier check is
-# unchanged. Not a required check: a job skipped by `if:` reports Success, so unlabelled PRs are
-# never blocked. pull_request only (never pull_request_target): the PR's own commands run here, with
+# unchanged. Not a required check. An unlabelled PR records its opt-out without running the verifier.
+# pull_request only (never pull_request_target): the PR's own commands run here, with
 # the read-only token fork PRs get, no secrets, and no token handed to the verifier.
 #
 # Two checkouts, never mixed: the verifier (the code that decides the verdict) is built from the
@@ -14,7 +14,7 @@ name: receipts-verified
 
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened, labeled]
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -26,17 +26,24 @@ concurrency:
 jobs:
   receipts-verified:
     name: istack/receipts-verified
-    if: "contains(github.event.pull_request.labels.*.name, 'receipts: verify')"
+    env:
+      VERIFY_RECEIPTS: "${{ contains(github.event.pull_request.labels.*.name, 'receipts: verify') }}"
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      - name: 'iStack PR #${{ github.event.pull_request.number }} base ${{ github.event.pull_request.base.ref }}'
+        run: 'true'
+      - name: "iStack receipts verification ${{ env.VERIFY_RECEIPTS == 'true' && 'enabled' || 'disabled' }}"
+        run: 'true'
       - name: Check out the trusted verifier (the PR's base commit)
+        if: env.VERIFY_RECEIPTS == 'true'
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: trusted
           persist-credentials: false
       - name: Require the verifier on the base commit
+        if: env.VERIFY_RECEIPTS == 'true'
         shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -46,6 +53,7 @@ jobs:
             exit 1
           fi
       - name: Check out the PR head (the thing under test)
+        if: env.VERIFY_RECEIPTS == 'true'
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -53,6 +61,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: ./trusted/action/receipts/verified
+        if: env.VERIFY_RECEIPTS == 'true'
         with:
           path: ${{ github.workspace }}/pr
           setup: npm ci --no-audit --no-fund

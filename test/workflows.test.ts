@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { PR_STEP_TEMPLATE, RECEIPT_BODY_STEP_TEMPLATE } from "../src/ci-checks.js";
 
 /**
  * F1: the code that decides the verdict must come from a trusted revision (the PR's base commit),
@@ -15,6 +16,7 @@ const BASE_SHA = "${{ github.event.pull_request.base.sha }}";
 const HEAD_SHA = "${{ github.event.pull_request.head.sha }}";
 
 interface Step {
+  if?: string;
   name?: string;
   uses?: string;
   run?: string;
@@ -38,6 +40,10 @@ function load(file: string): { workflow: Workflow; steps: Step[] } {
 }
 
 const checkouts = (steps: Step[]) => steps.filter((s) => s.uses?.startsWith("actions/checkout@"));
+
+it.each(["receipts.yml", "receipts-verified.yml"])("records the triggering PR in %s", (file) => {
+  expect(load(file).steps[0]).toEqual({ name: PR_STEP_TEMPLATE, run: "true" });
+});
 
 for (const [file, action] of [["receipts-verified.yml", "action/receipts/verified"]] as const) {
   describe(`${file} runs the checker from the base commit, never the PR head`, () => {
@@ -97,6 +103,18 @@ for (const [file, action] of [["receipts-verified.yml", "action/receipts/verifie
 }
 
 describe("receipts-verified.yml treats the PR head as the thing under test", () => {
+  it("records an identifiable opt-out and only runs the verifier when opted in", () => {
+    const { workflow, steps } = load("receipts-verified.yml");
+    expect(workflow.on.pull_request).toMatchObject({
+      types: expect.arrayContaining(["unlabeled"]),
+    });
+    expect(workflow.jobs["receipts-verified"]).not.toHaveProperty("if");
+    expect(steps[1]?.name).toMatch(/iStack receipts verification .*enabled.*disabled/);
+    expect(steps.slice(0, 2).every((step) => !step.if)).toBe(true);
+    expect(steps.slice(2).every((step) => step.if === steps[2]?.if)).toBe(true);
+    expect(steps[2]?.if).toBe("env.VERIFY_RECEIPTS == 'true'");
+  });
+
   it("checks the head out separately, with full history, and points the verifier at it", () => {
     const { steps } = load("receipts-verified.yml");
     const head = checkouts(steps).filter((s) => s.with?.ref === HEAD_SHA);
@@ -119,6 +137,13 @@ describe("receipts-verified.yml treats the PR head as the thing under test", () 
  * the checker.)
  */
 describe("receipts.yml runs the checker pinned to a full commit SHA, never from the PR", () => {
+  it("records the checked body digest from the event before running the pinned action", () => {
+    const { steps } = load("receipts.yml");
+    expect(steps[1]?.run).toMatch(/jq -j .*GITHUB_EVENT_PATH.*sha256sum/);
+    expect(steps[1]?.run).toContain('>> "$GITHUB_OUTPUT"');
+    expect(steps[2]).toEqual({ name: RECEIPT_BODY_STEP_TEMPLATE, run: "true" });
+  });
+
   it("triggers on pull_request only, with read-only permissions", () => {
     const { workflow } = load("receipts.yml");
     expect(Object.keys(workflow.on)).toEqual(["pull_request"]);

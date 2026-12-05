@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { decide } from "../src/watch/decide.js";
@@ -14,6 +15,9 @@ const fixtureText = readFileSync(
   "utf8",
 );
 const fixture = () => JSON.parse(fixtureText);
+const bodyStep = (body: string) => ({
+  name: `iStack receipts body ${createHash("sha256").update(body).digest("hex")}`,
+});
 
 describe("agent author header", () => {
   it("round-trips: a header the kit writes is recognised as an agent comment", () => {
@@ -97,6 +101,273 @@ describe("snapshotFromGraphql", () => {
     expect(states).toEqual(["failure", "pending", "failure"]);
   });
 
+  it("blocks when an active base-branch rule expects a check that never reports", () => {
+    const json = fixture();
+    const pr = json.data.repository.pullRequest;
+    pr.baseRef = {
+      branchProtectionRule: {
+        requiresStatusChecks: true,
+        requiredStatusCheckContexts: ["security scan"],
+      },
+      rules: {
+        nodes: [{ parameters: { requiredStatusChecks: [{ context: "integration" }] } }],
+        pageInfo: { hasNextPage: false },
+      },
+    };
+    const snap = snapshotFromGraphql(json);
+    expect(snap.requiredChecks).toEqual([
+      { name: "security scan", source: "github-reported" },
+      { name: "integration" },
+    ]);
+    expect(decide(snap).reasons.join("\n")).toMatch(/integration.*missing/i);
+  });
+
+  it.each([null, { requiresStatusChecks: true, requiredStatusCheckContexts: null }])(
+    "reads classic required checks visible to non-admins (%j)",
+    (branchProtectionRule) => {
+      const json = fixture();
+      json.data.repository.pullRequest.baseRef = {
+        branchProtectionRule,
+        refUpdateRule: { requiredStatusCheckContexts: ["security scan"] },
+        rules: { nodes: [] },
+      };
+      const snap = snapshotFromGraphql(json);
+      expect(snap.requiredChecks).toEqual([{ name: "security scan", source: "github-reported" }]);
+      expect(decide(snap).reasons.join("\n")).toMatch(/security scan.*missing/i);
+    },
+  );
+
+  it.each(["classic protection", "ruleset"])("requires the configured app for %s", (policy) => {
+    const json = fixture();
+    const pr = json.data.repository.pullRequest;
+    pr.baseRef =
+      policy === "classic protection"
+        ? {
+            branchProtectionRule: {
+              requiresStatusChecks: true,
+              requiredStatusCheckContexts: ["integration"],
+              requiredStatusChecks: [{ context: "integration", app: { databaseId: 42 } }],
+            },
+            refUpdateRule: { requiredStatusCheckContexts: ["integration"] },
+            rules: { nodes: [] },
+          }
+        : {
+            rules: {
+              nodes: [
+                {
+                  parameters: {
+                    requiredStatusChecks: [{ context: "integration", integrationId: 42 }],
+                  },
+                },
+              ],
+            },
+          };
+    const run = {
+      __typename: "CheckRun",
+      name: "integration",
+      status: "COMPLETED",
+      conclusion: "SUCCESS",
+      checkSuite: { app: { databaseId: 24 } },
+    };
+    pr.commits.nodes[0].commit.statusCheckRollup.contexts.nodes = [run];
+
+    expect(decide(snapshotFromGraphql(json)).reasons.join("\n")).toMatch(
+      /integration from GitHub App #42 is missing/,
+    );
+    run.checkSuite.app.databaseId = 42;
+    expect(decide(snapshotFromGraphql(json)).reasons.join("\n")).not.toMatch(
+      /integration.*missing/,
+    );
+  });
+
+  it("requires GitHub's confirmation when classic source settings aren't visible", () => {
+    const json = fixture();
+    const pr = json.data.repository.pullRequest;
+    pr.baseRef = {
+      branchProtectionRule: null,
+      refUpdateRule: { requiredStatusCheckContexts: ["integration"] },
+      rules: { nodes: [] },
+    };
+    const status = {
+      __typename: "StatusContext",
+      context: "integration",
+      state: "SUCCESS",
+      isRequired: false,
+    };
+    pr.commits.nodes[0].commit.statusCheckRollup.contexts.nodes = [status];
+
+    expect(decide(snapshotFromGraphql(json)).reasons.join("\n")).toMatch(/integration.*missing/);
+    status.isRequired = true;
+    expect(decide(snapshotFromGraphql(json)).reasons.join("\n")).not.toMatch(
+      /integration.*missing/,
+    );
+  });
+
+  it("keeps the newest check for each workflow and job across PR body edits", () => {
+    const json = fixture();
+    const contexts =
+      json.data.repository.pullRequest.commits.nodes[0].commit.statusCheckRollup.contexts;
+    const run = (workflow: number, runId: number, conclusion: string) => ({
+      __typename: "CheckRun",
+      name: "istack/receipts",
+      status: "COMPLETED",
+      conclusion,
+      databaseId: runId + 1,
+      steps: { nodes: [{ name: "iStack PR #7 base main" }, bodyStep("")] },
+      checkSuite: {
+        app: { slug: "github-actions" },
+        workflowRun: {
+          databaseId: runId,
+          event: "pull_request",
+          workflow: { databaseId: workflow },
+        },
+      },
+    });
+    contexts.nodes = [run(20, 52, "SUCCESS"), run(20, 40, "CANCELLED"), run(21, 45, "FAILURE")];
+    expect(snapshotFromGraphql(json).checks).toEqual([
+      { name: "istack/receipts", state: "success" },
+      { name: "istack/receipts", state: "failure" },
+    ]);
+  });
+
+  it.each([
+    ["FAILURE", "blocked"],
+    [null, "waiting"],
+  ])("retains a same-named job in the latest workflow run (%s)", (conclusion, verdict) => {
+    const json = fixture();
+    const pr = json.data.repository.pullRequest;
+    pr.reviewThreads.nodes = [];
+    pr.comments.nodes = [];
+    pr.reviews.nodes = [];
+    const job = (name: string, runId: number, jobId: number, result: string | null) => ({
+      __typename: "CheckRun",
+      name,
+      status: result === null ? "IN_PROGRESS" : "COMPLETED",
+      conclusion: result,
+      databaseId: jobId,
+      steps: { nodes: [{ name: "iStack PR #7 base main" }, bodyStep("")] },
+      checkSuite: {
+        app: { slug: "github-actions" },
+        workflowRun: { databaseId: runId, event: "pull_request", workflow: { databaseId: 20 } },
+      },
+    });
+    pr.commits.nodes[0].commit.statusCheckRollup.contexts.nodes = [
+      job("istack/quality", 100, 101, conclusion),
+      job("istack/quality", 100, 102, "SUCCESS"),
+      job("istack/quality", 99, 99, "CANCELLED"),
+      job("istack/receipts", 100, 103, "SUCCESS"),
+    ];
+
+    expect(decide(snapshotFromGraphql(json)).verdict).toBe(verdict);
+  });
+
+  it("does not credit a rollup attached to a different commit", () => {
+    const json = fixture();
+    json.data.repository.pullRequest.headRefOid = "2222222222222222222222222222222222222222";
+    expect(snapshotFromGraphql(json).checks).toEqual([]);
+  });
+
+  it("replaces an old optional verifier failure with the watched PR's recorded opt-out", () => {
+    const json = fixture();
+    const pr = json.data.repository.pullRequest;
+    const job = (id: number, conclusion: string, nodes: Array<{ name: string }>) => ({
+      __typename: "CheckRun",
+      name: "istack/receipts-verified",
+      status: "COMPLETED",
+      conclusion,
+      steps: { nodes },
+      checkSuite: {
+        app: { slug: "github-actions" },
+        workflowRun: { databaseId: id, event: "pull_request", workflow: { databaseId: 20 } },
+      },
+    });
+    const identity = { name: "iStack PR #7 base main" };
+    const optedOut = { name: "iStack receipts verification disabled" };
+    pr.commits.nodes[0].commit.statusCheckRollup.contexts.nodes = [
+      job(99, "FAILURE", [identity]),
+      job(100, "SUCCESS", [identity, optedOut]),
+    ];
+    expect(snapshotFromGraphql(json).checks).toEqual([
+      { name: "istack/receipts-verified", state: "skipped" },
+    ]);
+  });
+
+  it.each([
+    { status: "QUEUED", conclusion: null, edit: null, fresh: null, verdict: "waiting" },
+    { status: "COMPLETED", conclusion: "SUCCESS", edit: null, fresh: null, verdict: "blocked" },
+    {
+      status: null,
+      conclusion: null,
+      edit: null,
+      fresh: null,
+      optionalConclusion: "STARTUP_FAILURE",
+      verdict: "blocked",
+    },
+    {
+      status: null,
+      conclusion: null,
+      edit: "2026-12-04T21:19:01Z",
+      fresh: null,
+      verdict: "waiting",
+    },
+    {
+      status: null,
+      conclusion: null,
+      edit: "2026-12-04T21:19:01Z",
+      fresh: "2026-12-04T21:19:01Z",
+      verdict: "ready",
+    },
+    {
+      status: null,
+      conclusion: null,
+      edit: "2026-12-04T21:19:01Z",
+      fresh: "2026-12-04T21:19:03Z",
+      verdict: "ready",
+    },
+  ])(
+    "requires valid checks ($verdict, optional result: $optionalConclusion)",
+    ({ status, conclusion, edit, fresh, optionalConclusion = "SKIPPED", verdict }) => {
+      const json = fixture();
+      const pr = json.data.repository.pullRequest;
+      pr.lastEditedAt = edit;
+      pr.body = edit ? "Current receipts\n" : "Original receipts\n";
+      pr.reviewThreads.nodes = [];
+      pr.comments.nodes = [];
+      pr.reviews.nodes = [];
+      const job = (
+        name: string,
+        id: number,
+        nodes: Array<{ name: string }>,
+        createdAt = "2026-12-04T21:19:00Z",
+      ) => ({
+        __typename: "CheckRun",
+        name,
+        status: "COMPLETED",
+        conclusion: "SUCCESS",
+        steps: { nodes },
+        checkSuite: {
+          app: { slug: "github-actions" },
+          workflowRun: {
+            databaseId: id,
+            event: "pull_request",
+            createdAt,
+            workflow: { databaseId: 20 },
+          },
+        },
+      });
+      const identity = [{ name: "iStack PR #7 base main" }];
+      const recordedBody = (body: string) => [...identity, bodyStep(body)];
+      pr.commits.nodes[0].commit.statusCheckRollup.contexts.nodes = [
+        job("istack/quality", 100, identity),
+        job("istack/receipts", 100, recordedBody("Original receipts\n")),
+        ...(status ? [{ ...job("istack/receipts", 101, []), status, conclusion }] : []),
+        ...(fresh ? [job("istack/receipts", 101, recordedBody(pr.body), fresh)] : []),
+        { ...job("istack/receipts-verified", 102, []), conclusion: optionalConclusion },
+      ];
+      expect(decide(snapshotFromGraphql(json)).verdict).toBe(verdict);
+    },
+  );
+
   it("feeds decide: the fixture PR is blocked on the open thread and comments", () => {
     const decision = decide(snapshotFromGraphql(fixture()));
     expect(decision.verdict).toBe("blocked");
@@ -107,6 +378,77 @@ describe("snapshotFromGraphql", () => {
 });
 
 describe("ghSnapshot", () => {
+  it("keeps the watched PR's failed receipt when the same head passed elsewhere", async () => {
+    const json = fixture();
+    const pr = json.data.repository.pullRequest;
+    pr.reviewThreads.nodes = [];
+    pr.comments.nodes = [];
+    pr.reviews.nodes = [];
+    const job = (
+      name: string,
+      id: number,
+      workflow: number,
+      conclusion: string,
+      markers = ["iStack PR #7 base main"],
+      app = "github-actions",
+    ) => ({
+      __typename: "CheckRun",
+      name,
+      status: "COMPLETED",
+      conclusion,
+      steps: { nodes: markers.map((name) => ({ name })) },
+      checkSuite: {
+        app: { slug: app },
+        workflowRun: { databaseId: id, event: "pull_request", workflow: { databaseId: workflow } },
+      },
+    });
+    pr.commits.nodes[0].commit.statusCheckRollup.contexts.nodes = [
+      job("istack/quality", 101, 30, "SUCCESS"),
+      job("istack/receipts", 100, 20, "FAILURE"),
+      job("istack/receipts", 200, 20, "SUCCESS", ["iStack PR #8 base release"]),
+      job("istack/receipts", 201, 20, "SUCCESS", [
+        "iStack PR #7 base main",
+        "iStack PR #8 base release",
+      ]),
+      job("istack/receipts", 202, 20, "SUCCESS", []),
+      job("istack/receipts", 203, 20, "SUCCESS", ["iStack PR #7 base release"]),
+      job("istack/receipts", 204, 20, "SUCCESS", ["iStack PR #7 base main"], "another-app"),
+      { __typename: "StatusContext", context: "istack/receipts", state: "SUCCESS" },
+    ];
+    const association = (number: number, ref = "main") => ({ number, base: { ref } });
+    const run = (id: number, pull_requests: ReturnType<typeof association>[]) => ({
+      id,
+      head_sha: pr.headRefOid,
+      event: "pull_request",
+      pull_requests,
+    });
+    const runs = [
+      run(100, [association(7)]),
+      run(101, [association(7)]),
+      run(200, [association(7)]),
+      run(201, [association(7)]),
+      run(202, [association(7)]),
+      run(203, [association(7)]),
+      run(204, [association(7)]),
+    ];
+    const snapshots: string[][] = [];
+    const exec: Exec = async (_file, args) => {
+      snapshots.push(args);
+      const data = args[1] === "graphql" ? json : { workflow_runs: runs };
+      return { code: 0, stdout: JSON.stringify(data), stderr: "" };
+    };
+    const result = await ghSnapshot({ repo: "acme/app", number: 7, exec });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.snapshot.checks).toEqual([
+      { name: "istack/quality", state: "success" },
+      { name: "istack/receipts", state: "failure" },
+      { name: "istack/receipts", state: "unverified" },
+    ]);
+    expect(decide(result.snapshot).verdict).toBe("blocked");
+    expect(snapshots).toHaveLength(1);
+  });
+
   it("asks gh for one GraphQL query with the repo and PR number", async () => {
     const calls: Array<{ file: string; args: string[] }> = [];
     const exec: Exec = async (file, args) => {

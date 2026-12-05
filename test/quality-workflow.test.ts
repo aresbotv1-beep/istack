@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { parse } from "yaml";
+import { PR_STEP_TEMPLATE } from "../src/ci-checks.js";
 import { loadConfig } from "../src/config/load.js";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -31,7 +32,9 @@ it("runs every repo check on the PR head without skipping or masking failures", 
   ]);
   // An unconditional pull_request trigger includes forks and avoids pending required checks
   // caused by path/branch filters. The ordinary quality job executes submitted code.
-  expect(workflow.on).toEqual({ pull_request: null });
+  expect(workflow.on).toEqual({
+    pull_request: { types: ["opened", "edited", "synchronize", "reopened"] },
+  });
   expect(workflow.permissions).toEqual({ contents: "read" });
   expect(Object.keys(workflow.jobs)).toEqual(["quality"]);
   const job = workflow.jobs.quality;
@@ -55,13 +58,14 @@ it("runs every repo check on the PR head without skipping or masking failures", 
     ref: "${{ github.event.pull_request.head.sha }}",
     "persist-credentials": false,
   });
-  expect(steps[0]).toEqual(checkouts[0]);
+  expect(steps[0]).toEqual({ name: PR_STEP_TEMPLATE, run: "true" });
+  expect(steps[1]).toEqual(checkouts[0]);
   expect(steps.flatMap((step) => (step.uses ? [step.uses] : []))).toEqual([
     expect.stringMatching(/^actions\/checkout@[0-9a-f]{40}$/),
     expect.stringMatching(/^actions\/setup-node@[0-9a-f]{40}$/),
   ]);
-  expect(steps[1]?.with).toEqual({ "node-version": 22 });
-  const runs = steps.flatMap((step) => (step.run ? [step.run] : []));
+  expect(steps[2]?.with).toEqual({ "node-version": 22 });
+  const runs = steps.slice(1).flatMap((step) => (step.run ? [step.run] : []));
   expect(runs).toEqual(["npm ci --ignore-scripts --no-audit --no-fund", ...commands]);
   for (const step of steps) {
     expect(Object.keys(step).sort()).toEqual(step.uses ? ["uses", "with"] : ["name", "run"]);

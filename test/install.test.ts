@@ -2,6 +2,7 @@ import { type SpawnSyncReturns, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PR_STEP_TEMPLATE, RECEIPT_BODY_STEP_TEMPLATE } from "../src/ci-checks.js";
 import { gitRepo, install, put, snapshot, tempDir } from "./install-helpers.js";
 
 const KIT = new URL("..", import.meta.url).pathname;
@@ -178,6 +179,45 @@ describe("AGENTS.md marked block", () => {
     expect(readFileSync(join(project, "AGENTS.md"), "utf8")).toContain(BEGIN);
     await install(project, ["uninstall", "--host", "cursor", "--project", project]);
     expect(readFileSync(join(project, "AGENTS.md"), "utf8")).toBe("# Project rules\n");
+  });
+
+  it("flags missing project CI without treating a push-only workflow as PR CI", async () => {
+    const project = gitRepo({
+      ".github/workflows/quality.yml": "on: push\njobs:\n  quality:\n    name: istack/quality\n",
+    });
+    const args = ["install", "--host", "codex", "--project", project, "--dry-run"];
+    const unwired = await install(project, args);
+    expect(unwired.code).toBe(0);
+    expect(unwired.out).toMatch(/CI.*missing.*istack\/quality.*istack\/receipts/);
+
+    const trigger = "on:\n  pull_request:\n    types: [opened, edited, synchronize, reopened]\n";
+    const quality = `${trigger}jobs:\n  quality:\n    name: istack/quality\n`;
+    const receipts = `${trigger}jobs:\n  receipts:\n    name: istack/receipts\n`;
+    put(project, ".github/workflows/quality.yml", quality);
+    put(project, ".github/workflows/receipts.yaml", receipts);
+    const withoutIdentity = await install(project, args);
+    expect(withoutIdentity.out).toMatch(/CI.*missing.*istack\/quality.*istack\/receipts/);
+
+    const steps = `    steps:\n      - name: '${PR_STEP_TEMPLATE}'\n        run: 'true'\n`;
+    put(project, ".github/workflows/quality.yml", quality + steps);
+    put(
+      project,
+      ".github/workflows/receipts.yaml",
+      receipts +
+        steps +
+        `      - id: receipt-body\n        run: 'true'\n      - name: '${RECEIPT_BODY_STEP_TEMPLATE}'\n        run: 'true'\n`,
+    );
+    const wired = await install(project, args);
+    expect(wired.code).toBe(0);
+    expect(wired.out).not.toMatch(/CI.*missing/);
+
+    const receiptsFile = ".github/workflows/receipts.yaml";
+    put(
+      project,
+      receiptsFile,
+      readFileSync(join(project, receiptsFile), "utf8").replace("edited, ", ""),
+    );
+    expect((await install(project, args)).out).toMatch(/CI.*missing.*istack\/receipts/);
   });
 
   it("refuses a file with a broken block instead of guessing", async () => {
