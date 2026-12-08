@@ -33,6 +33,41 @@ describe("prove capture (argument handling; the real captures are in test/browse
     expect((await run(["capture", "--out", "x.png"], tmpdir())).code).toBe(2);
     expect((await run(["capture", "--url", fixture], tmpdir())).code).toBe(2);
   });
+
+  it("rejects malformed --cookie values without echoing the secret", async () => {
+    const secret = "super-secret-token";
+    const missingEq = await run(
+      ["capture", "--url", "http://127.0.0.1:4100/app", "--out", "x.png", "--cookie", secret],
+      tmpdir(),
+    );
+    expect(missingEq.code).toBe(2);
+    expect(missingEq.err.join("\n")).toMatch(/cookie/i);
+    expect(missingEq.err.join("\n")).not.toContain(secret);
+
+    const emptyName = await run(
+      ["capture", "--url", "http://127.0.0.1:4100/app", "--out", "x.png", "--cookie", `=${secret}`],
+      tmpdir(),
+    );
+    expect(emptyName.code).toBe(2);
+    expect(emptyName.err.join("\n")).not.toContain(secret);
+  });
+
+  it("rejects a missing --storage-state file before launching a browser", async () => {
+    const { code, err } = await run(
+      [
+        "capture",
+        "--url",
+        "http://127.0.0.1:4100/app",
+        "--out",
+        "x.png",
+        "--storage-state",
+        "does-not-exist.json",
+      ],
+      tmpdir(),
+    );
+    expect(code).toBe(1);
+    expect(err.join("\n")).toMatch(/storageState|storage-state/i);
+  });
 });
 
 describe("prove receipts", () => {

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { writeReceipts } from "../receipts/write.js";
-import { capture, type Viewport } from "./capture.js";
+import { type CaptureCookie, capture, parseCookieFlag, type Viewport } from "./capture.js";
 import { runAndRecord } from "./run.js";
 
 export interface CliIo {
@@ -11,7 +11,7 @@ export interface CliIo {
 }
 
 const USAGE = [
-  "usage: istack prove capture --url <url> --out <file.png> [--viewport 1280x800] [--mask <selector>]...",
+  "usage: istack prove capture --url <url> --out <file.png> [--viewport 1280x800] [--mask <selector>]... [--storage-state <file.json>] [--cookie <name=value>]...",
   "       istack prove receipts --from <claims.json>",
   "       istack prove run -- <command> [args...]",
 ].join("\n");
@@ -61,8 +61,24 @@ async function runCapture(flags: Flags, io: CliIo): Promise<number> {
   if (viewportText !== undefined && !viewport) {
     return usage(io, `--viewport must look like 1280x800, got "${viewportText}"`);
   }
+  const storageStateText = one(flags, "storage-state");
+  const storageState =
+    storageStateText === undefined ? undefined : resolve(io.cwd, storageStateText);
+  const cookies: CaptureCookie[] = [];
+  for (const raw of flags.get("cookie") ?? []) {
+    const parsed = parseCookieFlag(raw);
+    if (!parsed.ok) return usage(io, parsed.reason);
+    cookies.push(parsed.cookie);
+  }
   const path = resolve(io.cwd, out);
-  const result = await capture({ url, out: path, viewport, masks: flags.get("mask") ?? [] });
+  const result = await capture({
+    url,
+    out: path,
+    viewport,
+    masks: flags.get("mask") ?? [],
+    ...(storageState ? { storageState } : {}),
+    ...(cookies.length > 0 ? { cookies } : {}),
+  });
   if (!result.ok) {
     io.err(result.reason);
     return 1;

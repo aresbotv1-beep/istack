@@ -375,6 +375,129 @@ describe("snapshotFromGraphql", () => {
       "answer thread by review-bot: https://github.com/acme/app/pull/7#discussion_r4",
     );
   });
+
+  describe("chatgpt-codex-connector summary banner", () => {
+    const codexSummary = (stateJson: string) =>
+      [
+        "<!-- codex-pull-request-review-summary -->",
+        `<!-- codex-review-state:v1 ${stateJson} -->`,
+        "<details><summary><strong>Codex Review Summary</strong>: ✅ Completed</summary></details>",
+      ].join("\n");
+
+    const greenPrWithComment = (author: { __typename?: string; login: string }, body: string) => {
+      const json = fixture();
+      const pr = json.data.repository.pullRequest;
+      pr.body = "Current receipts\n";
+      pr.reviewThreads.nodes = [];
+      pr.reviews.nodes = [];
+      pr.comments.nodes = [
+        {
+          id: "IC_codex",
+          author,
+          body,
+          url: "https://github.com/acme/app/pull/7#issuecomment-99",
+          createdAt: "2026-12-08T19:38:44Z",
+        },
+      ];
+      const job = (name: string, steps: Array<{ name: string }>) => ({
+        __typename: "CheckRun",
+        name,
+        status: "COMPLETED",
+        conclusion: "SUCCESS",
+        steps: { nodes: steps },
+        checkSuite: {
+          app: { slug: "github-actions" },
+          workflowRun: { databaseId: 100, event: "pull_request", workflow: { databaseId: 20 } },
+        },
+      });
+      const identity = { name: "iStack PR #7 base main" };
+      pr.commits.nodes[0].commit.statusCheckRollup.contexts.nodes = [
+        job("istack/quality", [identity]),
+        job("istack/receipts", [identity, bodyStep(pr.body)]),
+      ];
+      return json;
+    };
+
+    it("ignores a completed zero-finding summary banner from chatgpt-codex-connector", () => {
+      const body = codexSummary(
+        JSON.stringify({
+          code_review: {
+            commit_sha: "abc1234",
+            has_any_findings: false,
+            has_unresolved_findings: false,
+            status: "completed",
+          },
+          security_review: {
+            commit_sha: "abc1234",
+            has_any_findings: null,
+            has_unresolved_findings: null,
+            status: "completed",
+          },
+        }),
+      );
+      const snap = snapshotFromGraphql(
+        greenPrWithComment({ __typename: "Bot", login: "chatgpt-codex-connector" }, body),
+      );
+      expect(snap.conversations).toEqual([]);
+      expect(decide(snap).verdict).toBe("ready");
+    });
+
+    it.each([
+      [
+        "has_any_findings is true",
+        { __typename: "Bot", login: "chatgpt-codex-connector" },
+        codexSummary(
+          JSON.stringify({
+            code_review: {
+              has_any_findings: true,
+              has_unresolved_findings: true,
+              status: "completed",
+            },
+          }),
+        ),
+      ],
+      [
+        "review is still in progress",
+        { __typename: "Bot", login: "chatgpt-codex-connector" },
+        codexSummary(
+          JSON.stringify({
+            code_review: {
+              has_any_findings: false,
+              has_unresolved_findings: false,
+              status: "completed",
+            },
+            security_review: {
+              has_any_findings: null,
+              has_unresolved_findings: null,
+              status: "in_progress",
+            },
+          }),
+        ),
+      ],
+      [
+        "author is a human user spoofing the banner",
+        { __typename: "User", login: "chatgpt-codex-connector" },
+        codexSummary(
+          JSON.stringify({
+            code_review: {
+              has_any_findings: false,
+              has_unresolved_findings: false,
+              status: "completed",
+            },
+          }),
+        ),
+      ],
+      [
+        "comment is a plain Codex bot message without the summary marker",
+        { __typename: "Bot", login: "chatgpt-codex-connector" },
+        "Could not run review because the repository config is invalid.",
+      ],
+    ])("still blocks when %s", (_label, author, body) => {
+      const snap = snapshotFromGraphql(greenPrWithComment(author, body));
+      expect(snap.conversations).toHaveLength(1);
+      expect(decide(snap).verdict).toBe("blocked");
+    });
+  });
 });
 
 describe("ghSnapshot", () => {

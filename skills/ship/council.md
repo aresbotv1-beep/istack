@@ -16,8 +16,8 @@ All of these must hold, or the command prints `council skipped: <why>` and spend
 
 - `profile: factory` and `council.enabled: true` in `istack.yaml`;
 - the PR changes a visible file (per `visibleChange`), or its door is one-way;
-- judges from at least **2 distinct providers** are installed (`codex`, `claude`, `cursor-agent`,
-  filtered by `council.providers`; 3 is the aim);
+- judges from at least **2 distinct non-OpenAI providers** are installed (`claude`, `cursor-agent`,
+  filtered by `council.providers`; OpenAI / Codex models are disallowed);
 - for every round after the first: a visible file changed since the last round's head. Pictures
   are not rescored for code that cannot change them, and a discarded round is **not** rerun until
   a visible file changes, so nobody reruns until the control happens to pass.
@@ -31,7 +31,7 @@ git diff --name-only <last-round-head> HEAD > since.txt
 
 istack ship council --before before.png --after after.png --control control.png \
   --head "$(git rev-parse HEAD)" --changed changed.txt [--changed-since-last since.txt] \
-  [--door one-way] --log .artifacts/council.json [--prices openai=0.2,anthropic=0.25]
+  [--door one-way] --log .artifacts/council.json [--prices anthropic=0.25,cursor=0.2]
 ```
 
 `--before` is left out for a brand-new screen. The **control** is a fixed screenshot that never
@@ -66,14 +66,14 @@ for the whole PR and pass it to the body: `"councilLog": ".artifacts/council.jso
    call whose price does not fit in what is left is never made. Either way the result is
    **no council (budget)** — never a partial table. It is **not a hard cap**: a call can cost
    more than its estimate. Each call is told what is left, and `claude -p` gets it as
-   `--max-budget-usd`; `codex exec` and `cursor-agent` take no spend limit. A call that still
+   `--max-budget-usd`; `cursor-agent` takes no spend limit. A call that still
    goes over ends the round as **no council (budget)**, the overrun is recorded on the round in
    the log, and the PR body says by how much. So the budget can be exceeded by at most one
    call's overrun.
 
 ## Cost
 
-Each call is priced from a table (defaults: openai $0.20, anthropic $0.25, cursor $0.20; any other
+Each call is priced from a table (defaults: anthropic $0.25, cursor $0.20; any other
 provider $0.25), override with `--prices`. These are conservative guesses. When a CLI reports
 what a call really cost (`claude -p --output-format json` does), the log records it as
 **measured** and the budget prices that judge at the higher of the two from then on. The PR body

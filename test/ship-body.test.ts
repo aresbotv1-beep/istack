@@ -9,7 +9,7 @@ import {
   renderPrBody,
 } from "../src/ship/body.js";
 
-const reviewer = "codex exec (openai)";
+const reviewer = "claude -p (anthropic)";
 
 /** The body a reader sees without opening a folded block. */
 function visible(body: string): string {
@@ -100,7 +100,7 @@ describe("renderPrBody", () => {
 
   it("shows one line per reviewer and folds the round-by-round log", () => {
     const changes = runReview({
-      reviewer: "second (openai)",
+      reviewer: "second (google)",
       rounds: [
         {
           reply: { kind: "reply", text: "VERDICT: CHANGES\nS1 [should] off by one" },
@@ -114,7 +114,7 @@ describe("renderPrBody", () => {
     if (!result.ok) return;
     const review = section(visible(result.body), "Review");
     expect(review).toContain(`- **${reviewer}**: approved, 1 of 3 rounds, no score`);
-    expect(review).toContain("- **second (openai)**: approved, 2 of 3 rounds, no score");
+    expect(review).toContain("- **second (google)**: approved, 2 of 3 rounds, no score");
     expect(review).not.toContain("| S1 |");
     expect(result.body).toMatch(/<details><summary>Review log<\/summary>[\s\S]*\| S1 \| should \|/);
   });

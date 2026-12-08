@@ -378,7 +378,7 @@ function textJudge(id: string, provider: string, score: (text: string) => number
 describe("taste criteria through the council", () => {
   const stageDir = mkdtempSync(join(tmpdir(), "ms-evals-taste-"));
   const judges = [
-    textJudge("j1", "openai", (t) => (t.includes("control") ? 4 : 8)),
+    textJudge("j1", "google", (t) => (t.includes("control") ? 4 : 8)),
     textJudge("j2", "anthropic", (t) => (t.includes("control") ? 5 : 7)),
   ];
 
@@ -412,7 +412,7 @@ describe("taste criteria through the council", () => {
 
   it("a drifting control gives no score", async () => {
     let calls = 0;
-    const drifting = textJudge("j1", "openai", (t) => {
+    const drifting = textJudge("j1", "google", (t) => {
       calls += 1;
       return t.includes("control") ? (calls > 12 ? 10 : 2) : 8;
     });

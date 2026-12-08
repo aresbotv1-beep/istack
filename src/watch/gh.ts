@@ -27,6 +27,57 @@ export function isAgentComment(body: string): boolean {
   return AGENT_HEADER.test(body);
 }
 
+const CODEX_BOT_LOGINS = new Set(["chatgpt-codex-connector", "chatgpt-codex-connector[bot]"]);
+const CODEX_SUMMARY_MARKER = /^\s*<!--\s*codex-pull-request-review-summary\s*-->/;
+const CODEX_REVIEW_STATE = /<!--\s*codex-review-state:v1\s+(\{[\s\S]*?\})\s*-->/;
+const CODEX_TERMINAL_NO_FINDINGS_STATUSES = new Set(["completed", "skipped"]);
+
+/**
+ * `chatgpt-codex-connector[bot]` posts a status summary banner on PRs even when it found nothing.
+ * Treat it as non-actionable only when authored by the Codex bot, carrying the summary marker, and
+ * reporting completed reviews with zero findings in its structured `codex-review-state:v1` payload.
+ */
+export function isZeroFindingCodexSummary(
+  author: { __typename?: string; login: string } | null,
+  body: string,
+): boolean {
+  if (!author) return false;
+  if (author.__typename !== undefined && author.__typename !== "Bot") return false;
+  if (!CODEX_BOT_LOGINS.has(author.login.toLowerCase())) return false;
+  if (!CODEX_SUMMARY_MARKER.test(body)) return false;
+  const match = CODEX_REVIEW_STATE.exec(body);
+  if (!match?.[1]) return false;
+  let state: unknown;
+  try {
+    state = JSON.parse(match[1]);
+  } catch {
+    return false;
+  }
+  if (!state || typeof state !== "object" || Array.isArray(state)) return false;
+  const entries = Object.values(state as Record<string, unknown>);
+  if (entries.length === 0) return false;
+  let sawExplicitFalse = false;
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+    const record = entry as Record<string, unknown>;
+    const hasAny = record.has_any_findings;
+    const hasUnresolved = record.has_unresolved_findings;
+    const status = record.status;
+    if (hasAny === false) sawExplicitFalse = true;
+    else if (hasAny !== null) return false;
+    if (hasUnresolved !== false && hasUnresolved !== null && hasUnresolved !== undefined) {
+      return false;
+    }
+    if (
+      status !== undefined &&
+      (typeof status !== "string" || !CODEX_TERMINAL_NO_FINDINGS_STATUSES.has(status))
+    ) {
+      return false;
+    }
+  }
+  return sawExplicitFalse;
+}
+
 /** One query for everything the watcher reads. First pages only; `truncated` says when more exist. */
 export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
@@ -70,7 +121,7 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
       }
       comments(first: 100) {
         pageInfo { hasNextPage }
-        nodes { id author { login } body url createdAt }
+        nodes { id author { __typename login } body url createdAt }
       }
       reviews(first: 100) {
         pageInfo { hasNextPage }
@@ -135,7 +186,7 @@ interface Page<T> {
   nodes: T[];
 }
 interface Author {
-  author: { login: string } | null;
+  author: { __typename?: string; login: string } | null;
   body: string;
   url: string;
 }
@@ -369,6 +420,7 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
   }
   for (const comment of pr.comments.nodes) {
     if (isAgentComment(comment.body)) continue;
+    if (isZeroFindingCodexSummary(comment.author, comment.body)) continue;
     conversations.push({
       id: comment.id,
       kind: "comment",

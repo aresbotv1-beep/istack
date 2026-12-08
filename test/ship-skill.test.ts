@@ -74,6 +74,13 @@ describe("skills/ship/SKILL.md", () => {
     expect(write).not.toContain("**Reviewer verdicts**");
   });
 
+  it("bans OpenAI and Codex models as code reviewers", () => {
+    const pick = skill.slice(skill.indexOf("## 1. Pick the reviewer"), skill.indexOf("## 2. "));
+    expect(pick).toMatch(/OpenAI/i);
+    expect(pick).toMatch(/never|banned|disallowed/i);
+    expect(skill).not.toContain("codex exec (openai)");
+  });
+
   it("points to the council rules instead of a placeholder", () => {
     expect(skill).toMatch(/## Council \(factory profile\)/);
     expect(skill).not.toMatch(/placeholder/i);
@@ -101,6 +108,8 @@ describe("skills/ship/council.md", () => {
     ]) {
       expect(council, needle).toContain(needle);
     }
+    expect(council).not.toContain("codex exec");
+    expect(council).toMatch(/OpenAI/i);
   });
 });
 

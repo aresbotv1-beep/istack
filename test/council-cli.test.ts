@@ -18,7 +18,7 @@ visibleChange:
 council:
   enabled: true
   budgetUsdPerPr: 5
-  providers: [openai, anthropic]
+  providers: [anthropic, cursor]
 `;
 
 async function run(args: string[], cwd: string, deps?: ShipDeps) {
@@ -64,7 +64,7 @@ function fakeJudges(round: { n: number }, seen: JudgeRequest[]): ShipDeps["judge
     },
   });
   return () => [
-    make("a (openai)", "openai", 0.05, false),
+    make("a (cursor)", "cursor", 0.05, false),
     make("b (anthropic)", "anthropic", 0.1, true),
   ];
 }
@@ -93,7 +93,7 @@ describe("istack ship council", () => {
     const first = await run([...ARGS, "--head", "aaaaaaaa1111"], dir, deps);
     expect(first.code).toBe(0);
     expect(first.out).toContain("council round 1 kept");
-    expect(first.out).toContain("| a (openai) | 4 | 7 | 5 | 4–6 |");
+    expect(first.out).toContain("| a (cursor) | 4 | 7 | 5 | 4–6 |");
 
     // Judges only ever see hash-named copies, never the role in a file name.
     for (const request of seen) {
@@ -189,12 +189,12 @@ describe("council judges (thin adapters)", () => {
     });
   });
 
-  it("builds one judge per installed, allowed provider CLI, priced from the table", async () => {
+  it("builds one judge per installed, allowed non-OpenAI provider CLI, skipping codex", async () => {
     const calls: string[][] = [];
     const judges = discoverJudges({
-      probe: { hasCommand: (name) => name !== "cursor-agent" },
+      probe: { hasCommand: () => true },
       providers: [],
-      prices: { openai: 0.03 },
+      prices: { cursor: 0.03 },
       pictureDir: "/stage",
       exec: async (file, args) => {
         calls.push([file, ...args]);
@@ -209,8 +209,8 @@ describe("council judges (thin adapters)", () => {
       },
     });
     expect(judges.map((j) => [j.id, j.costUsdPerCall])).toEqual([
-      ["codex exec (openai)", 0.03],
       ["claude -p (anthropic)", 0.25],
+      ["cursor-agent (cursor)", 0.03],
     ]);
     const request = {
       rubric: "R",
@@ -219,19 +219,23 @@ describe("council judges (thin adapters)", () => {
         { label: "Picture 2", path: "/stage/bb.png" },
       ],
     };
-    expect(await judges[0]?.score(request)).toEqual({
+    expect(await judges[0]?.score(request)).toMatchObject({
+      kind: "scores",
+      scores: { "Picture 1": 5, "Picture 2": 6 },
+      costUsd: 0.04,
+    });
+    expect(await judges[1]?.score(request)).toEqual({
       kind: "scores",
       scores: { "Picture 1": 5, "Picture 2": 6 },
     });
-    expect(calls[0]).toEqual(expect.arrayContaining(["--image", "/stage/aa.png"]));
-    expect(await judges[1]?.score(request)).toMatchObject({ costUsd: 0.04 });
+    expect(calls[1]).toEqual(expect.arrayContaining(["cursor-agent", "-p"]));
   });
 
-  // F8: claude -p takes a spend limit; codex exec has none, so it gets no made-up flag.
+  // F8: claude -p takes a spend limit; cursor-agent has none, so it gets no made-up flag.
   it("passes the remaining allowance to claude -p as --max-budget-usd, and reads the cost of a failed call", async () => {
     const calls: string[][] = [];
     const judges = discoverJudges({
-      probe: { hasCommand: (name) => name !== "cursor-agent" },
+      probe: { hasCommand: () => true },
       providers: [],
       pictureDir: "/stage",
       exec: async (file, args) => {
@@ -250,10 +254,10 @@ describe("council judges (thin adapters)", () => {
       pictures: [{ label: "Picture 1", path: "/stage/aa.png" }],
       maxBudgetUsd: 0.3,
     };
-    await judges[0]?.score(request);
-    expect(calls[0]).not.toContain("--max-budget-usd");
-    expect(await judges[1]?.score(request)).toMatchObject({ kind: "error", costUsd: 0.31 });
-    const claude = calls[1] ?? [];
+    expect(await judges[0]?.score(request)).toMatchObject({ kind: "error", costUsd: 0.31 });
+    await judges[1]?.score(request);
+    const claude = calls[0] ?? [];
     expect(claude[claude.indexOf("--max-budget-usd") + 1]).toBe("0.3");
+    expect(calls[1]).not.toContain("--max-budget-usd");
   });
 });

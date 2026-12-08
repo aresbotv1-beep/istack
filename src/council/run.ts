@@ -1,4 +1,5 @@
 import type { IstackConfig } from "../config/schema.js";
+import { isBannedReviewerProvider } from "../review/reviewers.js";
 import type { CouncilLog, CouncilRound, JudgeRound, Role, RoleScores, Sample } from "./schema.js";
 import { inBand, learnBand, median, seededRandom, shuffle } from "./stats.js";
 
@@ -37,7 +38,7 @@ export type JudgeReply =
   | { kind: "error"; message: string; costUsd?: number };
 
 export interface Judge {
-  /** Shown in the score table, e.g. "codex exec (openai)". */
+  /** Shown in the score table, e.g. "claude -p (anthropic)". */
   id: string;
   provider: string;
   /** Estimated price of one call; used for the budget and when the judge reports no cost. */
@@ -160,7 +161,8 @@ export async function runCouncil(input: CouncilInput): Promise<CouncilResult> {
   const eligible = councilEligibility(input);
   if (!eligible.run) return { outcome: { status: "skipped", reason: eligible.reason }, log };
 
-  const providers = new Set(input.judges.map((j) => j.provider.toLowerCase()));
+  const eligibleJudges = input.judges.filter((j) => !isBannedReviewerProvider(j.provider));
+  const providers = new Set(eligibleJudges.map((j) => j.provider.toLowerCase()));
   if (providers.size < options.minProviders) {
     return {
       outcome: {
@@ -171,7 +173,7 @@ export async function runCouncil(input: CouncilInput): Promise<CouncilResult> {
     };
   }
 
-  const judges = [...input.judges].sort(
+  const judges = [...eligibleJudges].sort(
     (a, b) => a.costUsdPerCall - b.costUsdPerCall || a.id.localeCompare(b.id),
   );
   const round: CouncilRound = {

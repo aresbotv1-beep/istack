@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isBannedReviewerName } from "./reviewers.js";
 
 const outcome = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("fixed"), note: z.string().optional() }),
@@ -14,7 +15,13 @@ const reply = z.discriminatedUnion("kind", [
 
 /** A review run on disk: who reviewed, the change tags, and each round's reply and outcomes. */
 export const reviewInputSchema = z.strictObject({
-  reviewer: z.string().min(1),
+  reviewer: z
+    .string()
+    .min(1)
+    .refine(
+      (name) => !isBannedReviewerName(name),
+      "OpenAI/Codex models are not allowed as code reviewers",
+    ),
   tags: z.array(z.string()).optional(),
   rounds: z.array(z.strictObject({ reply, outcomes: z.record(z.string(), outcome).optional() })),
 });

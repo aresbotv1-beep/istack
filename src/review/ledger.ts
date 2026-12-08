@@ -59,7 +59,7 @@ export interface Ledger {
 }
 
 export interface ReviewOptions {
-  /** How the reviewer is named in the PR body, e.g. "codex exec (openai)". */
+  /** How the reviewer is named in the PR body, e.g. "claude -p (anthropic)". */
   reviewer: string;
   /** Change tags; security, auth, data, data-loss or concurrency raise the budget to 5. */
   tags?: string[];

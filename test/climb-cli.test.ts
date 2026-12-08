@@ -312,7 +312,7 @@ describe("istack climb council-score", () => {
 
   it("prints the median after score and rescores the same screen on every call", async () => {
     const dir = pictures();
-    const judges = () => [judge("a (openai)", "openai", 7), judge("b (anthropic)", "anthropic", 8)];
+    const judges = () => [judge("a (google)", "google", 7), judge("b (anthropic)", "anthropic", 8)];
     const first = await cli([...args, "--log", "council.json"], dir, { judges });
     expect(first).toMatchObject({ code: 0, out: "7.5" });
     const second = await cli([...args, "--log", "council.json"], dir, { judges });
@@ -324,7 +324,7 @@ describe("istack climb council-score", () => {
   it("stops on a leftover mitchstack.yaml before calling any judge", async () => {
     const dir = pictures();
     writeFileSync(join(dir, "mitchstack.yaml"), "version: 1\n");
-    const judges = () => [judge("a (openai)", "openai", 7), judge("b (anthropic)", "anthropic", 8)];
+    const judges = () => [judge("a (google)", "google", 7), judge("b (anthropic)", "anthropic", 8)];
     const r = await cli([...args, "--log", "council.json"], dir, { judges });
     expect(r.code).toBe(2);
     expect(r.err).toMatch(/found mitchstack\.yaml — rename it to istack\.yaml/);
@@ -332,10 +332,10 @@ describe("istack climb council-score", () => {
 
   it("gives no score when a judge's control drifts", async () => {
     const dir = pictures();
-    const steady = () => [judge("a (openai)", "openai", 7), judge("b (anthropic)", "anthropic", 8)];
+    const steady = () => [judge("a (google)", "google", 7), judge("b (anthropic)", "anthropic", 8)];
     await cli([...args, "--log", "council.json"], dir, { judges: steady });
     const drifting = () => [
-      judge("a (openai)", "openai", 9, 9),
+      judge("a (google)", "google", 9, 9),
       judge("b (anthropic)", "anthropic", 9),
     ];
     const r = await cli([...args, "--log", "council.json"], dir, { judges: drifting });
@@ -355,7 +355,7 @@ describe("istack climb council-score", () => {
   it("gives no score when a judge from the first scored round gives none", async () => {
     const dir = pictures();
     const both = () => [
-      judge("low (openai)", "openai", 4),
+      judge("low (google)", "google", 4),
       judge("high (anthropic)", "anthropic", 8),
     ];
     expect(await cli([...args, "--log", "council.json"], dir, { judges: both })).toMatchObject({
@@ -363,13 +363,13 @@ describe("istack climb council-score", () => {
       out: "6",
     });
     const lowDown = () => [
-      outage("low (openai)", "openai"),
+      outage("low (google)", "google"),
       judge("high (anthropic)", "anthropic", 8),
     ];
     const r = await cli([...args, "--log", "council.json"], dir, { judges: lowDown });
     expect(r.code).toBe(1);
     expect(r.out).toBe("");
-    expect(r.err).toMatch(/no score: .*judge panel changed: low \(openai\) gave no score/);
+    expect(r.err).toMatch(/no score: .*judge panel changed: low \(google\) gave no score/);
   });
 
   it("never keeps an unchanged screen because its lower-scoring judge became unavailable", async () => {
@@ -377,8 +377,8 @@ describe("istack climb council-score", () => {
     let state: "base" | "bad" | "candidate" = "base";
     const judges = () => [
       state === "candidate"
-        ? outage("low (openai)", "openai")
-        : judge("low (openai)", "openai", state === "bad" ? 1 : 4),
+        ? outage("low (google)", "google")
+        : judge("low (google)", "google", state === "bad" ? 1 : 4),
       judge("high (anthropic)", "anthropic", state === "bad" ? 5 : 8),
     ];
     const commits: string[] = [];

@@ -46,7 +46,7 @@ const USAGE = [
   "       istack ship council --after <png> --control <png> [--before <png>] --head <sha>",
   "                               --changed <files.txt> --log <council.json>",
   "                               [--changed-since-last <files.txt>] [--door one-way|two-way]",
-  "                               [--config istack.yaml] [--seed <n>] [--prices openai=0.2,...]",
+  "                               [--config istack.yaml] [--seed <n>] [--prices anthropic=0.25,cursor=0.2]",
 ].join("\n");
 
 const bodyInputSchema = z.strictObject({
@@ -269,6 +269,10 @@ function reviewer(flags: Map<string, string>, io: CliIo): number {
         .filter(Boolean),
     },
   });
+  if (choice.kind === "unavailable") {
+    io.err(choice.reason);
+    return 1;
+  }
   io.out(JSON.stringify(choice, null, 2));
   return 0;
 }

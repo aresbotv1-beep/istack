@@ -71,8 +71,9 @@ A claim without a receipt does not count.
 
 ## Review
 
-- The builder is never the only reviewer. Use a reviewer from a different provider when one is
-  available; otherwise a fresh-context reviewer from the same provider, labelled as such.
+- The builder is never the only reviewer. Use a reviewer from a different non-OpenAI provider when
+  one is available; otherwise a fresh-context reviewer from the builder's own non-OpenAI provider,
+  labelled as such. OpenAI / Codex models are never used as code reviewers.
 - Findings have ids and a severity: **blocker** (the intended case is wrong), **should** (a real
   bug), **nit** (everything else). A timeout is not approval. Running out of rounds is not approval.
 - A defect counts only with a repro someone can rerun. Taste scores are measurements, not findings.

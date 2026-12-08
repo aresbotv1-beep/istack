@@ -189,11 +189,10 @@ export function codexRunner(input: {
   exec?: SpawnExec;
   price?: number;
 }): AgentRunner {
-  const cli = REVIEWER_CLIS.find((c) => c.provider === "openai");
-  const [file, ...base] = (cli?.argv ?? ["codex", "exec"]) as [string, ...string[]];
+  const [file, ...base] = ["codex", "exec"] as const;
   const exec = input.exec ?? spawnExec;
   return {
-    id: cli?.via ?? "codex exec",
+    id: "codex exec",
     provider: "openai",
     model: input.model,
     costUsdPerCall: input.price ?? DEFAULT_AGENT_PRICES_USD.openai ?? 0.06,
