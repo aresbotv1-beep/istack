@@ -70,10 +70,8 @@ istack heavy -- istack prove capture --url "http://localhost:$PORT/settings" --o
 It prints `<sha256>  <path>`. The capture pins the viewport and pixel ratio, stops CSS animations
 and transitions, hides the caret, asks for reduced motion, freezes `Date.now()`, fixes locale and
 timezone, and waits for network idle and web fonts. Use `--mask` for regions that change on every
-load for reasons unrelated to the change (avatars, random ids, ads). For auth-gated routes, pass
-`--storage-state <file.json>` (a Playwright storage state file) or repeatable `--cookie <name=value>`
-using a test account; never commit or upload auth state files or cookies. If before and after hash
-the same, the picture shows no change: find out why before claiming one. Upload each PNG where the
+load for reasons unrelated to the change (avatars, random ids, ads). If before and after hash the
+same, the picture shows no change: find out why before claiming one. Upload each PNG where the
 PR can render it and keep the URL next to its hash.
 
 ## 3. Never capture secrets

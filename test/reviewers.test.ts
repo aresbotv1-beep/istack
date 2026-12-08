@@ -22,12 +22,12 @@ describe("chooseReviewer", () => {
     });
   });
 
-  it("never selects openai or codex via delegate_task or PATH, falling back to non-OpenAI CLIs", () => {
+  it("never selects openai, codex, azure-openai, or gpt-* via delegate_task or PATH", () => {
     const choice = chooseReviewer({
       builderProvider: "anthropic",
       probe: {
         hasCommand: has("codex", "cursor-agent"),
-        delegateTaskProviders: ["anthropic", "openai", "codex"],
+        delegateTaskProviders: ["anthropic", "openai", "codex", "gpt-5", "azure-openai"],
       },
     });
     expect(choice).toMatchObject({
@@ -75,12 +75,19 @@ describe("chooseReviewer", () => {
   });
 
   it("refuses to fall back to OpenAI or Codex when the builder is OpenAI/Codex and no other provider exists", () => {
-    for (const builderProvider of ["OpenAI", "codex", "openai-codex"]) {
+    for (const builderProvider of [
+      "OpenAI",
+      "codex",
+      "openai-codex",
+      "gpt-5",
+      "gpt-5.5-codex",
+      "azure-openai",
+    ]) {
       const choice = chooseReviewer({
         builderProvider,
-        probe: { hasCommand: has("codex"), delegateTaskProviders: ["openai", "codex"] },
+        probe: { hasCommand: has("codex"), delegateTaskProviders: ["openai", "codex", "gpt-5"] },
       });
-      expect(choice).toMatchObject({
+      expect(choice, builderProvider).toMatchObject({
         kind: "unavailable",
         reason: expect.stringMatching(/openai|codex/i),
       });

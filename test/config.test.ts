@@ -74,7 +74,7 @@ describe("loadConfig", () => {
   });
 
   it("refuses OpenAI or Codex providers in council.providers", () => {
-    for (const provider of ["openai", "OpenAI", "codex"]) {
+    for (const provider of ["openai", "OpenAI", "codex", "gpt-5", "azure-openai"]) {
       const result = loadConfig(
         `version: 1\nowner: Sam\nprofile: factory\nchecks:\n  - name: test\n    run: npm test\ncouncil:\n  enabled: true\n  providers: [${provider}, anthropic]\n`,
       );

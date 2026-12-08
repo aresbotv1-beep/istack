@@ -4,27 +4,21 @@ export const SAME_PROVIDER_LABEL = "same-provider reviewer (no second provider a
 /** Provider prefixes that are never allowed as code reviewers or council judges. */
 export const BANNED_REVIEWER_PROVIDERS = ["openai", "codex", "chatgpt"] as const;
 
-const BANNED_REVIEWER_NAME = /\b(openai|codex|chatgpt|gpt-\d)\b/i;
+const BANNED_REVIEWER_TOKEN = /(?:^|[^a-z0-9])(openai|codex|chatgpt|gpt-\d+)(?:[^a-z0-9]|$)/i;
 
 /**
  * Whether a provider name is banned from code review and council judging (OpenAI / Codex).
- * Matches exact names ("openai", "codex", "chatgpt") and prefixed forms ("openai/...",
- * "openai-codex", "codex:...").
+ * Matches exact names ("openai", "codex", "chatgpt"), prefixed/suffixed forms ("openai/...",
+ * "openai-codex", "azure-openai", "codex:..."), and OpenAI model-style names ("gpt-5",
+ * "gpt-5.5-codex").
  */
 export function isBannedReviewerProvider(provider: string): boolean {
-  const normalized = provider.trim().toLowerCase();
-  return BANNED_REVIEWER_PROVIDERS.some(
-    (banned) =>
-      normalized === banned ||
-      normalized.startsWith(`${banned}:`) ||
-      normalized.startsWith(`${banned}/`) ||
-      normalized.startsWith(`${banned}-`),
-  );
+  return BANNED_REVIEWER_TOKEN.test(provider.trim());
 }
 
 /** Whether a free-text reviewer label names a banned OpenAI / Codex reviewer. */
 export function isBannedReviewerName(reviewer: string): boolean {
-  return BANNED_REVIEWER_NAME.test(reviewer);
+  return BANNED_REVIEWER_TOKEN.test(reviewer);
 }
 
 export type ReviewerVia = "delegate_task" | "claude -p" | "cursor-agent" | "fresh-context subagent";

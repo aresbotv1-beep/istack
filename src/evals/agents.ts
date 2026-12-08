@@ -92,6 +92,7 @@ export const spawnExec: SpawnExec = (file, args, options) =>
 /** Estimated dollars per call when the CLI reports no cost: skill text in, about a page out. */
 export const DEFAULT_AGENT_PRICES_USD: Readonly<Record<string, number>> = {
   anthropic: 0.06,
+  cursor: 0.06,
   openai: 0.06,
 };
 
@@ -177,6 +178,41 @@ export function parseClaudeReply(r: { code: number; stdout: string; stderr: stri
     text: json.result,
     ...(costUsd === undefined ? {} : { costUsd }),
     ...(model ? { model } : {}),
+  };
+}
+
+export function cursorRunner(input: {
+  model?: string;
+  exec?: SpawnExec;
+  price?: number;
+}): AgentRunner {
+  const cli = REVIEWER_CLIS.find((c) => c.provider === "cursor");
+  const [file, ...base] = (cli?.argv ?? ["cursor-agent", "-p"]) as [string, ...string[]];
+  const exec = input.exec ?? spawnExec;
+  return {
+    id: cli?.via ?? "cursor-agent",
+    provider: "cursor",
+    model: input.model,
+    costUsdPerCall: input.price ?? DEFAULT_AGENT_PRICES_USD.cursor ?? 0.06,
+    async run(request) {
+      const cwd = mkdtempSync(join(tmpdir(), "ms-evals-agent-"));
+      try {
+        const prompt = `${request.system}\n\n---\n\n${request.user}`;
+        const args = [...base, ...(input.model ? ["--model", input.model] : []), prompt];
+        const r = await exec(file, args, { input: "", cwd, timeoutMs: TEN_MINUTES });
+        if (r.code !== 0) {
+          return {
+            kind: "error",
+            message: `cursor-agent exited ${r.code}: ${r.stderr.slice(-300)}`,
+          };
+        }
+        return r.stdout.trim() === ""
+          ? { kind: "error", message: "cursor-agent gave an empty reply" }
+          : { kind: "text", text: r.stdout, ...(input.model ? { model: input.model } : {}) };
+      } finally {
+        rmSync(cwd, { recursive: true, force: true });
+      }
+    },
   };
 }
 

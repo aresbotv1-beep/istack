@@ -1,4 +1,12 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -8,10 +16,11 @@ import {
   buildRequest,
   claudeRunner,
   codexRunner,
+  cursorRunner,
   parseClaudeReply,
   type SpawnExec,
 } from "../src/evals/agents.js";
-import { runEvalsCli } from "../src/evals/cli.js";
+import { defaultJudges, runEvalsCli } from "../src/evals/cli.js";
 import { compareToBaseline, runSkillEvals, toBaseline } from "../src/evals/run.js";
 import { loadScenarios, parseScenario, skillsWithEvals } from "../src/evals/scenarios.js";
 import { type DeterministicCriterion, scenarioSchema } from "../src/evals/schema.js";
@@ -494,6 +503,30 @@ describe("agent adapters", () => {
     expect(args).toEqual(
       expect.arrayContaining(["--ignore-user-config", "--ignore-rules", "read-only", "-"]),
     );
+  });
+
+  it("cursor-agent runs non-interactively and defaultJudges discovers non-OpenAI CLIs only", async () => {
+    let file = "";
+    let args: string[] = [];
+    const exec: SpawnExec = async (f, a) => {
+      file = f;
+      args = a;
+      return { code: 0, stdout: "Response 1: 7", stderr: "" };
+    };
+    const scenario = scenarioSet().scenarios[0];
+    if (!scenario) throw new Error("fixture");
+    const reply = await cursorRunner({ exec }).run(buildRequest(demoSkill, scenario));
+    expect(reply).toEqual({ kind: "text", text: "Response 1: 7" });
+    expect(file).toBe("cursor-agent");
+    expect(args[0]).toBe("-p");
+
+    const bin = mkdtempSync(join(tmpdir(), "ms-evals-bin-"));
+    for (const cmd of ["codex", "claude", "cursor-agent"]) {
+      writeFileSync(join(bin, cmd), "#!/bin/sh\nexit 0\n");
+      chmodSync(join(bin, cmd), 0o755);
+    }
+    const judges = defaultJudges({ cwd: bin, env: { PATH: bin }, out: () => {}, err: () => {} });
+    expect(judges.map((j) => j.provider)).toEqual(["anthropic", "cursor"]);
   });
 });
 
