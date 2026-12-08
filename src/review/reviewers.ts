@@ -4,13 +4,14 @@ export const SAME_PROVIDER_LABEL = "same-provider reviewer (no second provider a
 /** Provider prefixes that are never allowed as code reviewers or council judges. */
 export const BANNED_REVIEWER_PROVIDERS = ["openai", "codex", "chatgpt"] as const;
 
-const BANNED_REVIEWER_TOKEN = /(?:^|[^a-z0-9])(openai|codex|chatgpt|gpt-\d+)(?:[^a-z0-9]|$)/i;
+const BANNED_REVIEWER_TOKEN =
+  /(?:^|[^a-z0-9])(openai|codex|chatgpt|gpt-?\d[a-z0-9.]*|o[134](?:-(?:mini|pro|preview))?)(?:[^a-z0-9]|$)/i;
 
 /**
  * Whether a provider name is banned from code review and council judging (OpenAI / Codex).
  * Matches exact names ("openai", "codex", "chatgpt"), prefixed/suffixed forms ("openai/...",
- * "openai-codex", "azure-openai", "codex:..."), and OpenAI model-style names ("gpt-5",
- * "gpt-5.5-codex").
+ * "openai-codex", "azure-openai", "codex:..."), and OpenAI model-style names ("gpt-4o",
+ * "gpt-4o-mini", "gpt5", "gpt-5.5-codex", "o3", "o4-mini").
  */
 export function isBannedReviewerProvider(provider: string): boolean {
   return BANNED_REVIEWER_TOKEN.test(provider.trim());

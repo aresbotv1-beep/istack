@@ -22,12 +22,23 @@ describe("chooseReviewer", () => {
     });
   });
 
-  it("never selects openai, codex, azure-openai, or gpt-* via delegate_task or PATH", () => {
+  it("never selects openai, codex, azure-openai, gpt-*, or o-series via delegate_task or PATH", () => {
     const choice = chooseReviewer({
       builderProvider: "anthropic",
       probe: {
         hasCommand: has("codex", "cursor-agent"),
-        delegateTaskProviders: ["anthropic", "openai", "codex", "gpt-5", "azure-openai"],
+        delegateTaskProviders: [
+          "anthropic",
+          "openai",
+          "codex",
+          "gpt-4o",
+          "gpt-4o-mini",
+          "gpt5",
+          "gpt-5",
+          "o3",
+          "o4-mini",
+          "azure-openai",
+        ],
       },
     });
     expect(choice).toMatchObject({
@@ -79,13 +90,18 @@ describe("chooseReviewer", () => {
       "OpenAI",
       "codex",
       "openai-codex",
+      "gpt-4o",
+      "gpt-4o-mini",
+      "gpt5",
       "gpt-5",
       "gpt-5.5-codex",
+      "o3",
+      "o4-mini",
       "azure-openai",
     ]) {
       const choice = chooseReviewer({
         builderProvider,
-        probe: { hasCommand: has("codex"), delegateTaskProviders: ["openai", "codex", "gpt-5"] },
+        probe: { hasCommand: has("codex"), delegateTaskProviders: ["openai", "codex", "gpt-4o"] },
       });
       expect(choice, builderProvider).toMatchObject({
         kind: "unavailable",

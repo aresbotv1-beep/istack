@@ -96,7 +96,13 @@ describe("istack ship", () => {
   });
 
   it("review: rejects an OpenAI or Codex reviewer", async () => {
-    for (const banned of ["codex exec (openai)", "delegate_task (openai)", "codex · gpt-6.1-sol"]) {
+    for (const banned of [
+      "codex exec (openai)",
+      "delegate_task (openai)",
+      "codex · gpt-6.1-sol",
+      "gpt-4o",
+      "o4-mini",
+    ]) {
       const dir = dirWith({
         "review.json": {
           reviewer: banned,
