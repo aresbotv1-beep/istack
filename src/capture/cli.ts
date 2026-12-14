@@ -122,8 +122,8 @@ function runReceipts(flags: Flags, io: CliIo): number {
   return 0;
 }
 
-/** `--cookie` (not `--cookie-jar`) or storage-state JSON (its "cookies"/"origins" keys). */
-const RECORDS_A_SECRET = /--cookie(?![\w-])|"(?:cookies|origins)"\s*:/;
+/** `--cookie` (not `--cookie-jar`) or storage-state JSON (its "cookies" or "localStorage" keys). */
+const RECORDS_A_SECRET = /--cookie(?![\w-])|"(?:cookies|localStorage)"\s*:/;
 
 function runRun(words: string[], io: CliIo): number {
   if (words[0] !== "--" || !words[1]) return usage(io, "run needs -- <command>");

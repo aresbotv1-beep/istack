@@ -288,6 +288,15 @@ describe("prove run", () => {
     expect(JSON.parse(out.join("\n")).run.exitCode).toBe(0);
   });
 
+  it("still records unrelated JSON that only has an origins key (S15)", async () => {
+    const { dir } = repo();
+    const { code } = await run(
+      ["run", "--", "sh", "-c", "true", '{"origins":["https://example.org"]}'],
+      dir,
+    );
+    expect(code).toBe(0);
+  });
+
   it("records 0 and the HEAD sha for a passing command", async () => {
     const { dir, sha } = repo();
     const { code, out } = await run(["run", "--", "true"], dir);
