@@ -22,7 +22,7 @@ function dirWith(files: Record<string, unknown>): string {
 }
 
 const timeoutReview = {
-  reviewer: "claude -p (anthropic)",
+  reviewer: "codex exec (openai)",
   rounds: [{ reply: { kind: "timeout", seconds: 600 } }],
 };
 
@@ -95,93 +95,24 @@ describe("istack ship", () => {
     expect(result.err).toMatch(/mergeDanger\.door/);
   });
 
-  it("review: rejects an OpenAI or Codex reviewer", async () => {
-    for (const banned of [
-      "codex exec (openai)",
-      "delegate_task (openai)",
-      "codex · gpt-6.1-sol",
-      "gpt-4o",
-      "o4-mini",
-    ]) {
-      const dir = dirWith({
-        "review.json": {
-          reviewer: banned,
-          rounds: [{ reply: { kind: "reply", text: "VERDICT: APPROVE" } }],
-        },
-      });
-      const result = await run(["review", "--from", "review.json"], dir);
-      expect(result.code, banned).toBe(1);
-      expect(result.err, banned).toMatch(/reviewer:.*openai|codex/i);
-    }
-  });
-
-  it("body: refuses an OpenAI or Codex reviewer in body.json", async () => {
-    const dir = dirWith({
-      "body.json": {
-        ...body,
-        reviews: [
-          {
-            reviewer: "codex exec (openai)",
-            rounds: [{ reply: { kind: "reply", text: "VERDICT: APPROVE" } }],
-          },
-        ],
-      },
-    });
-    const result = await run(["body", "--from", "body.json"], dir);
-    expect(result.code).toBe(1);
-    expect(result.err).toMatch(/reviews\.0\.reviewer/);
-  });
-
-  it("reviewer: ignores codex on PATH and finds claude for a non-anthropic builder, executing nothing", async () => {
+  it("reviewer: finds codex on PATH for a non-openai builder, executing nothing", async () => {
     const bin = mkdtempSync(join(tmpdir(), "ms-bin-"));
     const marker = join(bin, "ran");
     writeFileSync(join(bin, "codex"), `#!/bin/sh\necho ran > ${marker}\n`);
-    writeFileSync(join(bin, "claude"), `#!/bin/sh\necho ran > ${marker}\n`);
     chmodSync(join(bin, "codex"), 0o755);
-    chmodSync(join(bin, "claude"), 0o755);
-    const result = await run(["reviewer", "--builder", "google"], bin, { PATH: bin });
+    const result = await run(["reviewer", "--builder", "anthropic"], bin, { PATH: bin });
     expect(result.code).toBe(0);
-    expect(JSON.parse(result.out)).toMatchObject({
-      kind: "cross-provider",
-      via: "claude -p",
-      provider: "anthropic",
-    });
+    expect(JSON.parse(result.out)).toMatchObject({ kind: "cross-provider", via: "codex exec" });
     expect(() => readFileSync(marker)).toThrow();
   });
 
-  it("reviewer: filters out openai and codex from delegate_task providers", async () => {
-    const cross = await run(
-      ["reviewer", "--builder", "anthropic", "--delegate-task", "anthropic,openai,codex,google"],
-      tmpdir(),
-      { PATH: "" },
-    );
-    expect(cross.code).toBe(0);
-    expect(JSON.parse(cross.out)).toMatchObject({
-      kind: "cross-provider",
-      via: "delegate_task",
-      provider: "google",
-    });
-    const fallback = await run(
+  it("reviewer: takes delegate_task providers from the harness", async () => {
+    const result = await run(
       ["reviewer", "--builder", "anthropic", "--delegate-task", "anthropic,openai"],
       tmpdir(),
       { PATH: "" },
     );
-    expect(fallback.code).toBe(0);
-    expect(JSON.parse(fallback.out)).toMatchObject({
-      kind: "same-provider",
-      via: "delegate_task",
-      provider: "anthropic",
-    });
-  });
-
-  it("reviewer: exits 1 when builder is openai/codex and no non-OpenAI reviewer exists", async () => {
-    const result = await run(
-      ["reviewer", "--builder", "openai", "--delegate-task", "openai,codex"],
-      tmpdir(),
-      { PATH: "" },
-    );
-    expect(result.code).toBe(1);
-    expect(result.err).toMatch(/openai|codex/i);
+    expect(JSON.parse(result.out)).toMatchObject({ via: "delegate_task", provider: "openai" });
   });
 
   it("watch: prints the verdict and actions; exit codes 0 ready / 1 blocked / 3 waiting", async () => {

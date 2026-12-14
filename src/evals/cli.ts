@@ -5,7 +5,7 @@ import type { CliIo } from "../cli.js";
 import type { Judge } from "../council/run.js";
 import { toFieldErrors } from "../result.js";
 import { onPath } from "../ship/cli.js";
-import { type AgentRunner, claudeRunner, codexRunner, cursorRunner } from "./agents.js";
+import { type AgentRunner, claudeRunner, codexRunner } from "./agents.js";
 import { checkExamples, type ExampleProblem } from "./examples.js";
 import { compareToBaseline, type EvalResult, runSkillEvals, toBaseline } from "./run.js";
 import { loadScenarios, skillsWithEvals } from "./scenarios.js";
@@ -369,11 +369,11 @@ function defaultRunner(spec: { runner: string; model?: string }): AgentRunner {
   throw new Error(`unknown runner ${spec.runner}: use claude or codex`);
 }
 
-export function defaultJudges(io: CliIo): Judge[] {
+function defaultJudges(io: CliIo): Judge[] {
   const path = (io.env ?? process.env).PATH ?? "";
   const judges: Judge[] = [];
+  if (onPath("codex", path)) judges.push(judgeFromRunner(codexRunner({})));
   if (onPath("claude", path)) judges.push(judgeFromRunner(claudeRunner({})));
-  if (onPath("cursor-agent", path)) judges.push(judgeFromRunner(cursorRunner({})));
   return judges;
 }
 

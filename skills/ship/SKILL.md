@@ -10,21 +10,17 @@ turns on auto-merge, and never calls a PR approved that a reviewer did not appro
 
 ## 1. Pick the reviewer
 
-The builder is never the only reviewer. Find one from a **different non-OpenAI provider** (OpenAI
-and Codex models are banned as code reviewers and are never selected via `delegate_task` or
-`codex exec`):
+The builder is never the only reviewer. Find one from a **different provider**:
 
 ```sh
-istack ship reviewer --builder anthropic [--delegate-task anthropic,google,cursor]
+istack ship reviewer --builder anthropic [--delegate-task openai,anthropic]
 ```
 
-Order: the harness's `delegate_task` tool when it reaches another non-OpenAI provider (pass what
-the harness reports, e.g. Anthropic / Claude, Google / Gemini, Cursor / Grok), then `claude -p`,
-`cursor-agent`. The command only looks at PATH; it runs nothing. When the only non-OpenAI provider
-is your own, it returns a fresh-context reviewer with the label
-**same-provider reviewer (no second provider available)**. Keep that label everywhere the verdict
-appears. If the builder is OpenAI/Codex and no non-OpenAI reviewer is available, the command
-refuses (exit 1).
+Order: the harness's `delegate_task` tool when it reaches another provider (pass what the harness
+reports), then `codex exec`, `claude -p`, `cursor-agent`. The command only looks at PATH; it runs
+nothing. When the only provider is your own, it returns a fresh-context reviewer with the label
+**same-provider reviewer (no second provider available)**. Keep that label everywhere the
+verdict appears.
 
 ## 2. Run the review loop
 
@@ -60,7 +56,7 @@ istack ship review --from review.json      # markdown; exit 0 only when approved
 ```
 
 ```json
-{ "reviewer": "claude -p (anthropic)", "tags": ["auth"],
+{ "reviewer": "codex exec (openai)", "tags": ["auth"],
   "rounds": [
     { "reply": { "kind": "reply", "text": "VERDICT: CHANGES\nS1 [blocker] ..." },
       "outcomes": { "S1": { "kind": "fixed" } } },

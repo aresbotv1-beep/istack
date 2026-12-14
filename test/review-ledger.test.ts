@@ -8,7 +8,7 @@ import {
 } from "../src/review/ledger.js";
 import { renderOpenDisputes, renderReviewerVerdicts } from "../src/review/markdown.js";
 
-const reviewer = "claude -p (anthropic)";
+const reviewer = "codex exec (openai)";
 const reply = (text: string): RoundInput["reply"] => ({ kind: "reply", text });
 
 describe("reviewBudget", () => {

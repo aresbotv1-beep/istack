@@ -1,43 +1,22 @@
 /** The label a reviewer carries when it shares the builder's provider. Shown in the PR body. */
 export const SAME_PROVIDER_LABEL = "same-provider reviewer (no second provider available)";
 
-/** Provider prefixes that are never allowed as code reviewers or council judges. */
-export const BANNED_REVIEWER_PROVIDERS = ["openai", "codex", "chatgpt"] as const;
+export type ReviewerVia =
+  | "delegate_task"
+  | "codex exec"
+  | "claude -p"
+  | "cursor-agent"
+  | "fresh-context subagent";
 
-const BANNED_REVIEWER_TOKEN =
-  /(?:^|[^a-z0-9])(openai|codex|chatgpt|gpt-?\d[a-z0-9.]*|o[134](?:-(?:mini|pro|preview))?)(?:[^a-z0-9]|$)/i;
-
-/**
- * Whether a provider name is banned from code review and council judging (OpenAI / Codex).
- * Matches exact names ("openai", "codex", "chatgpt"), prefixed/suffixed forms ("openai/...",
- * "openai-codex", "azure-openai", "codex:..."), and OpenAI model-style names ("gpt-4o",
- * "gpt-4o-mini", "gpt5", "gpt-5.5-codex", "o3", "o4-mini").
- */
-export function isBannedReviewerProvider(provider: string): boolean {
-  return BANNED_REVIEWER_TOKEN.test(provider.trim());
+export interface ReviewerChoice {
+  kind: "cross-provider" | "same-provider";
+  via: ReviewerVia;
+  /** Lower-case provider name, e.g. "openai". */
+  provider: string;
+  /** The command prefix to run; the caller appends the prompt. Absent for harness tools. */
+  argv?: string[];
+  label: string;
 }
-
-/** Whether a free-text reviewer label names a banned OpenAI / Codex reviewer. */
-export function isBannedReviewerName(reviewer: string): boolean {
-  return BANNED_REVIEWER_TOKEN.test(reviewer);
-}
-
-export type ReviewerVia = "delegate_task" | "claude -p" | "cursor-agent" | "fresh-context subagent";
-
-export type ReviewerChoice =
-  | {
-      kind: "cross-provider" | "same-provider";
-      via: ReviewerVia;
-      /** Lower-case provider name, e.g. "anthropic". */
-      provider: string;
-      /** The command prefix to run; the caller appends the prompt. Absent for harness tools. */
-      argv?: string[];
-      label: string;
-    }
-  | {
-      kind: "unavailable";
-      reason: string;
-    };
 
 export interface ReviewerProbe {
   /** Whether a command is on PATH. Probing must not run the command. */
@@ -53,8 +32,9 @@ export interface ReviewerCli {
   argv: string[];
 }
 
-/** In preference order. Non-OpenAI CLIs only; cursor-agent counts as its own provider. Also the council's judge list. */
+/** In preference order. cursor-agent counts as its own provider. Also the council's judge list. */
 export const REVIEWER_CLIS: readonly ReviewerCli[] = [
+  { via: "codex exec", command: "codex", provider: "openai", argv: ["codex", "exec"] },
   { via: "claude -p", command: "claude", provider: "anthropic", argv: ["claude", "-p"] },
   {
     via: "cursor-agent",
@@ -65,20 +45,16 @@ export const REVIEWER_CLIS: readonly ReviewerCli[] = [
 ];
 
 /**
- * Pick one reviewer from a different non-OpenAI provider than the builder: the harness's
- * delegate_task first, then claude -p, cursor-agent. OpenAI / Codex providers are never selected.
- * With no second non-OpenAI provider, fall back to a fresh-context reviewer from the builder's own
- * provider (when it is non-OpenAI), labelled so; if the builder itself is OpenAI/Codex and no
- * non-OpenAI provider is available, return unavailable. Pure; runs nothing.
+ * Pick one reviewer from a different provider than the builder: the harness's delegate_task
+ * first, then codex exec, claude -p, cursor-agent. With no second provider, fall back to a
+ * fresh-context reviewer from the builder's own provider, labelled so. Pure; runs nothing.
  */
 export function chooseReviewer(input: {
   builderProvider: string;
   probe: ReviewerProbe;
 }): ReviewerChoice {
-  const builder = input.builderProvider.trim().toLowerCase();
-  const delegated = (input.probe.delegateTaskProviders ?? [])
-    .map((p) => p.trim().toLowerCase())
-    .filter((p) => p !== "" && !isBannedReviewerProvider(p));
+  const builder = input.builderProvider.toLowerCase();
+  const delegated = (input.probe.delegateTaskProviders ?? []).map((p) => p.toLowerCase());
   const other = delegated.find((p) => p !== builder);
   if (other) {
     return {
@@ -88,9 +64,7 @@ export function chooseReviewer(input: {
       label: `delegate_task (${other})`,
     };
   }
-  const present = REVIEWER_CLIS.filter(
-    (cli) => !isBannedReviewerProvider(cli.provider) && input.probe.hasCommand(cli.command),
-  );
+  const present = REVIEWER_CLIS.filter((cli) => input.probe.hasCommand(cli.command));
   const cross = present.find((cli) => cli.provider !== builder);
   if (cross) {
     return {
@@ -99,13 +73,6 @@ export function chooseReviewer(input: {
       provider: cross.provider,
       argv: [...cross.argv],
       label: `${cross.via} (${cross.provider})`,
-    };
-  }
-  if (isBannedReviewerProvider(builder)) {
-    return {
-      kind: "unavailable",
-      reason:
-        "no allowed code reviewer available: OpenAI/Codex models are disallowed for code review and no non-OpenAI provider was found",
     };
   }
   if (delegated.includes(builder)) {

@@ -72,23 +72,4 @@ describe("loadConfig", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.errors[0]?.path).toBe("council.enabled");
   });
-
-  it("refuses OpenAI or Codex providers in council.providers", () => {
-    for (const provider of [
-      "openai",
-      "OpenAI",
-      "codex",
-      "gpt-4o",
-      "gpt-5",
-      "o3",
-      "o4-mini",
-      "azure-openai",
-    ]) {
-      const result = loadConfig(
-        `version: 1\nowner: Sam\nprofile: factory\nchecks:\n  - name: test\n    run: npm test\ncouncil:\n  enabled: true\n  providers: [${provider}, anthropic]\n`,
-      );
-      expect(result.ok, provider).toBe(false);
-      if (!result.ok) expect(result.errors[0]?.path).toBe("council.providers.0");
-    }
-  });
 });

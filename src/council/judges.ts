@@ -1,10 +1,5 @@
 import { execFile } from "node:child_process";
-import {
-  isBannedReviewerProvider,
-  REVIEWER_CLIS,
-  type ReviewerCli,
-  type ReviewerProbe,
-} from "../review/reviewers.js";
+import { REVIEWER_CLIS, type ReviewerCli, type ReviewerProbe } from "../review/reviewers.js";
 import type { Exec } from "../watch/gh.js";
 import type { Judge, JudgeReply, JudgeRequest } from "./run.js";
 
@@ -14,6 +9,7 @@ import type { Judge, JudgeReply, JudgeRequest } from "./run.js";
  * Override with --prices; a call that reports its real cost is logged as measured instead.
  */
 export const DEFAULT_PRICES_USD: Readonly<Record<string, number>> = {
+  openai: 0.2,
   anthropic: 0.25,
   cursor: 0.2,
 };
@@ -56,9 +52,7 @@ export function discoverJudges(input: {
 }): Judge[] {
   const allowed = input.providers.map((p) => p.toLowerCase());
   const prices = { ...DEFAULT_PRICES_USD, ...input.prices };
-  return REVIEWER_CLIS.filter(
-    (cli) => !isBannedReviewerProvider(cli.provider) && input.probe.hasCommand(cli.command),
-  )
+  return REVIEWER_CLIS.filter((cli) => input.probe.hasCommand(cli.command))
     .filter((cli) => allowed.length === 0 || allowed.includes(cli.provider))
     .map((cli) => ({
       id: `${cli.via} (${cli.provider})`,
@@ -77,7 +71,9 @@ async function callCli(
   const prompt = judgePrompt(request);
   const [file, ...base] = cli.argv as [string, ...string[]];
   let args: string[];
-  if (cli.provider === "anthropic") {
+  if (cli.provider === "openai") {
+    args = [...base, ...request.pictures.flatMap((p) => ["--image", p.path]), prompt];
+  } else if (cli.provider === "anthropic") {
     args = [
       ...base,
       "--output-format",
@@ -87,7 +83,7 @@ async function callCli(
       "--add-dir",
       pictureDir,
       // The only judge CLI with a spend limit (`claude --help`: "only works with --print").
-      // cursor-agent has none, so it gets no flag.
+      // codex exec and cursor-agent have none, so they get no flag.
       ...(request.maxBudgetUsd === undefined
         ? []
         : ["--max-budget-usd", String(Math.max(0, request.maxBudgetUsd))]),

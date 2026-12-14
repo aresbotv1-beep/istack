@@ -1,12 +1,4 @@
-import {
-  chmodSync,
-  cpSync,
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -16,11 +8,10 @@ import {
   buildRequest,
   claudeRunner,
   codexRunner,
-  cursorRunner,
   parseClaudeReply,
   type SpawnExec,
 } from "../src/evals/agents.js";
-import { defaultJudges, runEvalsCli } from "../src/evals/cli.js";
+import { runEvalsCli } from "../src/evals/cli.js";
 import { compareToBaseline, runSkillEvals, toBaseline } from "../src/evals/run.js";
 import { loadScenarios, parseScenario, skillsWithEvals } from "../src/evals/scenarios.js";
 import { type DeterministicCriterion, scenarioSchema } from "../src/evals/schema.js";
@@ -387,7 +378,7 @@ function textJudge(id: string, provider: string, score: (text: string) => number
 describe("taste criteria through the council", () => {
   const stageDir = mkdtempSync(join(tmpdir(), "ms-evals-taste-"));
   const judges = [
-    textJudge("j1", "google", (t) => (t.includes("control") ? 4 : 8)),
+    textJudge("j1", "openai", (t) => (t.includes("control") ? 4 : 8)),
     textJudge("j2", "anthropic", (t) => (t.includes("control") ? 5 : 7)),
   ];
 
@@ -421,7 +412,7 @@ describe("taste criteria through the council", () => {
 
   it("a drifting control gives no score", async () => {
     let calls = 0;
-    const drifting = textJudge("j1", "google", (t) => {
+    const drifting = textJudge("j1", "openai", (t) => {
       calls += 1;
       return t.includes("control") ? (calls > 12 ? 10 : 2) : 8;
     });
@@ -503,30 +494,6 @@ describe("agent adapters", () => {
     expect(args).toEqual(
       expect.arrayContaining(["--ignore-user-config", "--ignore-rules", "read-only", "-"]),
     );
-  });
-
-  it("cursor-agent runs non-interactively and defaultJudges discovers non-OpenAI CLIs only", async () => {
-    let file = "";
-    let args: string[] = [];
-    const exec: SpawnExec = async (f, a) => {
-      file = f;
-      args = a;
-      return { code: 0, stdout: "Response 1: 7", stderr: "" };
-    };
-    const scenario = scenarioSet().scenarios[0];
-    if (!scenario) throw new Error("fixture");
-    const reply = await cursorRunner({ exec }).run(buildRequest(demoSkill, scenario));
-    expect(reply).toEqual({ kind: "text", text: "Response 1: 7" });
-    expect(file).toBe("cursor-agent");
-    expect(args[0]).toBe("-p");
-
-    const bin = mkdtempSync(join(tmpdir(), "ms-evals-bin-"));
-    for (const cmd of ["codex", "claude", "cursor-agent"]) {
-      writeFileSync(join(bin, cmd), "#!/bin/sh\nexit 0\n");
-      chmodSync(join(bin, cmd), 0o755);
-    }
-    const judges = defaultJudges({ cwd: bin, env: { PATH: bin }, out: () => {}, err: () => {} });
-    expect(judges.map((j) => j.provider)).toEqual(["anthropic", "cursor"]);
   });
 });
 

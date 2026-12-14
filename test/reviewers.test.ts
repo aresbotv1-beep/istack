@@ -7,67 +7,43 @@ const has =
     names.includes(name);
 
 describe("chooseReviewer", () => {
-  it("prefers the harness's delegate_task when it reaches another non-OpenAI provider", () => {
+  it("prefers the harness's delegate_task when it reaches another provider", () => {
     const choice = chooseReviewer({
       builderProvider: "anthropic",
-      probe: {
-        hasCommand: has("codex", "claude", "cursor-agent"),
-        delegateTaskProviders: ["anthropic", "openai", "google"],
-      },
+      probe: { hasCommand: has("codex", "claude"), delegateTaskProviders: ["anthropic", "openai"] },
     });
     expect(choice).toMatchObject({
       kind: "cross-provider",
       via: "delegate_task",
-      provider: "google",
+      provider: "openai",
     });
   });
 
-  it("never selects openai, codex, azure-openai, gpt-*, or o-series via delegate_task or PATH", () => {
+  it("skips delegate_task when it only reaches the builder's own provider", () => {
     const choice = chooseReviewer({
       builderProvider: "anthropic",
-      probe: {
-        hasCommand: has("codex", "cursor-agent"),
-        delegateTaskProviders: [
-          "anthropic",
-          "openai",
-          "codex",
-          "gpt-4o",
-          "gpt-4o-mini",
-          "gpt5",
-          "gpt-5",
-          "o3",
-          "o4-mini",
-          "azure-openai",
-        ],
-      },
+      probe: { hasCommand: has("codex"), delegateTaskProviders: ["anthropic"] },
     });
-    expect(choice).toMatchObject({
-      kind: "cross-provider",
-      via: "cursor-agent",
-      provider: "cursor",
-    });
-    expect(choice.kind !== "unavailable" && choice.argv).toEqual(["cursor-agent", "-p"]);
+    expect(choice).toMatchObject({ kind: "cross-provider", via: "codex exec", provider: "openai" });
+    expect(choice.argv).toEqual(["codex", "exec"]);
   });
 
-  it("falls through claude -p, cursor-agent in order, skipping codex and the builder's own", () => {
-    expect(
-      chooseReviewer({ builderProvider: "google", probe: { hasCommand: has("codex", "claude") } }),
-    ).toMatchObject({ via: "claude -p", provider: "anthropic", argv: ["claude", "-p"] });
+  it("falls through codex exec, claude -p, cursor-agent in order, skipping the builder's own", () => {
     expect(
       chooseReviewer({ builderProvider: "openai", probe: { hasCommand: has("codex", "claude") } }),
     ).toMatchObject({ via: "claude -p", provider: "anthropic", argv: ["claude", "-p"] });
     expect(
       chooseReviewer({
         builderProvider: "anthropic",
-        probe: { hasCommand: has("codex", "claude", "cursor-agent") },
+        probe: { hasCommand: has("claude", "cursor-agent") },
       }),
     ).toMatchObject({ via: "cursor-agent", provider: "cursor", argv: ["cursor-agent", "-p"] });
   });
 
-  it("labels a same-provider fresh-context reviewer when only the builder's non-OpenAI provider exists", () => {
+  it("labels a same-provider fresh-context reviewer when no second provider exists", () => {
     const viaCli = chooseReviewer({
       builderProvider: "anthropic",
-      probe: { hasCommand: has("codex", "claude"), delegateTaskProviders: ["openai", "codex"] },
+      probe: { hasCommand: has("claude") },
     });
     expect(viaCli).toEqual({
       kind: "same-provider",
@@ -85,44 +61,19 @@ describe("chooseReviewer", () => {
     });
   });
 
-  it("refuses to fall back to OpenAI or Codex when the builder is OpenAI/Codex and no other provider exists", () => {
-    for (const builderProvider of [
-      "OpenAI",
-      "codex",
-      "openai-codex",
-      "gpt-4o",
-      "gpt-4o-mini",
-      "gpt5",
-      "gpt-5",
-      "gpt-5.5-codex",
-      "o3",
-      "o4-mini",
-      "azure-openai",
-    ]) {
-      const choice = chooseReviewer({
-        builderProvider,
-        probe: { hasCommand: has("codex"), delegateTaskProviders: ["openai", "codex", "gpt-4o"] },
-      });
-      expect(choice, builderProvider).toMatchObject({
-        kind: "unavailable",
-        reason: expect.stringMatching(/openai|codex/i),
-      });
-    }
-  });
-
   it("matches the builder's provider case-insensitively", () => {
     const choice = chooseReviewer({
-      builderProvider: "Anthropic",
-      probe: { hasCommand: has("claude") },
+      builderProvider: "OpenAI",
+      probe: { hasCommand: has("codex") },
     });
     expect(choice.kind).toBe("same-provider");
   });
 
   it("names the reviewer and its provider in the cross-provider label", () => {
     const choice = chooseReviewer({
-      builderProvider: "google",
-      probe: { hasCommand: has("claude") },
+      builderProvider: "anthropic",
+      probe: { hasCommand: has("codex") },
     });
-    expect(choice.kind !== "unavailable" && choice.label).toBe("claude -p (anthropic)");
+    expect(choice.label).toBe("codex exec (openai)");
   });
 });

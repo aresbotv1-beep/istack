@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { isBannedReviewerProvider } from "../review/reviewers.js";
 
 export const PROFILES = ["solo", "team", "factory"] as const;
 
@@ -108,15 +107,6 @@ export const configSchema = z
         message: "council needs several providers; use profile 'team' or 'factory', or disable it",
       });
     }
-    config.council.providers.forEach((provider, index) => {
-      if (isBannedReviewerProvider(provider)) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["council", "providers", index],
-          message: "OpenAI/Codex providers are not allowed in council.providers",
-        });
-      }
-    });
     const { ports, files } = config.env;
     if (ports.to - ports.from + 1 < ports.names.length) {
       ctx.addIssue({

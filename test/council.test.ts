@@ -67,7 +67,7 @@ function base(overrides: Partial<CouncilInput> = {}): CouncilInput {
 
 describe("council: planted drift", () => {
   it("discards the round where a judge's control score jumps out of its band, and shows none of its numbers", async () => {
-    const cheap = judge("cheap (google)", "google", 0.05, (role, { round }) =>
+    const cheap = judge("cheap (openai)", "openai", 0.05, (role, { round }) =>
       round === 1 ? steady(role) : { before: 4, after: 6, control: 5 }[role],
     );
     // The planted drifter: steady through baseline and round 1, then everything inflates.
@@ -122,7 +122,7 @@ describe("council: planted drift", () => {
 describe("council: runner", () => {
   it("keeps an honest round and reports the median of three samples per judge", async () => {
     let n = 0;
-    const wobbly = judge("wobbly (google)", "google", 0.05, (role) => {
+    const wobbly = judge("wobbly (openai)", "openai", 0.05, (role) => {
       n += 1;
       // Baseline: control 5 every time. Round samples vary; medians are before 4, after 7.
       const roundSamples = [
@@ -137,19 +137,19 @@ describe("council: runner", () => {
     const other = judge("other (anthropic)", "anthropic", 0.1, steady);
     const result = await runCouncil(base({ judges: [wobbly, other] }));
     expect(result.outcome.status).toBe("kept");
-    const w = result.log.rounds[0]?.judges.find((j) => j.judge === "wobbly (google)");
+    const w = result.log.rounds[0]?.judges.find((j) => j.judge === "wobbly (openai)");
     expect(w?.median).toEqual({ before: 4, after: 7, control: 5 });
     expect(w?.samples.filter((s) => s.phase === "baseline")).toHaveLength(5);
     expect(w?.samples.filter((s) => s.phase === "round")).toHaveLength(3);
-    expect(result.log.bands["wobbly (google)"]).toMatchObject({ center: 5, low: 4, high: 6 });
+    expect(result.log.bands["wobbly (openai)"]).toMatchObject({ center: 5, low: 4, high: 6 });
 
     const table = renderCouncilScores(result.log);
-    expect(table).toContain("| wobbly (google) | 4 | 7 | 5 | 4–6 | 3 of 3 readable |");
+    expect(table).toContain("| wobbly (openai) | 4 | 7 | 5 | 4–6 | 3 of 3 readable |");
     expect(table).toContain("not a merge gate");
   });
 
   it("hides the target: neutral labels, neutral rubric, and a seeded random order", async () => {
-    const a = judge("a (google)", "google", 0.05, steady);
+    const a = judge("a (openai)", "openai", 0.05, steady);
     const b = judge("b (anthropic)", "anthropic", 0.1, steady);
     const first = await runCouncil(base({ judges: [a, b] }));
     for (const request of a.requests) {
@@ -165,7 +165,7 @@ describe("council: runner", () => {
     const again = await runCouncil(
       base({
         judges: [
-          judge("a (google)", "google", 0.05, steady),
+          judge("a (openai)", "openai", 0.05, steady),
           judge("b (anthropic)", "anthropic", 0.1, steady),
         ],
       }),
@@ -174,7 +174,7 @@ describe("council: runner", () => {
   });
 
   it("refuses to start a round the budget cannot cover: no council (budget), no calls", async () => {
-    const a = judge("a (google)", "google", 1, steady);
+    const a = judge("a (openai)", "openai", 1, steady);
     const b = judge("b (anthropic)", "anthropic", 1, steady);
     // First round needs (5 baseline + 3) × 2 judges × $1 = $16 > $10.
     const result = await runCouncil(base({ judges: [a, b] }));
@@ -187,7 +187,7 @@ describe("council: runner", () => {
   });
 
   it("stops before a call that measured costs would push over the budget, and shows no partial scores", async () => {
-    const a = judge("a (google)", "google", 0.05, steady);
+    const a = judge("a (openai)", "openai", 0.05, steady);
     const expensive: Judge = {
       id: "b (anthropic)",
       provider: "anthropic",
@@ -267,8 +267,8 @@ describe("council: runner", () => {
   it("a judge that fails a sample gets no score, never a guessed one", async () => {
     let calls = 0;
     const flaky: Judge = {
-      id: "flaky (google)",
-      provider: "google",
+      id: "flaky (openai)",
+      provider: "openai",
       costUsdPerCall: 0.05,
       score: async (req) => {
         calls += 1;
@@ -284,35 +284,26 @@ describe("council: runner", () => {
     expect(result.outcome.status).toBe("kept");
     const table = renderCouncilScores(result.log);
     expect(table).toMatch(
-      /\| flaky \(google\) \| no score \(2 of 3 samples readable: no score\) \| no score \| no score \|/,
+      /\| flaky \(openai\) \| no score \(2 of 3 samples readable: no score\) \| no score \| no score \|/,
     );
     expect(table).toContain("| b (anthropic) | 4 | 7 | 5 |");
   });
 
   it("a brand-new screen (no before) shows 'absent' for before", async () => {
-    const a = judge("a (google)", "google", 0.05, steady);
+    const a = judge("a (openai)", "openai", 0.05, steady);
     const b = judge("b (anthropic)", "anthropic", 0.1, steady);
     const result = await runCouncil(
       base({ judges: [a, b], pictures: { after: PICTURES.after, control: PICTURES.control } }),
     );
     expect(a.requests[0]?.pictures).toHaveLength(2);
-    expect(renderCouncilScores(result.log)).toContain("| a (google) | absent | 7 | 5 |");
+    expect(renderCouncilScores(result.log)).toContain("| a (openai) | absent | 7 | 5 |");
   });
 
   it("needs judges from at least two providers", async () => {
-    const a = judge("a (google)", "google", 0.05, steady);
+    const a = judge("a (openai)", "openai", 0.05, steady);
     const result = await runCouncil(base({ judges: [a] }));
     expect(result.outcome).toMatchObject({ status: "skipped" });
     expect(a.requests).toHaveLength(0);
-  });
-
-  it("never calls OpenAI or Codex judges even when passed directly", async () => {
-    const banned = judge("codex exec (openai)", "openai", 0.05, steady);
-    const anthropic = judge("claude -p (anthropic)", "anthropic", 0.1, steady);
-    const result = await runCouncil(base({ judges: [banned, anthropic] }));
-    expect(result.outcome).toMatchObject({ status: "skipped" });
-    expect(banned.requests).toHaveLength(0);
-    expect(anthropic.requests).toHaveLength(0);
   });
 });
 
@@ -341,7 +332,7 @@ describe("council: when it runs", () => {
   });
 
   it("rescores only when visible files changed since the last round", async () => {
-    const a = judge("a (google)", "google", 0.05, steady);
+    const a = judge("a (openai)", "openai", 0.05, steady);
     const b = judge("b (anthropic)", "anthropic", 0.1, steady);
     const first = await runCouncil(base({ judges: [a, b] }));
     const calls = a.requests.length;
