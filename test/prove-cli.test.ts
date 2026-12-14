@@ -168,7 +168,7 @@ describe("prove capture (argument handling; the real captures are in test/browse
     expect(planned.ok).toBe(true);
     if (!planned.ok) return;
     expect(planned.plan.cookies).toEqual([
-      { name: "session", value: "demo", domain: "example.test", path: "/admin" },
+      { name: "session", value: "demo", domain: "example.test", path: "/admin", secure: true },
     ]);
   });
 
@@ -260,6 +260,8 @@ describe("prove run", () => {
     for (const words of [
       ["sh", "-c", "true", "--cookie", "session=CANARY"],
       ["sh", "-c", "true", "--cookie=session=CANARY"],
+      ["sh", "-c", "true --cookie session=CANARY"],
+      ["sh", "-c", "true", "--storage-state", '{"cookies":[{"name":"s","value":"CANARY"}]}'],
     ]) {
       const { code, out, err } = await run(["run", "--", ...words], dir);
       expect(code).toBe(2);

@@ -51,7 +51,7 @@ type StorageState = Exclude<BrowserContextOptions["storageState"], string | unde
 
 type PlannedCookie =
   | { name: string; value: string; url: string }
-  | { name: string; value: string; domain: string; path: string };
+  | { name: string; value: string; domain: string; path: string; secure?: boolean };
 
 interface Plan {
   source: { url: string } | { html: string };
@@ -180,6 +180,8 @@ export function planCapture(
         value: cookie.value,
         domain: new URL(targetUrl).hostname,
         path: cookie.path,
+        // Playwright marks a url cookie secure on https; keep that for an explicit path too.
+        ...(new URL(targetUrl).protocol === "https:" ? { secure: true } : {}),
       });
       continue;
     }

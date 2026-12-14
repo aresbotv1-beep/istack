@@ -125,10 +125,11 @@ function runReceipts(flags: Flags, io: CliIo): number {
 function runRun(words: string[], io: CliIo): number {
   if (words[0] !== "--" || !words[1]) return usage(io, "run needs -- <command>");
   // The recorded command goes into the receipt and the PR body: a cookie in it would be published.
-  if (words.some((w) => w === "--cookie" || w.startsWith("--cookie="))) {
+  // Checked inside every word, so `sh -c '... --cookie ...'` and pasted storage-state JSON count too.
+  if (words.some((w) => w.includes("--cookie") || /"cookies"\s*:/.test(w))) {
     return usage(
       io,
-      "run refuses to record a command with --cookie: its value would land in the receipt. Put the session in a file and pass --storage-state <file.json> instead",
+      "run refuses to record a command carrying cookies: they would land in the receipt. Put the session in a file and pass --storage-state <file.json> instead",
     );
   }
   const result = runAndRecord(words.slice(1), io.cwd);
