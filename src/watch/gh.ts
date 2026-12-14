@@ -119,7 +119,7 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
       }
       comments(first: 100) {
         pageInfo { hasNextPage }
-        nodes { id author { __typename login } body url createdAt }
+        nodes { id author { __typename login } body url createdAt lastEditedAt }
       }
       reviews(first: 100) {
         pageInfo { hasNextPage }
@@ -225,7 +225,7 @@ interface Gql {
           commit: { oid: string; statusCheckRollup: { contexts: Page<CheckNode> } | null };
         }>;
         reviewThreads: Page<{ id: string; isResolved: boolean; comments: Page<Author> }>;
-        comments: Page<Author & { id: string; createdAt: string }>;
+        comments: Page<Author & { id: string; createdAt: string; lastEditedAt?: string | null }>;
         reviews: Page<Author & { id: string; state: string; submittedAt: string | null }>;
       };
     };
@@ -425,7 +425,8 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
       author: login(comment),
       url: comment.url,
       excerpt: excerpt(comment.body),
-      answered: answeredAfter(comment.createdAt),
+      // An edited comment (Codex rewrites its banner in place) needs an answer after the edit.
+      answered: answeredAfter(comment.lastEditedAt ?? comment.createdAt),
     });
   }
   for (const review of pr.reviews.nodes) {

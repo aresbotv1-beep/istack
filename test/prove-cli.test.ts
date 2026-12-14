@@ -69,6 +69,41 @@ describe("prove capture (argument handling; the real captures are in test/browse
     expect(joined.code).toBe(2);
     expect(joined.err.join("\n")).not.toContain(secret);
     expect(joined.err.join("\n")).toContain("--cookie");
+
+    const spaced = await run(
+      [
+        "capture",
+        "--url",
+        "http://127.0.0.1:4100/app",
+        "--out",
+        "x.png",
+        "--cookie",
+        "session=",
+        secret,
+      ],
+      tmpdir(),
+    );
+    expect(spaced.code).toBe(2);
+    expect(spaced.err.join("\n")).not.toContain(secret);
+  });
+
+  it("accepts a cookie whose name starts with two hyphens (review S6)", async () => {
+    const { err } = await run(
+      [
+        "capture",
+        "--url",
+        "http://127.0.0.1:4100/app",
+        "--out",
+        "x.png",
+        "--cookie",
+        "--session=demo",
+        "--storage-state",
+        "missing.json",
+      ],
+      tmpdir(),
+    );
+    // Parsing gets past the cookie and stops at the missing storage-state file, not at usage.
+    expect(err.join("\n")).toMatch(/storageState file not found/);
   });
 
   it("scopes a CLI cookie to the whole host, not the page's folder (review S3)", () => {

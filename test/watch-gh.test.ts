@@ -515,6 +515,26 @@ describe("snapshotFromGraphql", () => {
       expect(snap.conversations).toHaveLength(1);
       expect(decide(snap).verdict).toBe("blocked");
     });
+
+    it("needs a fresh answer when the banner is edited after the agent replied (review S5)", () => {
+      const json = greenPrWithComment(
+        { __typename: "Bot", login: "chatgpt-codex-connector" },
+        codexSummary(
+          JSON.stringify({ code_review: { has_any_findings: null, status: "in_progress" } }),
+        ),
+      );
+      const pr = json.data.repository.pullRequest;
+      Object.assign(pr.comments.nodes[0] as object, { lastEditedAt: "2026-12-08T19:50:00Z" });
+      pr.comments.nodes.push({
+        id: "IC_agent",
+        author: { __typename: "User", login: "owner" },
+        body: "> **agent: test** — posted on the owner's behalf\n\nlooking",
+        url: "https://github.com/acme/app/pull/7#issuecomment-100",
+        createdAt: "2026-12-08T19:40:00Z",
+      });
+      const snap = snapshotFromGraphql(json);
+      expect(snap.conversations.find((c) => c.id === "IC_codex")?.answered).toBe(false);
+    });
   });
 });
 
