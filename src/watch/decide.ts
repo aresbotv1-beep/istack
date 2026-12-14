@@ -40,6 +40,8 @@ export interface PrSnapshot {
   mergeQueue: "queued" | "none";
   /** True when a list was longer than one page and was not read in full. */
   truncated: boolean;
+  /** Bot reviews still running (e.g. "Codex review by chatgpt-codex-connector"): wait, don't answer. */
+  waitingOn?: string[];
 }
 
 export interface WatchDecision {
@@ -134,6 +136,7 @@ export function decide(snapshot: PrSnapshot): WatchDecision {
   if (actions.length > 0) return { verdict: "blocked", actions, reasons, fullStop: stop };
 
   const pending = snapshot.checks.filter((c) => c.state === "pending").map((c) => c.name);
+  pending.push(...(snapshot.waitingOn ?? []));
   if (pending.length > 0) reasons.push(`waiting on ${pending.join(", ")}`);
   if (snapshot.mergeable === "unknown") reasons.push("GitHub has not computed mergeability yet");
   if (reasons.length > 0) return { verdict: "waiting", actions: [], reasons, fullStop: stop };

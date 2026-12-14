@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { type Browser, chromium, type Page } from "playwright";
+import { type Browser, type BrowserContextOptions, chromium, type Page } from "playwright";
 
 export interface Viewport {
   width: number;
@@ -46,6 +46,9 @@ export const DEFAULT_CLOCK = "2026-01-01T00:00:00.000Z";
 const MASK_COLOR = "#ff00ff";
 const VALID_COOKIE_NAME = /^[^\s;=]+$/;
 
+/** Playwright's storageState object (the parsed file), not a path. */
+type StorageState = Exclude<BrowserContextOptions["storageState"], string | undefined>;
+
 type PlannedCookie =
   | { name: string; value: string; url: string }
   | { name: string; value: string; domain: string; path: string };
@@ -59,7 +62,8 @@ interface Plan {
   clockMs: number;
   fullPage: boolean;
   timeoutMs: number;
-  storageState?: string;
+  /** The parsed state: read once, so a one-shot source such as /dev/stdin still works. */
+  storageState?: StorageState;
   cookies: PlannedCookie[];
 }
 
@@ -126,7 +130,7 @@ export function planCapture(
     ? { url: (input as { url: string }).url }
     : { html: (input as { html: string }).html };
 
-  let storageState: string | undefined;
+  let storageState: StorageState | undefined;
   if (input.storageState !== undefined) {
     if (!input.storageState || !existsSync(input.storageState)) {
       return { ok: false, reason: `storageState file not found: ${input.storageState}` };
@@ -136,10 +140,10 @@ export function planCapture(
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
         return { ok: false, reason: `storageState must be a JSON object: ${input.storageState}` };
       }
+      storageState = parsed as StorageState;
     } catch {
       return { ok: false, reason: `storageState is not valid JSON: ${input.storageState}` };
     }
-    storageState = input.storageState;
   }
 
   const cookies: PlannedCookie[] = [];

@@ -457,24 +457,6 @@ describe("snapshotFromGraphql", () => {
         ),
       ],
       [
-        "review is still in progress",
-        { __typename: "Bot", login: "chatgpt-codex-connector" },
-        codexSummary(
-          JSON.stringify({
-            code_review: {
-              has_any_findings: false,
-              has_unresolved_findings: false,
-              status: "completed",
-            },
-            security_review: {
-              has_any_findings: null,
-              has_unresolved_findings: null,
-              status: "in_progress",
-            },
-          }),
-        ),
-      ],
-      [
         "author is a human user spoofing the banner",
         { __typename: "User", login: "chatgpt-codex-connector" },
         codexSummary(
@@ -486,11 +468,6 @@ describe("snapshotFromGraphql", () => {
             },
           }),
         ),
-      ],
-      [
-        "no review reports a status (review S2)",
-        { __typename: "Bot", login: "chatgpt-codex-connector" },
-        codexSummary(JSON.stringify({ code_review: { has_any_findings: false } })),
       ],
       [
         "the author's type is missing (review S4)",
@@ -514,6 +491,37 @@ describe("snapshotFromGraphql", () => {
       const snap = snapshotFromGraphql(greenPrWithComment(author, body));
       expect(snap.conversations).toHaveLength(1);
       expect(decide(snap).verdict).toBe("blocked");
+    });
+
+    it.each([
+      [
+        "review is still in progress",
+        { __typename: "Bot", login: "chatgpt-codex-connector" },
+        codexSummary(
+          JSON.stringify({
+            code_review: {
+              has_any_findings: false,
+              has_unresolved_findings: false,
+              status: "completed",
+            },
+            security_review: {
+              has_any_findings: null,
+              has_unresolved_findings: null,
+              status: "in_progress",
+            },
+          }),
+        ),
+      ],
+      [
+        "no review reports a status (review S2)",
+        { __typename: "Bot", login: "chatgpt-codex-connector" },
+        codexSummary(JSON.stringify({ code_review: { has_any_findings: false } })),
+      ],
+    ])("waits, never ready, when %s (review S10)", (_label, author, body) => {
+      const snap = snapshotFromGraphql(greenPrWithComment(author, body));
+      const decision = decide(snap);
+      expect(decision.verdict).toBe("waiting");
+      expect(decision.reasons.join("\n")).toMatch(/Codex review by chatgpt-codex-connector/);
     });
 
     it("needs a fresh answer when the banner is edited after the agent replied (review S5)", () => {
@@ -554,8 +562,33 @@ describe("snapshotFromGraphql", () => {
       );
       agentReplyAfter(json);
       const snap = snapshotFromGraphql(json);
-      expect(snap.conversations.find((c) => c.id === "IC_codex")?.answered).toBe(false);
-      expect(decide(snap).verdict).not.toBe("ready");
+      expect(snap.conversations.find((c) => c.id === "IC_codex")).toBeUndefined();
+      // S10: a running review is something to wait for, not a comment to answer.
+      const decision = decide(snap);
+      expect(decision.verdict).toBe("waiting");
+      expect(decision.reasons.join("\n")).toMatch(/Codex review by chatgpt-codex-connector/);
+    });
+
+    it("does not trust a zero-finding banner edited by an unknown editor (review S8, round 4)", () => {
+      const json = greenPrWithComment(
+        { __typename: "Bot", login: "chatgpt-codex-connector" },
+        codexSummary(
+          JSON.stringify({
+            code_review: {
+              has_any_findings: false,
+              has_unresolved_findings: false,
+              status: "completed",
+            },
+          }),
+        ),
+      );
+      Object.assign(json.data.repository.pullRequest.comments.nodes[0] as object, {
+        lastEditedAt: "2026-12-08T19:50:00Z",
+        editor: null,
+      });
+      const snap = snapshotFromGraphql(json);
+      expect(snap.conversations).toHaveLength(1);
+      expect(decide(snap).verdict).toBe("blocked");
     });
 
     it("does not trust a zero-finding banner that a person edited (review S8)", () => {

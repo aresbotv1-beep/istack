@@ -46,9 +46,11 @@ function codexSummaryEntries(
   author: CommentAuthor,
   body: string,
   editor?: CommentAuthor,
+  edited = false,
 ): Record<string, unknown>[] | null {
   if (!isCodexBot(author)) return null;
-  if (editor && !isCodexBot(editor)) return null;
+  // An edit by anyone but the bot, or by an editor GitHub no longer names, voids the banner.
+  if ((edited || editor) && !isCodexBot(editor)) return null;
   if (!CODEX_SUMMARY_MARKER.test(body)) return null;
   const match = CODEX_REVIEW_STATE.exec(body);
   if (!match?.[1]) return null;
@@ -77,8 +79,9 @@ export function isZeroFindingCodexSummary(
   author: CommentAuthor,
   body: string,
   editor?: CommentAuthor,
+  edited = false,
 ): boolean {
-  const entries = codexSummaryEntries(author, body, editor);
+  const entries = codexSummaryEntries(author, body, editor, edited);
   if (!entries) return false;
   let sawCompletedClean = false;
   for (const entry of entries) {
@@ -100,8 +103,9 @@ export function isRunningCodexSummary(
   author: CommentAuthor,
   body: string,
   editor?: CommentAuthor,
+  edited = false,
 ): boolean {
-  const entries = codexSummaryEntries(author, body, editor);
+  const entries = codexSummaryEntries(author, body, editor, edited);
   return entries?.some((entry) => !isFinished(entry)) ?? false;
 }
 
@@ -452,9 +456,16 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
       answered: thread.isResolved || (last !== undefined && isAgentComment(last.body)),
     });
   }
+  const waitingOn: string[] = [];
   for (const comment of pr.comments.nodes) {
     if (isAgentComment(comment.body)) continue;
-    if (isZeroFindingCodexSummary(comment.author, comment.body, comment.editor)) continue;
+    const edited = !!comment.lastEditedAt;
+    if (isZeroFindingCodexSummary(comment.author, comment.body, comment.editor, edited)) continue;
+    // A review still running is something to wait for; no written answer can clear it.
+    if (isRunningCodexSummary(comment.author, comment.body, comment.editor, edited)) {
+      waitingOn.push(`Codex review by ${login(comment)}`);
+      continue;
+    }
     conversations.push({
       id: comment.id,
       kind: "comment",
@@ -462,9 +473,7 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
       url: comment.url,
       excerpt: excerpt(comment.body),
       // An edited comment (Codex rewrites its banner in place) needs an answer after the edit.
-      answered:
-        !isRunningCodexSummary(comment.author, comment.body, comment.editor) &&
-        answeredAfter(comment.lastEditedAt ?? comment.createdAt),
+      answered: answeredAfter(comment.lastEditedAt ?? comment.createdAt),
     });
   }
   for (const review of pr.reviews.nodes) {
@@ -508,6 +517,7 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
     autoMerge: pr.autoMergeRequest ? "on" : repo.autoMergeAllowed ? "off" : "disallowed",
     mergeQueue: pr.mergeQueueEntry ? "queued" : "none",
     truncated: pages.some((p) => p.pageInfo?.hasNextPage === true),
+    ...(waitingOn.length > 0 ? { waitingOn } : {}),
   };
 }
 

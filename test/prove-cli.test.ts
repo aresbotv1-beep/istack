@@ -135,6 +135,20 @@ describe("prove capture (argument handling; the real captures are in test/browse
     ]);
   });
 
+  it("hands Playwright the storage state it already read, not the path (review S11)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "istack-state-"));
+    const file = join(dir, "state.json");
+    writeFileSync(file, JSON.stringify({ cookies: [], origins: [] }));
+    const planned = planCapture({
+      url: "http://127.0.0.1:4100/app",
+      out: "x.png",
+      storageState: file,
+    });
+    expect(planned.ok).toBe(true);
+    if (!planned.ok) return;
+    expect(planned.plan.storageState).toEqual({ cookies: [], origins: [] });
+  });
+
   it("rejects a missing --storage-state file before launching a browser", async () => {
     const { code, err } = await run(
       [
