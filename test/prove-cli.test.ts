@@ -85,6 +85,22 @@ describe("prove capture (argument handling; the real captures are in test/browse
     );
     expect(spaced.code).toBe(2);
     expect(spaced.err.join("\n")).not.toContain(secret);
+
+    const dashed = await run(
+      [
+        "capture",
+        "--url",
+        "http://127.0.0.1:4100/app",
+        "--out",
+        "x.png",
+        "--cookie",
+        "session=",
+        `--${secret}`,
+      ],
+      tmpdir(),
+    );
+    expect(dashed.code).toBe(2);
+    expect(dashed.err.join("\n")).not.toContain(secret);
   });
 
   it("accepts a cookie whose name starts with two hyphens (review S6)", async () => {

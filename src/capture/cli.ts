@@ -29,6 +29,11 @@ export async function runProveCli(args: string[], io: CliIo): Promise<number> {
 
 type Flags = Map<string, string[]>;
 
+/** Only these names are ever echoed in an error; any other word may be part of a secret. */
+const KNOWN_FLAGS = new Set(
+  ["url", "out", "viewport", "mask", "storage-state", "cookie", "from"].map((f) => `--${f}`),
+);
+
 function parseFlags(words: string[]): { ok: true; flags: Flags } | { ok: false; reason: string } {
   const flags: Flags = new Map();
   for (let i = 0; i < words.length; i += 2) {
@@ -38,9 +43,8 @@ function parseFlags(words: string[]): { ok: true; flags: Flags } | { ok: false; 
     const cookieValue = name === "--cookie" && value?.includes("=");
     if (!name.startsWith("--") || value === undefined || (value.startsWith("--") && !cookieValue)) {
       // Never echo a stray word or anything after "=": either may be a cookie's secret.
-      const shown = name.startsWith("--")
-        ? `"${name.split("=")[0]}"`
-        : "an argument that is not a flag";
+      const flag = name.split("=")[0] as string;
+      const shown = KNOWN_FLAGS.has(flag) ? `"${flag}"` : "an argument that is not a known flag";
       return { ok: false, reason: `expected "--flag value", got ${shown}` };
     }
     flags.set(name.slice(2), [...(flags.get(name.slice(2)) ?? []), value]);

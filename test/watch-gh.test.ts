@@ -535,6 +535,49 @@ describe("snapshotFromGraphql", () => {
       const snap = snapshotFromGraphql(json);
       expect(snap.conversations.find((c) => c.id === "IC_codex")?.answered).toBe(false);
     });
+
+    const agentReplyAfter = (json: ReturnType<typeof greenPrWithComment>) =>
+      json.data.repository.pullRequest.comments.nodes.push({
+        id: "IC_agent",
+        author: { __typename: "User", login: "owner" },
+        body: "> **agent: test** — posted on the owner's behalf\n\nunrelated answer",
+        url: "https://github.com/acme/app/pull/7#issuecomment-100",
+        createdAt: "2026-12-08T20:00:00Z",
+      });
+
+    it("never counts a running Codex review as answered (review S7)", () => {
+      const json = greenPrWithComment(
+        { __typename: "Bot", login: "chatgpt-codex-connector" },
+        codexSummary(
+          JSON.stringify({ code_review: { has_any_findings: null, status: "in_progress" } }),
+        ),
+      );
+      agentReplyAfter(json);
+      const snap = snapshotFromGraphql(json);
+      expect(snap.conversations.find((c) => c.id === "IC_codex")?.answered).toBe(false);
+      expect(decide(snap).verdict).not.toBe("ready");
+    });
+
+    it("does not trust a zero-finding banner that a person edited (review S8)", () => {
+      const json = greenPrWithComment(
+        { __typename: "Bot", login: "chatgpt-codex-connector" },
+        codexSummary(
+          JSON.stringify({
+            code_review: {
+              has_any_findings: false,
+              has_unresolved_findings: false,
+              status: "completed",
+            },
+          }),
+        ),
+      );
+      Object.assign(json.data.repository.pullRequest.comments.nodes[0] as object, {
+        editor: { __typename: "User", login: "someone" },
+      });
+      const snap = snapshotFromGraphql(json);
+      expect(snap.conversations).toHaveLength(1);
+      expect(decide(snap).verdict).toBe("blocked");
+    });
   });
 });
 

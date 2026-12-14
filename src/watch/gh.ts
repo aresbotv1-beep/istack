@@ -32,48 +32,77 @@ const CODEX_SUMMARY_MARKER = /^\s*<!--\s*codex-pull-request-review-summary\s*-->
 const CODEX_REVIEW_STATE = /<!--\s*codex-review-state:v1\s+(\{[\s\S]*?\})\s*-->/;
 const CODEX_TERMINAL_NO_FINDINGS_STATUSES = new Set(["completed", "skipped"]);
 
+type CommentAuthor = { __typename?: string; login: string } | null | undefined;
+
+const isCodexBot = (who: CommentAuthor): boolean =>
+  !!who && who.__typename === "Bot" && CODEX_BOT_LOGINS.has(who.login.toLowerCase());
+
 /**
- * `chatgpt-codex-connector[bot]` posts a status summary banner on PRs even when it found nothing.
- * Treat it as non-actionable only when authored by the Codex bot, carrying the summary marker, and
- * reporting completed reviews with zero findings in its structured `codex-review-state:v1` payload.
+ * The review entries of a genuine Codex summary banner: written by the Codex bot, never edited by
+ * anyone else, carrying the summary marker and a parseable `codex-review-state:v1` object. Null
+ * for anything else, which the watcher then treats as an ordinary comment.
  */
-export function isZeroFindingCodexSummary(
-  author: { __typename?: string; login: string } | null,
+function codexSummaryEntries(
+  author: CommentAuthor,
   body: string,
-): boolean {
-  if (!author) return false;
-  if (author.__typename !== "Bot") return false;
-  if (!CODEX_BOT_LOGINS.has(author.login.toLowerCase())) return false;
-  if (!CODEX_SUMMARY_MARKER.test(body)) return false;
+  editor?: CommentAuthor,
+): Record<string, unknown>[] | null {
+  if (!isCodexBot(author)) return null;
+  if (editor && !isCodexBot(editor)) return null;
+  if (!CODEX_SUMMARY_MARKER.test(body)) return null;
   const match = CODEX_REVIEW_STATE.exec(body);
-  if (!match?.[1]) return false;
+  if (!match?.[1]) return null;
   let state: unknown;
   try {
     state = JSON.parse(match[1]);
   } catch {
-    return false;
+    return null;
   }
-  if (!state || typeof state !== "object" || Array.isArray(state)) return false;
+  if (!state || typeof state !== "object" || Array.isArray(state)) return null;
   const entries = Object.values(state as Record<string, unknown>);
-  if (entries.length === 0) return false;
+  if (entries.length === 0) return null;
+  if (entries.some((e) => !e || typeof e !== "object" || Array.isArray(e))) return null;
+  return entries as Record<string, unknown>[];
+}
+
+const isFinished = (entry: Record<string, unknown>): boolean =>
+  typeof entry.status === "string" && CODEX_TERMINAL_NO_FINDINGS_STATUSES.has(entry.status);
+
+/**
+ * `chatgpt-codex-connector[bot]` posts a status summary banner on PRs even when it found nothing.
+ * Treat it as non-actionable only when it is a genuine Codex summary (see codexSummaryEntries),
+ * every review in it is finished, none has findings, and at least one completed clean.
+ */
+export function isZeroFindingCodexSummary(
+  author: CommentAuthor,
+  body: string,
+  editor?: CommentAuthor,
+): boolean {
+  const entries = codexSummaryEntries(author, body, editor);
+  if (!entries) return false;
   let sawCompletedClean = false;
   for (const entry of entries) {
-    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
-    const record = entry as Record<string, unknown>;
-    const hasAny = record.has_any_findings;
-    const hasUnresolved = record.has_unresolved_findings;
-    const status = record.status;
     // Every review must say it is finished; a missing status could still be running.
-    if (typeof status !== "string" || !CODEX_TERMINAL_NO_FINDINGS_STATUSES.has(status)) {
-      return false;
-    }
+    if (!isFinished(entry)) return false;
+    const hasAny = entry.has_any_findings;
+    const hasUnresolved = entry.has_unresolved_findings;
     if (hasAny !== false && hasAny !== null) return false;
     if (hasUnresolved !== false && hasUnresolved !== null && hasUnresolved !== undefined) {
       return false;
     }
-    if (hasAny === false && status === "completed") sawCompletedClean = true;
+    if (hasAny === false && entry.status === "completed") sawCompletedClean = true;
   }
   return sawCompletedClean;
+}
+
+/** A genuine Codex summary with a review still running: no agent comment can answer it yet. */
+export function isRunningCodexSummary(
+  author: CommentAuthor,
+  body: string,
+  editor?: CommentAuthor,
+): boolean {
+  const entries = codexSummaryEntries(author, body, editor);
+  return entries?.some((entry) => !isFinished(entry)) ?? false;
 }
 
 /** One query for everything the watcher reads. First pages only; `truncated` says when more exist. */
@@ -119,7 +148,7 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
       }
       comments(first: 100) {
         pageInfo { hasNextPage }
-        nodes { id author { __typename login } body url createdAt lastEditedAt }
+        nodes { id author { __typename login } editor { __typename login } body url createdAt lastEditedAt }
       }
       reviews(first: 100) {
         pageInfo { hasNextPage }
@@ -225,7 +254,14 @@ interface Gql {
           commit: { oid: string; statusCheckRollup: { contexts: Page<CheckNode> } | null };
         }>;
         reviewThreads: Page<{ id: string; isResolved: boolean; comments: Page<Author> }>;
-        comments: Page<Author & { id: string; createdAt: string; lastEditedAt?: string | null }>;
+        comments: Page<
+          Author & {
+            id: string;
+            createdAt: string;
+            lastEditedAt?: string | null;
+            editor?: { __typename?: string; login: string } | null;
+          }
+        >;
         reviews: Page<Author & { id: string; state: string; submittedAt: string | null }>;
       };
     };
@@ -418,7 +454,7 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
   }
   for (const comment of pr.comments.nodes) {
     if (isAgentComment(comment.body)) continue;
-    if (isZeroFindingCodexSummary(comment.author, comment.body)) continue;
+    if (isZeroFindingCodexSummary(comment.author, comment.body, comment.editor)) continue;
     conversations.push({
       id: comment.id,
       kind: "comment",
@@ -426,7 +462,9 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
       url: comment.url,
       excerpt: excerpt(comment.body),
       // An edited comment (Codex rewrites its banner in place) needs an answer after the edit.
-      answered: answeredAfter(comment.lastEditedAt ?? comment.createdAt),
+      answered:
+        !isRunningCodexSummary(comment.author, comment.body, comment.editor) &&
+        answeredAfter(comment.lastEditedAt ?? comment.createdAt),
     });
   }
   for (const review of pr.reviews.nodes) {
