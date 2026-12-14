@@ -488,6 +488,24 @@ describe("snapshotFromGraphql", () => {
         ),
       ],
       [
+        "no review reports a status (review S2)",
+        { __typename: "Bot", login: "chatgpt-codex-connector" },
+        codexSummary(JSON.stringify({ code_review: { has_any_findings: false } })),
+      ],
+      [
+        "the author's type is missing (review S4)",
+        { login: "chatgpt-codex-connector" },
+        codexSummary(
+          JSON.stringify({
+            code_review: {
+              has_any_findings: false,
+              has_unresolved_findings: false,
+              status: "completed",
+            },
+          }),
+        ),
+      ],
+      [
         "comment is a plain Codex bot message without the summary marker",
         { __typename: "Bot", login: "chatgpt-codex-connector" },
         "Could not run review because the repository config is invalid.",

@@ -42,7 +42,7 @@ export function isZeroFindingCodexSummary(
   body: string,
 ): boolean {
   if (!author) return false;
-  if (author.__typename !== undefined && author.__typename !== "Bot") return false;
+  if (author.__typename !== "Bot") return false;
   if (!CODEX_BOT_LOGINS.has(author.login.toLowerCase())) return false;
   if (!CODEX_SUMMARY_MARKER.test(body)) return false;
   const match = CODEX_REVIEW_STATE.exec(body);
@@ -56,26 +56,24 @@ export function isZeroFindingCodexSummary(
   if (!state || typeof state !== "object" || Array.isArray(state)) return false;
   const entries = Object.values(state as Record<string, unknown>);
   if (entries.length === 0) return false;
-  let sawExplicitFalse = false;
+  let sawCompletedClean = false;
   for (const entry of entries) {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
     const record = entry as Record<string, unknown>;
     const hasAny = record.has_any_findings;
     const hasUnresolved = record.has_unresolved_findings;
     const status = record.status;
-    if (hasAny === false) sawExplicitFalse = true;
-    else if (hasAny !== null) return false;
+    // Every review must say it is finished; a missing status could still be running.
+    if (typeof status !== "string" || !CODEX_TERMINAL_NO_FINDINGS_STATUSES.has(status)) {
+      return false;
+    }
+    if (hasAny !== false && hasAny !== null) return false;
     if (hasUnresolved !== false && hasUnresolved !== null && hasUnresolved !== undefined) {
       return false;
     }
-    if (
-      status !== undefined &&
-      (typeof status !== "string" || !CODEX_TERMINAL_NO_FINDINGS_STATUSES.has(status))
-    ) {
-      return false;
-    }
+    if (hasAny === false && status === "completed") sawCompletedClean = true;
   }
-  return sawExplicitFalse;
+  return sawCompletedClean;
 }
 
 /** One query for everything the watcher reads. First pages only; `truncated` says when more exist. */

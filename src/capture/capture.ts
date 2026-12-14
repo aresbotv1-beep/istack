@@ -107,7 +107,7 @@ export function sha256(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-function planCapture(
+export function planCapture(
   input: CaptureInput,
 ): { ok: true; plan: Plan } | { ok: false; reason: string } {
   const hasUrl = typeof (input as { url?: unknown }).url === "string";
@@ -166,7 +166,8 @@ function planCapture(
     if (!targetUrl || !isHttpUrl(targetUrl)) {
       return { ok: false, reason: "cookies require an http(s) url or an explicit cookie domain" };
     }
-    cookies.push({ name: cookie.name, value: cookie.value, url: targetUrl });
+    // Playwright scopes a url cookie to the url's folder; a session cookie must reach the whole host.
+    cookies.push({ name: cookie.name, value: cookie.value, url: `${new URL(targetUrl).origin}/` });
   }
 
   return {

@@ -35,7 +35,8 @@ function parseFlags(words: string[]): { ok: true; flags: Flags } | { ok: false; 
     const name = words[i] as string;
     const value = words[i + 1];
     if (!name.startsWith("--") || value === undefined || value.startsWith("--")) {
-      return { ok: false, reason: `expected "--flag value", got "${name}"` };
+      // Only the part before any "=": "--cookie=name=secret" must never reach stderr.
+      return { ok: false, reason: `expected "--flag value", got "${name.split("=")[0]}"` };
     }
     flags.set(name.slice(2), [...(flags.get(name.slice(2)) ?? []), value]);
   }

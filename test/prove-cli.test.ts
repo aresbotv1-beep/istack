@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { planCapture } from "../src/capture/capture.js";
 import { runProveCli } from "../src/capture/cli.js";
 import { extractReceipts } from "../src/receipts/extract.js";
 import { receiptsSchema } from "../src/receipts/schema.js";
@@ -50,6 +51,37 @@ describe("prove capture (argument handling; the real captures are in test/browse
     );
     expect(emptyName.code).toBe(2);
     expect(emptyName.err.join("\n")).not.toContain(secret);
+  });
+
+  it("never echoes the secret when the cookie is joined to the flag with = (review S1)", async () => {
+    const secret = "CANARY-secret-token";
+    const joined = await run(
+      [
+        "capture",
+        "--url",
+        "http://127.0.0.1:4100/app",
+        "--out",
+        "x.png",
+        `--cookie=session=${secret}`,
+      ],
+      tmpdir(),
+    );
+    expect(joined.code).toBe(2);
+    expect(joined.err.join("\n")).not.toContain(secret);
+    expect(joined.err.join("\n")).toContain("--cookie");
+  });
+
+  it("scopes a CLI cookie to the whole host, not the page's folder (review S3)", () => {
+    const planned = planCapture({
+      url: "http://127.0.0.1:4100/app/dashboard",
+      out: "x.png",
+      cookies: [{ name: "session", value: "t" }],
+    });
+    expect(planned.ok).toBe(true);
+    if (!planned.ok) return;
+    expect(planned.plan.cookies).toEqual([
+      { name: "session", value: "t", url: "http://127.0.0.1:4100/" },
+    ]);
   });
 
   it("rejects a missing --storage-state file before launching a browser", async () => {
