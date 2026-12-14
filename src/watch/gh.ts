@@ -98,15 +98,36 @@ export function isZeroFindingCodexSummary(
   return sawCompletedClean;
 }
 
-/** A genuine Codex summary with a review still running: no agent comment can answer it yet. */
-export function isRunningCodexSummary(
+/** Statuses Codex reports while a review is still going. A missing status counts as running. */
+const CODEX_ACTIVE_STATUSES = new Set(["queued", "pending", "in_progress", "running"]);
+
+const isActive = (entry: Record<string, unknown>): boolean =>
+  entry.status === undefined ||
+  entry.status === null ||
+  (typeof entry.status === "string" && CODEX_ACTIVE_STATUSES.has(entry.status));
+
+/**
+ * What a genuine Codex summary asks of the watcher: `running` when a review is still going (wait),
+ * `needsAnswer` when a review reported findings or ended in any other way, such as failed
+ * (answer it). Null when the comment is not a genuine Codex summary.
+ */
+export function codexSummaryStatus(
   author: CommentAuthor,
   body: string,
   editor?: CommentAuthor,
   edited = false,
-): boolean {
+): { running: boolean; needsAnswer: boolean } | null {
   const entries = codexSummaryEntries(author, body, editor, edited);
-  return entries?.some((entry) => !isFinished(entry)) ?? false;
+  if (!entries) return null;
+  return {
+    running: entries.some(isActive),
+    needsAnswer: entries.some(
+      (entry) =>
+        entry.has_any_findings === true ||
+        entry.has_unresolved_findings === true ||
+        (!isActive(entry) && !isFinished(entry)),
+    ),
+  };
 }
 
 /** One query for everything the watcher reads. First pages only; `truncated` says when more exist. */
@@ -461,11 +482,11 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
     if (isAgentComment(comment.body)) continue;
     const edited = !!comment.lastEditedAt;
     if (isZeroFindingCodexSummary(comment.author, comment.body, comment.editor, edited)) continue;
-    // A review still running is something to wait for; no written answer can clear it.
-    if (isRunningCodexSummary(comment.author, comment.body, comment.editor, edited)) {
-      waitingOn.push(`Codex review by ${login(comment)}`);
-      continue;
-    }
+    // A review still running is something to wait for; no written answer can clear it. A finding
+    // already reported, or a review that failed, still needs its answer meanwhile.
+    const codex = codexSummaryStatus(comment.author, comment.body, comment.editor, edited);
+    if (codex?.running) waitingOn.push(`Codex review by ${login(comment)}`);
+    if (codex?.running && !codex.needsAnswer) continue;
     conversations.push({
       id: comment.id,
       kind: "comment",

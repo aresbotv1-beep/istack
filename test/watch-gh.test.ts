@@ -524,6 +524,39 @@ describe("snapshotFromGraphql", () => {
       expect(decision.reasons.join("\n")).toMatch(/Codex review by chatgpt-codex-connector/);
     });
 
+    it("keeps a reported finding while another Codex review still runs (review S12)", () => {
+      const snap = snapshotFromGraphql(
+        greenPrWithComment(
+          { __typename: "Bot", login: "chatgpt-codex-connector" },
+          codexSummary(
+            JSON.stringify({
+              code_review: {
+                status: "completed",
+                has_any_findings: true,
+                has_unresolved_findings: true,
+              },
+              security_review: { status: "in_progress" },
+            }),
+          ),
+        ),
+      );
+      expect(snap.conversations).toHaveLength(1);
+      expect(snap.waitingOn).toEqual(["Codex review by chatgpt-codex-connector"]);
+      expect(decide(snap).verdict).toBe("blocked");
+    });
+
+    it("treats a failed Codex review as something to answer, not to wait for (review S13)", () => {
+      const snap = snapshotFromGraphql(
+        greenPrWithComment(
+          { __typename: "Bot", login: "chatgpt-codex-connector" },
+          codexSummary(JSON.stringify({ code_review: { status: "failed" } })),
+        ),
+      );
+      expect(snap.waitingOn).toBeUndefined();
+      expect(snap.conversations).toHaveLength(1);
+      expect(decide(snap).verdict).toBe("blocked");
+    });
+
     it("needs a fresh answer when the banner is edited after the agent replied (review S5)", () => {
       const json = greenPrWithComment(
         { __typename: "Bot", login: "chatgpt-codex-connector" },
