@@ -122,11 +122,14 @@ function runReceipts(flags: Flags, io: CliIo): number {
   return 0;
 }
 
+/** `--cookie` (not `--cookie-jar`) or storage-state JSON (its "cookies"/"origins" keys). */
+const RECORDS_A_SECRET = /--cookie(?![\w-])|"(?:cookies|origins)"\s*:/;
+
 function runRun(words: string[], io: CliIo): number {
   if (words[0] !== "--" || !words[1]) return usage(io, "run needs -- <command>");
   // The recorded command goes into the receipt and the PR body: a cookie in it would be published.
   // Checked inside every word, so `sh -c '... --cookie ...'` and pasted storage-state JSON count too.
-  if (words.some((w) => w.includes("--cookie") || /"cookies"\s*:/.test(w))) {
+  if (words.some((w) => RECORDS_A_SECRET.test(w))) {
     return usage(
       io,
       "run refuses to record a command carrying cookies: they would land in the receipt. Put the session in a file and pass --storage-state <file.json> instead",

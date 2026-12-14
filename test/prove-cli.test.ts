@@ -262,6 +262,13 @@ describe("prove run", () => {
       ["sh", "-c", "true", "--cookie=session=CANARY"],
       ["sh", "-c", "true --cookie session=CANARY"],
       ["sh", "-c", "true", "--storage-state", '{"cookies":[{"name":"s","value":"CANARY"}]}'],
+      [
+        "sh",
+        "-c",
+        "true",
+        "--storage-state",
+        '{"origins":[{"origin":"http://x","localStorage":[{"name":"s","value":"CANARY"}]}]}',
+      ],
     ]) {
       const { code, out, err } = await run(["run", "--", ...words], dir);
       expect(code).toBe(2);
@@ -269,6 +276,16 @@ describe("prove run", () => {
       expect(err.join("\n")).toMatch(/--storage-state/);
       expect(err.join("\n")).not.toContain("CANARY");
     }
+  });
+
+  it("still records a command whose flag only starts with --cookie, such as --cookie-jar (S14)", async () => {
+    const { dir } = repo();
+    const { code, out } = await run(
+      ["run", "--", "sh", "-c", "true", "--cookie-jar", "/dev/null"],
+      dir,
+    );
+    expect(code).toBe(0);
+    expect(JSON.parse(out.join("\n")).run.exitCode).toBe(0);
   });
 
   it("records 0 and the HEAD sha for a passing command", async () => {
