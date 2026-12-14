@@ -149,6 +149,29 @@ describe("prove capture (argument handling; the real captures are in test/browse
     expect(planned.plan.storageState).toEqual({ cookies: [], origins: [] });
   });
 
+  it("never echoes the --storage-state argument, which may be pasted JSON (S1)", async () => {
+    const json = '{"cookies":[{"name":"session","value":"CANARY"}],"origins":[]}';
+    const { code, err } = await run(
+      ["capture", "--url", "http://127.0.0.1:4100/app", "--out", "x.png", "--storage-state", json],
+      tmpdir(),
+    );
+    expect(code).toBe(1);
+    expect(err.join("\n")).not.toContain("CANARY");
+  });
+
+  it("keeps a cookie's explicit path instead of widening it to the host (S3)", () => {
+    const planned = planCapture({
+      url: "https://example.test/admin/page",
+      out: "x.png",
+      cookies: [{ name: "session", value: "demo", path: "/admin" }],
+    });
+    expect(planned.ok).toBe(true);
+    if (!planned.ok) return;
+    expect(planned.plan.cookies).toEqual([
+      { name: "session", value: "demo", domain: "example.test", path: "/admin" },
+    ]);
+  });
+
   it("rejects a missing --storage-state file before launching a browser", async () => {
     const { code, err } = await run(
       [
@@ -230,6 +253,20 @@ describe("prove run", () => {
       command: "sh -c 'exit 3'",
       run: { sha, exitCode: 3 },
     });
+  });
+
+  it("refuses to record a command carrying --cookie, whose secret would land in the receipt (S2)", async () => {
+    const { dir } = repo();
+    for (const words of [
+      ["sh", "-c", "true", "--cookie", "session=CANARY"],
+      ["sh", "-c", "true", "--cookie=session=CANARY"],
+    ]) {
+      const { code, out, err } = await run(["run", "--", ...words], dir);
+      expect(code).toBe(2);
+      expect(out).toEqual([]);
+      expect(err.join("\n")).toMatch(/--storage-state/);
+      expect(err.join("\n")).not.toContain("CANARY");
+    }
   });
 
   it("records 0 and the HEAD sha for a passing command", async () => {

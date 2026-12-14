@@ -124,6 +124,13 @@ function runReceipts(flags: Flags, io: CliIo): number {
 
 function runRun(words: string[], io: CliIo): number {
   if (words[0] !== "--" || !words[1]) return usage(io, "run needs -- <command>");
+  // The recorded command goes into the receipt and the PR body: a cookie in it would be published.
+  if (words.some((w) => w === "--cookie" || w.startsWith("--cookie="))) {
+    return usage(
+      io,
+      "run refuses to record a command with --cookie: its value would land in the receipt. Put the session in a file and pass --storage-state <file.json> instead",
+    );
+  }
   const result = runAndRecord(words.slice(1), io.cwd);
   if (!result.ok) return usage(io, result.reason);
   if (result.dirty) {

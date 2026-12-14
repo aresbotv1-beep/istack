@@ -133,16 +133,19 @@ export function planCapture(
   let storageState: StorageState | undefined;
   if (input.storageState !== undefined) {
     if (!input.storageState || !existsSync(input.storageState)) {
-      return { ok: false, reason: `storageState file not found: ${input.storageState}` };
+      return {
+        ok: false,
+        reason: "storageState file not found (its path is not shown, in case it held pasted JSON)",
+      };
     }
     try {
       const parsed: unknown = JSON.parse(readFileSync(input.storageState, "utf8"));
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-        return { ok: false, reason: `storageState must be a JSON object: ${input.storageState}` };
+        return { ok: false, reason: "storageState must be a JSON object" };
       }
       storageState = parsed as StorageState;
     } catch {
-      return { ok: false, reason: `storageState is not valid JSON: ${input.storageState}` };
+      return { ok: false, reason: "storageState is not valid JSON" };
     }
   }
 
@@ -169,6 +172,16 @@ export function planCapture(
     const targetUrl = cookie.url ?? ("url" in source ? source.url : undefined);
     if (!targetUrl || !isHttpUrl(targetUrl)) {
       return { ok: false, reason: "cookies require an http(s) url or an explicit cookie domain" };
+    }
+    if (cookie.path) {
+      // An explicit path is kept as given, on the target's host.
+      cookies.push({
+        name: cookie.name,
+        value: cookie.value,
+        domain: new URL(targetUrl).hostname,
+        path: cookie.path,
+      });
+      continue;
     }
     // Playwright scopes a url cookie to the url's folder; a session cookie must reach the whole host.
     cookies.push({ name: cookie.name, value: cookie.value, url: `${new URL(targetUrl).origin}/` });
