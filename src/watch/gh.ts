@@ -64,8 +64,18 @@ function codexSummaryEntries(
   const entries = Object.values(state as Record<string, unknown>);
   if (entries.length === 0) return null;
   if (entries.some((e) => !e || typeof e !== "object" || Array.isArray(e))) return null;
-  return entries as Record<string, unknown>[];
+  const ran = (entries as Record<string, unknown>[]).filter((entry) => !neverRan(entry));
+  return ran.length > 0 ? ran : null;
 }
+
+/** Codex keeps a slot for each kind of review; one that was never started has every field null. */
+const neverRan = (entry: Record<string, unknown>): boolean => {
+  const values = Object.values(entry);
+  return values.length > 0 && values.every((value) => value === null);
+};
+
+/** Security findings are listed under a heading in the banner's text; its flags stay null. */
+const CODEX_FINDINGS_HEADING = /^#{2,6}[^\n]*\bfindings\b/im;
 
 const isFinished = (entry: Record<string, unknown>): boolean =>
   typeof entry.status === "string" && CODEX_TERMINAL_NO_FINDINGS_STATUSES.has(entry.status);
@@ -82,7 +92,7 @@ export function isZeroFindingCodexSummary(
   edited = false,
 ): boolean {
   const entries = codexSummaryEntries(author, body, editor, edited);
-  if (!entries) return false;
+  if (!entries || CODEX_FINDINGS_HEADING.test(body)) return false;
   let sawCompletedClean = false;
   for (const entry of entries) {
     // Every review must say it is finished; a missing status could still be running.
@@ -121,12 +131,14 @@ export function codexSummaryStatus(
   if (!entries) return null;
   return {
     running: entries.some(isActive),
-    needsAnswer: entries.some(
-      (entry) =>
-        entry.has_any_findings === true ||
-        entry.has_unresolved_findings === true ||
-        (!isActive(entry) && !isFinished(entry)),
-    ),
+    needsAnswer:
+      CODEX_FINDINGS_HEADING.test(body) ||
+      entries.some(
+        (entry) =>
+          entry.has_any_findings === true ||
+          entry.has_unresolved_findings === true ||
+          (!isActive(entry) && !isFinished(entry)),
+      ),
   };
 }
 

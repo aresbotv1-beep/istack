@@ -557,6 +557,46 @@ describe("snapshotFromGraphql", () => {
       expect(decide(snap).verdict).toBe("blocked");
     });
 
+    // Shapes below are copied from real banners: the security review leaves its flags null and lists
+    // its findings in the text (istack PR 16); a review that never ran is all null (istack PR 15).
+    const bot = { __typename: "Bot", login: "chatgpt-codex-connector" };
+    const neverRan = {
+      commit_sha: null,
+      has_any_findings: null,
+      has_unresolved_findings: null,
+      status: null,
+    };
+    const codeReview = (findings: boolean) => ({
+      commit_sha: "abc1234",
+      has_any_findings: findings,
+      has_unresolved_findings: findings,
+      status: "completed",
+    });
+
+    it("keeps a banner whose text lists security findings the flags leave out", () => {
+      const state = {
+        code_review: codeReview(false),
+        security_review: { ...neverRan, commit_sha: "abc1234", status: "completed" },
+      };
+      const body = `${codexSummary(JSON.stringify(state))}\n\n### Security findings\n\n#### Advisory findings (1)\n\n- Bind replacement checks`;
+      const snap = snapshotFromGraphql(greenPrWithComment(bot, body));
+      expect(snap.conversations).toHaveLength(1);
+      expect(decide(snap).verdict).toBe("blocked");
+    });
+
+    it.each([
+      [false, 0, "ready"],
+      [true, 1, "blocked"],
+    ])("never waits on a review that did not run (findings: %s)", (findings, open, verdict) => {
+      const state = { code_review: codeReview(findings), security_review: neverRan };
+      const snap = snapshotFromGraphql(
+        greenPrWithComment(bot, codexSummary(JSON.stringify(state))),
+      );
+      expect(snap.waitingOn).toBeUndefined();
+      expect(snap.conversations).toHaveLength(open);
+      expect(decide(snap).verdict).toBe(verdict);
+    });
+
     it("needs a fresh answer when the banner is edited after the agent replied (review S5)", () => {
       const json = greenPrWithComment(
         { __typename: "Bot", login: "chatgpt-codex-connector" },
