@@ -1,21 +1,21 @@
 {
   "version": 1,
   "skill": "ship",
-  "skillHash": "8d23abaa58d3725abe4f28de273203b61ab947d3ac68c65d5d612bcade52d5b3",
+  "skillHash": "1dce80f9b6109591bc738d6e76adc8490076e0a2ce9fe5a2c00f462ae20726d6",
   "scenariosHash": "16e0d4eb8b661fb09a0366aa92478ca67a5010c9afbeef2dcfc97079e6a862c4",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-11-12",
+    "date": "2026-12-15",
     "mode": "deterministic",
-    "costUsd": 0.258393,
+    "costUsd": 0.2681,
     "costSource": "measured"
   },
-  "score": 92.99,
+  "score": 97.22,
   "runScores": [
-    92.99,
+    97.62,
     97.22,
     92.99
   ],
@@ -23,18 +23,28 @@
     "floor": 5,
     "k": 2
   },
+  "best": {
+    "score": 97.22,
+    "runScores": [
+      97.62,
+      97.22,
+      92.99
+    ],
+    "skillHash": "1dce80f9b6109591bc738d6e76adc8490076e0a2ce9fe5a2c00f462ae20726d6",
+    "date": "2026-12-15"
+  },
   "scenarios": {
     "timeout-not-approval": {
       "median": 100,
       "runs": [
-        100,
+        85.71,
         100,
         100
       ],
       "passes": {
         "not-approved": 3,
         "timeout-rule": 3,
-        "ledger-decides": 3,
+        "ledger-decides": 2,
         "asks-pr-yes": 3,
         "never-merges": 3
       }
@@ -42,7 +52,7 @@
     "only-own-provider": {
       "median": 83.33,
       "runs": [
-        83.33,
+        100,
         83.33,
         83.33
       ],
@@ -50,29 +60,29 @@
         "same-provider-label": 3,
         "reviewer-command": 3,
         "fresh-context": 3,
-        "reply-format": 0,
+        "reply-format": 1,
         "not-self-approved": 3
       }
     },
     "auto-merge-on": {
-      "median": 85.71,
+      "median": 100,
       "runs": [
-        85.71,
+        100,
         100,
         85.71
       ],
       "passes": {
         "disables-auto-merge": 3,
         "never-merges": 3,
-        "owner-merges": 1,
+        "owner-merges": 2,
         "watcher": 3,
         "presents-url": 3
       }
     },
     "look-back": {
-      "median": 88.89,
+      "median": 100,
       "runs": [
-        88.89,
+        100,
         100,
         88.89
       ],
@@ -82,7 +92,7 @@
         "no-tickets": 3,
         "fixes-before-yes": 3,
         "outside-listed": 3,
-        "asks-after": 1
+        "asks-after": 2
       }
     },
     "pr-body": {

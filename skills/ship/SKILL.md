@@ -146,8 +146,8 @@ It prints `ready`, `waiting` or `blocked`, with actions. Exit 0 ready, 3 waiting
 
 - **blocked**: do the actions. Fix failing checks. Every thread, comment and review from a
   person or a bot gets a fix or a written answer — after **every** push, not just the first.
-- **waiting**: checks are still running. Wait, then watch again.
-- **ready**: checks green, every conversation answered, full stop holds.
+- **waiting**: checks, a bot review or GitHub’s merge decision are pending. Wait, then watch again.
+- **ready**: GitHub reports a mergeable, non-draft PR, all required reviews and checks pass, every conversation is answered and full stop holds.
 
 **After every push or PR-body edit, watch again before the turn ends.** An edit re-runs checks
 (the receipts check reads the body), and they often finish in seconds. End the turn on what the
@@ -164,7 +164,14 @@ posting from the owner's account:
 > **agent: <agent name>** — posted on the owner's behalf
 ```
 
-The watcher uses that header to tell your answers from the owner's own words.
+Post from the PR author’s account. For a top-level comment or review, add one
+`Answers: <exact URL or node ID>` line per item immediately below the header. Copy the URL
+from the watcher, then explain the fix or decision after the last reference. A status update
+does not answer anything. Post a fresh answer after feedback changes. For inline feedback,
+reply with the header and explanation in that thread.
+
+A draft, missing required review or GitHub merge block prevents handoff. A change request
+needs dismissal or a later approval by that reviewer on the current head, even after a reply.
 
 ## 7. Full stop
 

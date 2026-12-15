@@ -72,6 +72,8 @@ describe("snapshotFromGraphql", () => {
     ["Answers: https://github.com/acme/app/pull/7#pullrequestreview-1\nSplit it.", false, true],
     ["Answers: https://github.com/acme/app/pull/7#issuecomment-10\nFixed.", false, false],
     ["Answers: IC1", false, false],
+    ["Answers: IC1\nAnswers:R1", false, false],
+    ["Answers: IC1\n<!-- hidden\ncomment -->", false, false],
     ["Example\n```\nAnswers: IC1\n```", false, false],
   ] as const)("credits only a written answer to the named item (%s)", (body, comment, review) => {
     const json = fixture();

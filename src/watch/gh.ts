@@ -467,14 +467,21 @@ function checkState(node: CheckNode): CheckState {
   return "pending";
 }
 
+function hasExplanation(text: string): boolean {
+  return text
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
+    .split(/\r?\n/)
+    .some((line) => line.trim() !== "" && !/^\s*answers\s*:/i.test(line));
+}
+
 /** Only leading, standalone references count. Examples quoted in the explanation do not. */
 function answerTargets(body: string): string[] {
   const lines = body.replace(AGENT_HEADER, "").trim().split(/\r?\n/);
   const targets: string[] = [];
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     const match = /^Answers:[ \t]+(\S+)[ \t]*$/.exec(line);
     if (match?.[1]) targets.push(match[1]);
-    else if (line.trim()) return targets;
+    else if (line.trim()) return hasExplanation(lines.slice(index).join("\n")) ? targets : [];
   }
   // A list of references without a written explanation is not an answer.
   return [];
@@ -526,7 +533,7 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
       answered:
         thread.isResolved ||
         (fromAgent(last) &&
-          !!last.body.replace(AGENT_HEADER, "").trim() &&
+          hasExplanation(last.body.replace(AGENT_HEADER, "")) &&
           thread.comments.nodes.every(
             (c) =>
               fromAgent(c) ||
