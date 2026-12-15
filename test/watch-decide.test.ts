@@ -58,11 +58,12 @@ describe("decide", () => {
     expect(decide(snapshot({ mergeStateStatus: "UNKNOWN" })).verdict).toBe("waiting");
     for (const mergeStateStatus of ["BLOCKED", "UNSTABLE"] as const) {
       const pr = snapshot({ mergeStateStatus });
-      pr.checks[0]!.state = "pending";
+      pr.checks.push({ name: "lint", state: "pending" });
       expect(decide(pr).verdict).toBe("waiting");
     }
-    expect(decide(snapshot({ mergeStateStatus: "HAS_HOOKS", reviewDecision: "APPROVED" })).verdict)
-      .toBe("ready");
+    expect(
+      decide(snapshot({ mergeStateStatus: "HAS_HOOKS", reviewDecision: "APPROVED" })).verdict,
+    ).toBe("ready");
   });
 
   it.each([

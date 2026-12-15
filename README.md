@@ -115,6 +115,29 @@ recorded opt-out as a skip and keeps failures from runs that did opt in.
 Require the two standard checks in GitHub and protect the workflow files when setting up the
 repository's merge rules.
 
+## Answering PR feedback
+
+`istack ship watch` checks draft status, required reviews and GitHub’s merge state alongside CI.
+It waits while GitHub computes the result. A request for changes stays open until it is dismissed
+or the same reviewer approves the current head. A written reply alone cannot clear that request.
+
+For a top-level comment or review, post a new comment from the PR author’s account. Put one
+`Answers:` line per item immediately below the agent header, then explain what changed or why.
+Use the exact URL printed by the watcher or the GitHub node ID.
+
+```md
+> **agent: example** — posted on the owner's behalf
+
+Answers: https://github.com/acme/app/pull/7#issuecomment-1
+Answers: https://github.com/acme/app/pull/7#pullrequestreview-1
+
+Split the example and added the requested screenshot under Evidence.
+```
+
+Status updates and earlier replies without a reference leave the item open. If the feedback
+changes, post a fresh answer. For inline feedback, reply in that thread with the agent header
+and your explanation, or use GitHub’s resolution after addressing it.
+
 ## Shared machines
 
 When several agents work on one machine, the skills keep them from filling its memory:

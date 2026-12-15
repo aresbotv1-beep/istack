@@ -21,7 +21,7 @@ export function agentHeader(agent: string): string {
   return `> **agent: ${agent}** — posted on the owner's behalf`;
 }
 
-const AGENT_HEADER = /^\s*>\s*\*\*agent:\s*[^*\n]+\*\*/;
+const AGENT_HEADER = /^> \*\*agent: [^*\r\n]+\*\* — posted on the owner's behalf[ \t]*(?:\r?\n|$)/;
 
 export function isAgentComment(body: string): boolean {
   return AGENT_HEADER.test(body);
@@ -148,6 +148,7 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
     autoMergeAllowed
     pullRequest(number: $number) {
       number url state mergeable headRefOid baseRefName body
+      author { login } isDraft reviewDecision mergeStateStatus
       autoMergeRequest { enabledAt }
       mergeQueueEntry { state }
       baseRef {
@@ -181,7 +182,7 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
       } } } } }
       reviewThreads(first: 100) {
         pageInfo { hasNextPage }
-        nodes { id isResolved comments(first: 50) { pageInfo { hasNextPage } nodes { author { login } body url } } }
+        nodes { id isResolved comments(first: 50) { pageInfo { hasNextPage } nodes { author { login } editor { login } createdAt lastEditedAt body url } } }
       }
       comments(first: 100) {
         pageInfo { hasNextPage }
@@ -189,7 +190,7 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
       }
       reviews(first: 100) {
         pageInfo { hasNextPage }
-        nodes { id author { login } state body url submittedAt }
+        nodes { id author { login } editor { login } state body url submittedAt lastEditedAt commit { oid } }
       }
     }
   }
@@ -250,6 +251,8 @@ interface Page<T> {
   nodes: T[];
 }
 interface Author {
+  editor?: CommentAuthor;
+  lastEditedAt?: string | null;
   author: { __typename?: string; login: string } | null;
   body: string;
   url: string;
@@ -281,6 +284,10 @@ interface Gql {
         url: string;
         state: "OPEN" | "CLOSED" | "MERGED";
         mergeable: "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
+        author: CommentAuthor;
+        isDraft: boolean;
+        reviewDecision: PrSnapshot["reviewDecision"];
+        mergeStateStatus: PrSnapshot["mergeStateStatus"];
         headRefOid: string;
         baseRefName: string;
         body: string | null;
@@ -290,16 +297,20 @@ interface Gql {
         commits: Page<{
           commit: { oid: string; statusCheckRollup: { contexts: Page<CheckNode> } | null };
         }>;
-        reviewThreads: Page<{ id: string; isResolved: boolean; comments: Page<Author> }>;
-        comments: Page<
+        reviewThreads: Page<{
+          id: string;
+          isResolved: boolean;
+          comments: Page<Author & { createdAt: string }>;
+        }>;
+        comments: Page<Author & { id: string; createdAt: string }>;
+        reviews: Page<
           Author & {
             id: string;
-            createdAt: string;
-            lastEditedAt?: string | null;
-            editor?: { __typename?: string; login: string } | null;
+            state: string;
+            submittedAt: string | null;
+            commit: { oid: string } | null;
           }
         >;
-        reviews: Page<Author & { id: string; state: string; submittedAt: string | null }>;
       };
     };
   };
@@ -456,11 +467,20 @@ function checkState(node: CheckNode): CheckState {
   return "pending";
 }
 
-/**
- * Pure mapping from the GraphQL response to a snapshot. "Answered" is decided here:
- * a thread is answered when resolved or when its last comment is the agent's; a top-level
- * comment or review is answered when an agent comment comes after it.
- */
+/** Only leading, standalone references count. Examples quoted in the explanation do not. */
+function answerTargets(body: string): string[] {
+  const lines = body.replace(AGENT_HEADER, "").trim().split(/\r?\n/);
+  const targets: string[] = [];
+  for (const line of lines) {
+    const match = /^Answers:[ \t]+(\S+)[ \t]*$/.exec(line);
+    if (match?.[1]) targets.push(match[1]);
+    else if (line.trim()) return targets;
+  }
+  // A list of references without a written explanation is not an answer.
+  return [];
+}
+
+/** Map one GitHub response without inferring replies from the order of unrelated comments. */
 export function snapshotFromGraphql(json: unknown): PrSnapshot {
   const repo = (json as Gql).data?.repository;
   const pr = repo?.pullRequest;
@@ -470,28 +490,54 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
     nodes: [],
   };
   const login = (a: Author) => a.author?.login ?? "ghost";
-  const agentTimes = pr.comments.nodes
-    .filter((c) => isAgentComment(c.body))
-    .map((c) => c.createdAt);
-  const answeredAfter = (time: string | null) => time !== null && agentTimes.some((t) => t > time);
+  const author = pr.author?.login;
+  const fromAgent = (c: Author) =>
+    !!author &&
+    c.author?.login === author &&
+    (!(c.lastEditedAt || c.editor) || c.editor?.login === author) &&
+    isAgentComment(c.body);
+
+  // Top-level comments have no reply relation. Index explicit answers by exact URL or node ID.
+  const answers = new Map<string, number>();
+  for (const comment of pr.comments.nodes) {
+    if (!fromAgent(comment)) continue;
+    for (const target of answerTargets(comment.body)) {
+      const time = Date.parse(comment.createdAt);
+      if (time > (answers.get(target) ?? 0)) answers.set(target, time);
+    }
+  }
+  const answered = (item: Author & { id: string }, created: string | null) => {
+    if (!created) return false;
+    const time = Date.parse(item.lastEditedAt ?? created);
+    return [item.id, item.url].some((key) => (answers.get(key) ?? 0) > time);
+  };
 
   const conversations: Conversation[] = [];
   for (const thread of pr.reviewThreads.nodes) {
-    const first = thread.comments.nodes[0];
+    const feedback = thread.comments.nodes.findLast((c) => !fromAgent(c));
     const last = thread.comments.nodes.at(-1);
-    if (!first || isAgentComment(first.body)) continue;
+    if (!feedback || !last) continue;
     conversations.push({
       id: thread.id,
       kind: "thread",
-      author: login(first),
-      url: last && !isAgentComment(last.body) ? last.url : first.url,
-      excerpt: excerpt(first.body),
-      answered: thread.isResolved || (last !== undefined && isAgentComment(last.body)),
+      author: login(feedback),
+      url: feedback.url,
+      excerpt: excerpt(feedback.body),
+      answered:
+        thread.isResolved ||
+        (fromAgent(last) &&
+          !!last.body.replace(AGENT_HEADER, "").trim() &&
+          thread.comments.nodes.every(
+            (c) =>
+              fromAgent(c) ||
+              !c.lastEditedAt ||
+              Date.parse(last.createdAt) > Date.parse(c.lastEditedAt),
+          )),
     });
   }
   const waitingOn: string[] = [];
   for (const comment of pr.comments.nodes) {
-    if (isAgentComment(comment.body)) continue;
+    if (fromAgent(comment)) continue;
     const edited = !!comment.lastEditedAt;
     if (isZeroFindingCodexSummary(comment.author, comment.body, comment.editor, edited)) continue;
     // A review still running is something to wait for; no written answer can clear it. A finding
@@ -506,19 +552,34 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
       url: comment.url,
       excerpt: excerpt(comment.body),
       // An edited comment (Codex rewrites its banner in place) needs an answer after the edit.
-      answered: answeredAfter(comment.lastEditedAt ?? comment.createdAt),
+      answered: answered(comment, comment.createdAt),
     });
   }
   for (const review of pr.reviews.nodes) {
-    const actionable = review.state === "CHANGES_REQUESTED" || review.body.trim() !== "";
-    if (!actionable || isAgentComment(review.body)) continue;
+    if (review.state === "DISMISSED") continue;
+    const requested = review.state === "CHANGES_REQUESTED";
+    if (requested) {
+      // Unprotected branches can have a null aggregate decision even with an open request.
+      const approved = pr.reviews.nodes.some(
+        (later) =>
+          later.state === "APPROVED" &&
+          later.commit?.oid === pr.headRefOid &&
+          !!review.author &&
+          later.author?.login === review.author.login &&
+          !!later.submittedAt &&
+          !!review.submittedAt &&
+          Date.parse(later.submittedAt) > Date.parse(review.lastEditedAt ?? review.submittedAt),
+      );
+      if (approved) continue;
+    } else if (!review.body.trim() || fromAgent(review)) continue;
     conversations.push({
       id: review.id,
       kind: "review",
       author: login(review),
       url: review.url,
       excerpt: excerpt(review.body),
-      answered: answeredAfter(review.submittedAt),
+      answered: answered(review, review.submittedAt),
+      ...(requested ? { needsApproval: true } : {}),
     });
   }
 
@@ -537,6 +598,9 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
     headSha: pr.headRefOid,
     state: pr.state.toLowerCase() as PrSnapshot["state"],
     mergeable: pr.mergeable.toLowerCase() as PrSnapshot["mergeable"],
+    isDraft: pr.isDraft,
+    reviewDecision: pr.reviewDecision,
+    mergeStateStatus: pr.mergeStateStatus,
     checks: latestChecks(
       contexts.nodes,
       `${PR_STEP_PREFIX}${pr.number} base ${pr.baseRefName}`,

@@ -94,6 +94,21 @@ describe("snapshotFromGraphql", () => {
     );
   });
 
+  it("rejects a reply edited by another account and reopens edited inline feedback", () => {
+    const json = fixture();
+    const pr = json.data.repository.pullRequest;
+    const reply = pr.comments.nodes[1];
+    reply.editor = { login: "other" };
+    reply.lastEditedAt = "2026-11-04T12:00:00Z";
+    const [original, inline] = pr.reviewThreads.nodes[1].comments.nodes;
+    inline.createdAt = "2026-11-04T11:00:00Z";
+    original.lastEditedAt = reply.lastEditedAt;
+    const { conversations } = snapshotFromGraphql(json);
+    expect(conversations.filter((c) => !c.answered).map((c) => c.id)).toEqual(
+      expect.arrayContaining(["IC1", "IC2", "T2"]),
+    );
+  });
+
   it("requires fresh answers after the original comment or review is edited", () => {
     const json = fixture();
     const pr = json.data.repository.pullRequest;
@@ -108,9 +123,8 @@ describe("snapshotFromGraphql", () => {
     const json = fixture();
     const pr = json.data.repository.pullRequest;
     const [request, approval] = pr.reviews.nodes;
-    const blocked = () => decide(snapshotFromGraphql(json)).actions.some((a) =>
-      /approval.*teammate/i.test(a),
-    );
+    const blocked = () =>
+      decide(snapshotFromGraphql(json)).actions.some((a) => /approval.*teammate/i.test(a));
     approval.commit = { oid: pr.headRefOid };
     expect(blocked()).toBe(true);
     approval.author = request.author;
@@ -478,6 +492,20 @@ describe("snapshotFromGraphql", () => {
       ];
       return json;
     };
+
+    it("blocks a formal request even after an explicit reply on a green PR", () => {
+      const json = greenPrWithComment(
+        { login: "owner" },
+        `${agentHeader("test")}\nAnswers: R1\nFixed.`,
+      );
+      const pr = json.data.repository.pullRequest;
+      const request = fixture().data.repository.pullRequest.reviews.nodes[0];
+      request.body = "";
+      pr.reviews.nodes = [request];
+      expect(decide(snapshotFromGraphql(json)).verdict).toBe("blocked");
+      request.state = "DISMISSED";
+      expect(decide(snapshotFromGraphql(json)).verdict).toBe("ready");
+    });
 
     it("waits on missing GitHub readiness fields, but accepts a null review decision", () => {
       const json = greenPrWithComment({ login: "owner" }, agentHeader("test"));
