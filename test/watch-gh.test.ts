@@ -37,6 +37,9 @@ describe("snapshotFromGraphql", () => {
       headSha: "abc1234def5678abc1234def5678abc1234def56",
       state: "open",
       mergeable: "mergeable",
+      isDraft: false,
+      reviewDecision: null,
+      mergeStateStatus: "CLEAN",
       autoMerge: "off",
       mergeQueue: "none",
       truncated: false,
@@ -61,6 +64,64 @@ describe("snapshotFromGraphql", () => {
       author: "review-bot",
       url: "https://github.com/acme/app/pull/7#discussion_r4",
     });
+  });
+
+  it.each([
+    ["Starting checks", false, false],
+    ["Answers: IC1\nFixed the first issue.", true, false],
+    ["Answers: https://github.com/acme/app/pull/7#pullrequestreview-1\nSplit it.", false, true],
+    ["Answers: https://github.com/acme/app/pull/7#issuecomment-10\nFixed.", false, false],
+    ["Answers: IC1", false, false],
+    ["Example\n```\nAnswers: IC1\n```", false, false],
+  ] as const)("credits only a written answer to the named item (%s)", (body, comment, review) => {
+    const json = fixture();
+    const pr = json.data.repository.pullRequest;
+    pr.reviews.nodes[0].state = "COMMENTED";
+    pr.comments.nodes[1].body = `${agentHeader("test")}\n${body}`;
+    const { conversations } = snapshotFromGraphql(json);
+    expect(conversations.find((c) => c.id === "IC1")?.answered).toBe(comment);
+    expect(conversations.find((c) => c.id === "R1")?.answered).toBe(review);
+  });
+
+  it("keeps another account's agent header as feedback, including inline", () => {
+    const json = fixture();
+    const pr = json.data.repository.pullRequest;
+    pr.comments.nodes[1].author.login = "teammate";
+    pr.reviewThreads.nodes[1].comments.nodes[1].author.login = "teammate";
+    const { conversations } = snapshotFromGraphql(json);
+    expect(conversations.filter((c) => !c.answered).map((c) => c.id)).toEqual(
+      expect.arrayContaining(["IC1", "IC2", "T2"]),
+    );
+  });
+
+  it("requires fresh answers after the original comment or review is edited", () => {
+    const json = fixture();
+    const pr = json.data.repository.pullRequest;
+    pr.comments.nodes[0].lastEditedAt = pr.reviews.nodes[0].lastEditedAt = "2026-11-04T12:00:00Z";
+    const { conversations } = snapshotFromGraphql(json);
+    expect(conversations.filter((c) => !c.answered).map((c) => c.id)).toEqual(
+      expect.arrayContaining(["IC1", "R1"]),
+    );
+  });
+
+  it("requires dismissal or a later approval by the same reviewer on this head", () => {
+    const json = fixture();
+    const pr = json.data.repository.pullRequest;
+    const [request, approval] = pr.reviews.nodes;
+    const blocked = () => decide(snapshotFromGraphql(json)).actions.some((a) =>
+      /approval.*teammate/i.test(a),
+    );
+    approval.commit = { oid: pr.headRefOid };
+    expect(blocked()).toBe(true);
+    approval.author = request.author;
+    approval.commit.oid = "old";
+    expect(blocked()).toBe(true);
+    approval.commit.oid = pr.headRefOid;
+    expect(blocked()).toBe(false);
+    approval.state = "COMMENTED";
+    expect(blocked()).toBe(true);
+    request.state = "DISMISSED";
+    expect(blocked()).toBe(false);
   });
 
   it("reads auto-merge on, a repo that disallows it, and a queued PR", () => {
@@ -418,6 +479,18 @@ describe("snapshotFromGraphql", () => {
       return json;
     };
 
+    it("waits on missing GitHub readiness fields, but accepts a null review decision", () => {
+      const json = greenPrWithComment({ login: "owner" }, agentHeader("test"));
+      const pr = json.data.repository.pullRequest;
+      expect(decide(snapshotFromGraphql(json)).verdict).toBe("ready");
+      for (const field of ["isDraft", "reviewDecision", "mergeStateStatus"]) {
+        const value = pr[field];
+        delete pr[field];
+        expect(decide(snapshotFromGraphql(json)).verdict).toBe("waiting");
+        pr[field] = value;
+      }
+    });
+
     it("ignores a completed zero-finding summary banner from chatgpt-codex-connector", () => {
       const body = codexSummary(
         JSON.stringify({
@@ -609,7 +682,7 @@ describe("snapshotFromGraphql", () => {
       pr.comments.nodes.push({
         id: "IC_agent",
         author: { __typename: "User", login: "owner" },
-        body: "> **agent: test** — posted on the owner's behalf\n\nlooking",
+        body: "> **agent: test** — posted on the owner's behalf\n\nAnswers: IC_codex\nFixed.",
         url: "https://github.com/acme/app/pull/7#issuecomment-100",
         createdAt: "2026-12-08T19:40:00Z",
       });
