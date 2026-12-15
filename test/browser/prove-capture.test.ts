@@ -38,7 +38,7 @@ describe("prove capture (real Chromium)", { timeout: 60_000 }, () => {
     expect(code).toBe(0);
   });
 
-  it("supports --cookie and --storage-state for auth-gated routes", async () => {
+  it("captures an auth-gated route with --storage-state", async () => {
     const server: Server = createServer((req, res) => {
       const cookies = req.headers.cookie ?? "";
       if (req.url === "/login") {
@@ -46,7 +46,8 @@ describe("prove capture (real Chromium)", { timeout: 60_000 }, () => {
         res.end("<h1>Sign in</h1>");
         return;
       }
-      if (!cookies.includes("auth=ok=1")) {
+      // /open shows the signed-in page to anyone: the reference picture.
+      if (req.url !== "/open" && !cookies.includes("auth=ok=1")) {
         res.writeHead(302, { location: "/login" });
         res.end();
         return;
@@ -60,8 +61,8 @@ describe("prove capture (real Chromium)", { timeout: 60_000 }, () => {
     try {
       const dir = mkdtempSync(join(tmpdir(), "ms-prove-auth-"));
       const unauth = await run(["capture", "--url", url, "--out", "unauth.png"], dir);
-      const withCookie = await run(
-        ["capture", "--url", url, "--out", "cookie.png", "--cookie", "auth=ok=1"],
+      const reference = await run(
+        ["capture", "--url", `http://127.0.0.1:${port}/open`, "--out", "reference.png"],
         dir,
       );
       writeFileSync(
@@ -87,13 +88,13 @@ describe("prove capture (real Chromium)", { timeout: 60_000 }, () => {
         dir,
       );
       expect(unauth.code).toBe(0);
-      expect(withCookie.code).toBe(0);
+      expect(reference.code).toBe(0);
       expect(withStorage.code).toBe(0);
       const unauthHash = unauth.out[0]?.slice(0, 64);
-      const cookieHash = withCookie.out[0]?.slice(0, 64);
+      const referenceHash = reference.out[0]?.slice(0, 64);
       const storageHash = withStorage.out[0]?.slice(0, 64);
-      expect(cookieHash).not.toBe(unauthHash);
-      expect(storageHash).toBe(cookieHash);
+      expect(referenceHash).not.toBe(unauthHash);
+      expect(storageHash).toBe(referenceHash);
     } finally {
       await new Promise<void>((ok) => server.close(() => ok()));
     }

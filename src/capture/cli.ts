@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { writeReceipts } from "../receipts/write.js";
-import { type CaptureCookie, capture, parseCookieFlag, type Viewport } from "./capture.js";
+import { capture, type Viewport } from "./capture.js";
 import { runAndRecord } from "./run.js";
 
 export interface CliIo {
@@ -11,7 +11,7 @@ export interface CliIo {
 }
 
 const USAGE = [
-  "usage: istack prove capture --url <url> --out <file.png> [--viewport 1280x800] [--mask <selector>]... [--storage-state <file.json>] [--cookie <name=value>]...",
+  "usage: istack prove capture --url <url> --out <file.png> [--viewport 1280x800] [--mask <selector>]... [--storage-state <file.json>]",
   "       istack prove receipts --from <claims.json>",
   "       istack prove run -- <command> [args...]",
 ].join("\n");
@@ -29,23 +29,13 @@ export async function runProveCli(args: string[], io: CliIo): Promise<number> {
 
 type Flags = Map<string, string[]>;
 
-/** Only these names are ever echoed in an error; any other word may be part of a secret. */
-const KNOWN_FLAGS = new Set(
-  ["url", "out", "viewport", "mask", "storage-state", "cookie", "from"].map((f) => `--${f}`),
-);
-
 function parseFlags(words: string[]): { ok: true; flags: Flags } | { ok: false; reason: string } {
   const flags: Flags = new Map();
   for (let i = 0; i < words.length; i += 2) {
     const name = words[i] as string;
     const value = words[i + 1];
-    // A cookie may be named "--x", so "--cookie --x=v" is a value, not a missing one.
-    const cookieValue = name === "--cookie" && value?.includes("=");
-    if (!name.startsWith("--") || value === undefined || (value.startsWith("--") && !cookieValue)) {
-      // Never echo a stray word or anything after "=": either may be a cookie's secret.
-      const flag = name.split("=")[0] as string;
-      const shown = KNOWN_FLAGS.has(flag) ? `"${flag}"` : "an argument that is not a known flag";
-      return { ok: false, reason: `expected "--flag value", got ${shown}` };
+    if (!name.startsWith("--") || value === undefined || value.startsWith("--")) {
+      return { ok: false, reason: `expected "--flag value", got "${name}"` };
     }
     flags.set(name.slice(2), [...(flags.get(name.slice(2)) ?? []), value]);
   }
@@ -74,12 +64,6 @@ async function runCapture(flags: Flags, io: CliIo): Promise<number> {
   const storageStateText = one(flags, "storage-state");
   const storageState =
     storageStateText === undefined ? undefined : resolve(io.cwd, storageStateText);
-  const cookies: CaptureCookie[] = [];
-  for (const raw of flags.get("cookie") ?? []) {
-    const parsed = parseCookieFlag(raw);
-    if (!parsed.ok) return usage(io, parsed.reason);
-    cookies.push(parsed.cookie);
-  }
   const path = resolve(io.cwd, out);
   const result = await capture({
     url,
@@ -87,7 +71,6 @@ async function runCapture(flags: Flags, io: CliIo): Promise<number> {
     viewport,
     masks: flags.get("mask") ?? [],
     ...(storageState ? { storageState } : {}),
-    ...(cookies.length > 0 ? { cookies } : {}),
   });
   if (!result.ok) {
     io.err(result.reason);
@@ -122,19 +105,8 @@ function runReceipts(flags: Flags, io: CliIo): number {
   return 0;
 }
 
-/** `--cookie` (not `--cookie-jar`) or storage-state JSON (its "cookies" or "localStorage" keys). */
-const RECORDS_A_SECRET = /--cookie(?![\w-])|"(?:cookies|localStorage)"\s*:/;
-
 function runRun(words: string[], io: CliIo): number {
   if (words[0] !== "--" || !words[1]) return usage(io, "run needs -- <command>");
-  // The recorded command goes into the receipt and the PR body: a cookie in it would be published.
-  // Checked inside every word, so `sh -c '... --cookie ...'` and pasted storage-state JSON count too.
-  if (words.some((w) => RECORDS_A_SECRET.test(w))) {
-    return usage(
-      io,
-      "run refuses to record a command carrying cookies: they would land in the receipt. Put the session in a file and pass --storage-state <file.json> instead",
-    );
-  }
   const result = runAndRecord(words.slice(1), io.cwd);
   if (!result.ok) return usage(io, result.reason);
   if (result.dirty) {

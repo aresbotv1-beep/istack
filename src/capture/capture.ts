@@ -67,23 +67,6 @@ interface Plan {
   cookies: PlannedCookie[];
 }
 
-/** Parse a CLI `--cookie name=value` flag without echoing the secret value on error. */
-export function parseCookieFlag(
-  raw: string,
-): { ok: true; cookie: { name: string; value: string } } | { ok: false; reason: string } {
-  const eq = raw.indexOf("=");
-  if (eq <= 0) return { ok: false, reason: "--cookie must be name=value with a non-empty name" };
-  const name = raw.slice(0, eq).trim();
-  const value = raw.slice(eq + 1);
-  if (!VALID_COOKIE_NAME.test(name)) {
-    return {
-      ok: false,
-      reason: "--cookie name must not be empty or contain whitespace, ';' or '='",
-    };
-  }
-  return { ok: true, cookie: { name, value } };
-}
-
 /**
  * Take one deterministic headless screenshot and hash it. Fixed viewport and scale, CSS animations
  * and transitions stopped, caret hidden, reduced motion, `Date.now()` frozen, fixed locale and

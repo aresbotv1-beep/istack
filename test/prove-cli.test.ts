@@ -35,94 +35,7 @@ describe("prove capture (argument handling; the real captures are in test/browse
     expect((await run(["capture", "--url", fixture], tmpdir())).code).toBe(2);
   });
 
-  it("rejects malformed --cookie values without echoing the secret", async () => {
-    const secret = "super-secret-token";
-    const missingEq = await run(
-      ["capture", "--url", "http://127.0.0.1:4100/app", "--out", "x.png", "--cookie", secret],
-      tmpdir(),
-    );
-    expect(missingEq.code).toBe(2);
-    expect(missingEq.err.join("\n")).toMatch(/cookie/i);
-    expect(missingEq.err.join("\n")).not.toContain(secret);
-
-    const emptyName = await run(
-      ["capture", "--url", "http://127.0.0.1:4100/app", "--out", "x.png", "--cookie", `=${secret}`],
-      tmpdir(),
-    );
-    expect(emptyName.code).toBe(2);
-    expect(emptyName.err.join("\n")).not.toContain(secret);
-  });
-
-  it("never echoes the secret when the cookie is joined to the flag with = (review S1)", async () => {
-    const secret = "CANARY-secret-token";
-    const joined = await run(
-      [
-        "capture",
-        "--url",
-        "http://127.0.0.1:4100/app",
-        "--out",
-        "x.png",
-        `--cookie=session=${secret}`,
-      ],
-      tmpdir(),
-    );
-    expect(joined.code).toBe(2);
-    expect(joined.err.join("\n")).not.toContain(secret);
-    expect(joined.err.join("\n")).toContain("--cookie");
-
-    const spaced = await run(
-      [
-        "capture",
-        "--url",
-        "http://127.0.0.1:4100/app",
-        "--out",
-        "x.png",
-        "--cookie",
-        "session=",
-        secret,
-      ],
-      tmpdir(),
-    );
-    expect(spaced.code).toBe(2);
-    expect(spaced.err.join("\n")).not.toContain(secret);
-
-    const dashed = await run(
-      [
-        "capture",
-        "--url",
-        "http://127.0.0.1:4100/app",
-        "--out",
-        "x.png",
-        "--cookie",
-        "session=",
-        `--${secret}`,
-      ],
-      tmpdir(),
-    );
-    expect(dashed.code).toBe(2);
-    expect(dashed.err.join("\n")).not.toContain(secret);
-  });
-
-  it("accepts a cookie whose name starts with two hyphens (review S6)", async () => {
-    const { err } = await run(
-      [
-        "capture",
-        "--url",
-        "http://127.0.0.1:4100/app",
-        "--out",
-        "x.png",
-        "--cookie",
-        "--session=demo",
-        "--storage-state",
-        "missing.json",
-      ],
-      tmpdir(),
-    );
-    // Parsing gets past the cookie and stops at the missing storage-state file, not at usage.
-    expect(err.join("\n")).toMatch(/storageState file not found/);
-  });
-
-  it("scopes a CLI cookie to the whole host, not the page's folder (review S3)", () => {
+  it("scopes a cookie without a path to the whole host, not the page's folder (review S3)", () => {
     const planned = planCapture({
       url: "http://127.0.0.1:4100/app/dashboard",
       out: "x.png",
@@ -253,48 +166,6 @@ describe("prove run", () => {
       command: "sh -c 'exit 3'",
       run: { sha, exitCode: 3 },
     });
-  });
-
-  it("refuses to record a command carrying --cookie, whose secret would land in the receipt (S2)", async () => {
-    const { dir } = repo();
-    for (const words of [
-      ["sh", "-c", "true", "--cookie", "session=CANARY"],
-      ["sh", "-c", "true", "--cookie=session=CANARY"],
-      ["sh", "-c", "true --cookie session=CANARY"],
-      ["sh", "-c", "true", "--storage-state", '{"cookies":[{"name":"s","value":"CANARY"}]}'],
-      [
-        "sh",
-        "-c",
-        "true",
-        "--storage-state",
-        '{"origins":[{"origin":"http://x","localStorage":[{"name":"s","value":"CANARY"}]}]}',
-      ],
-    ]) {
-      const { code, out, err } = await run(["run", "--", ...words], dir);
-      expect(code).toBe(2);
-      expect(out).toEqual([]);
-      expect(err.join("\n")).toMatch(/--storage-state/);
-      expect(err.join("\n")).not.toContain("CANARY");
-    }
-  });
-
-  it("still records a command whose flag only starts with --cookie, such as --cookie-jar (S14)", async () => {
-    const { dir } = repo();
-    const { code, out } = await run(
-      ["run", "--", "sh", "-c", "true", "--cookie-jar", "/dev/null"],
-      dir,
-    );
-    expect(code).toBe(0);
-    expect(JSON.parse(out.join("\n")).run.exitCode).toBe(0);
-  });
-
-  it("still records unrelated JSON that only has an origins key (S15)", async () => {
-    const { dir } = repo();
-    const { code } = await run(
-      ["run", "--", "sh", "-c", "true", '{"origins":["https://example.org"]}'],
-      dir,
-    );
-    expect(code).toBe(0);
   });
 
   it("records 0 and the HEAD sha for a passing command", async () => {
