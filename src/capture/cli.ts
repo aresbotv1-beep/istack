@@ -11,7 +11,7 @@ export interface CliIo {
 }
 
 const USAGE = [
-  "usage: istack prove capture --url <url> --out <file.png> [--viewport 1280x800] [--mask <selector>]...",
+  "usage: istack prove capture --url <url> --out <file.png> [--viewport 1280x800] [--mask <selector>]... [--storage-state <file.json>]",
   "       istack prove receipts --from <claims.json>",
   "       istack prove run -- <command> [args...]",
 ].join("\n");
@@ -61,8 +61,17 @@ async function runCapture(flags: Flags, io: CliIo): Promise<number> {
   if (viewportText !== undefined && !viewport) {
     return usage(io, `--viewport must look like 1280x800, got "${viewportText}"`);
   }
+  const storageStateText = one(flags, "storage-state");
+  const storageState =
+    storageStateText === undefined ? undefined : resolve(io.cwd, storageStateText);
   const path = resolve(io.cwd, out);
-  const result = await capture({ url, out: path, viewport, masks: flags.get("mask") ?? [] });
+  const result = await capture({
+    url,
+    out: path,
+    viewport,
+    masks: flags.get("mask") ?? [],
+    ...(storageState ? { storageState } : {}),
+  });
   if (!result.ok) {
     io.err(result.reason);
     return 1;

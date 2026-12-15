@@ -27,6 +27,121 @@ export function isAgentComment(body: string): boolean {
   return AGENT_HEADER.test(body);
 }
 
+const CODEX_BOT_LOGINS = new Set(["chatgpt-codex-connector", "chatgpt-codex-connector[bot]"]);
+const CODEX_SUMMARY_MARKER = /^\s*<!--\s*codex-pull-request-review-summary\s*-->/;
+const CODEX_REVIEW_STATE = /<!--\s*codex-review-state:v1\s+(\{[\s\S]*?\})\s*-->/;
+const CODEX_TERMINAL_NO_FINDINGS_STATUSES = new Set(["completed", "skipped"]);
+
+type CommentAuthor = { __typename?: string; login: string } | null | undefined;
+
+const isCodexBot = (who: CommentAuthor): boolean =>
+  !!who && who.__typename === "Bot" && CODEX_BOT_LOGINS.has(who.login.toLowerCase());
+
+/**
+ * The review entries of a genuine Codex summary banner: written by the Codex bot, never edited by
+ * anyone else, carrying the summary marker and a parseable `codex-review-state:v1` object. Null
+ * for anything else, which the watcher then treats as an ordinary comment.
+ */
+function codexSummaryEntries(
+  author: CommentAuthor,
+  body: string,
+  editor?: CommentAuthor,
+  edited = false,
+): Record<string, unknown>[] | null {
+  if (!isCodexBot(author)) return null;
+  // An edit by anyone but the bot, or by an editor GitHub no longer names, voids the banner.
+  if ((edited || editor) && !isCodexBot(editor)) return null;
+  if (!CODEX_SUMMARY_MARKER.test(body)) return null;
+  const match = CODEX_REVIEW_STATE.exec(body);
+  if (!match?.[1]) return null;
+  let state: unknown;
+  try {
+    state = JSON.parse(match[1]);
+  } catch {
+    return null;
+  }
+  if (!state || typeof state !== "object" || Array.isArray(state)) return null;
+  const entries = Object.values(state as Record<string, unknown>);
+  if (entries.length === 0) return null;
+  if (entries.some((e) => !e || typeof e !== "object" || Array.isArray(e))) return null;
+  const ran = (entries as Record<string, unknown>[]).filter((entry) => !neverRan(entry));
+  return ran.length > 0 ? ran : null;
+}
+
+/** Codex keeps a slot for each kind of review; one that was never started has every field null. */
+const neverRan = (entry: Record<string, unknown>): boolean => {
+  const values = Object.values(entry);
+  return values.length > 0 && values.every((value) => value === null);
+};
+
+/** Security findings are listed under a heading in the banner's text; its flags stay null. */
+const CODEX_FINDINGS_HEADING = /^#{2,6}[^\n]*\bfindings\b/im;
+
+const isFinished = (entry: Record<string, unknown>): boolean =>
+  typeof entry.status === "string" && CODEX_TERMINAL_NO_FINDINGS_STATUSES.has(entry.status);
+
+/**
+ * `chatgpt-codex-connector[bot]` posts a status summary banner on PRs even when it found nothing.
+ * Treat it as non-actionable only when it is a genuine Codex summary (see codexSummaryEntries),
+ * every review in it is finished, none has findings, and at least one completed clean.
+ */
+export function isZeroFindingCodexSummary(
+  author: CommentAuthor,
+  body: string,
+  editor?: CommentAuthor,
+  edited = false,
+): boolean {
+  const entries = codexSummaryEntries(author, body, editor, edited);
+  if (!entries || CODEX_FINDINGS_HEADING.test(body)) return false;
+  let sawCompletedClean = false;
+  for (const entry of entries) {
+    // Every review must say it is finished; a missing status could still be running.
+    if (!isFinished(entry)) return false;
+    const hasAny = entry.has_any_findings;
+    const hasUnresolved = entry.has_unresolved_findings;
+    if (hasAny !== false && hasAny !== null) return false;
+    if (hasUnresolved !== false && hasUnresolved !== null && hasUnresolved !== undefined) {
+      return false;
+    }
+    if (hasAny === false && entry.status === "completed") sawCompletedClean = true;
+  }
+  return sawCompletedClean;
+}
+
+/** Statuses Codex reports while a review is still going. A missing status counts as running. */
+const CODEX_ACTIVE_STATUSES = new Set(["queued", "pending", "in_progress", "running"]);
+
+const isActive = (entry: Record<string, unknown>): boolean =>
+  entry.status === undefined ||
+  entry.status === null ||
+  (typeof entry.status === "string" && CODEX_ACTIVE_STATUSES.has(entry.status));
+
+/**
+ * What a genuine Codex summary asks of the watcher: `running` when a review is still going (wait),
+ * `needsAnswer` when a review reported findings or ended in any other way, such as failed
+ * (answer it). Null when the comment is not a genuine Codex summary.
+ */
+export function codexSummaryStatus(
+  author: CommentAuthor,
+  body: string,
+  editor?: CommentAuthor,
+  edited = false,
+): { running: boolean; needsAnswer: boolean } | null {
+  const entries = codexSummaryEntries(author, body, editor, edited);
+  if (!entries) return null;
+  return {
+    running: entries.some(isActive),
+    needsAnswer:
+      CODEX_FINDINGS_HEADING.test(body) ||
+      entries.some(
+        (entry) =>
+          entry.has_any_findings === true ||
+          entry.has_unresolved_findings === true ||
+          (!isActive(entry) && !isFinished(entry)),
+      ),
+  };
+}
+
 /** One query for everything the watcher reads. First pages only; `truncated` says when more exist. */
 export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
@@ -70,7 +185,7 @@ export const SNAPSHOT_QUERY = `query($owner: String!, $name: String!, $number: I
       }
       comments(first: 100) {
         pageInfo { hasNextPage }
-        nodes { id author { login } body url createdAt }
+        nodes { id author { __typename login } editor { __typename login } body url createdAt lastEditedAt }
       }
       reviews(first: 100) {
         pageInfo { hasNextPage }
@@ -135,7 +250,7 @@ interface Page<T> {
   nodes: T[];
 }
 interface Author {
-  author: { login: string } | null;
+  author: { __typename?: string; login: string } | null;
   body: string;
   url: string;
 }
@@ -176,7 +291,14 @@ interface Gql {
           commit: { oid: string; statusCheckRollup: { contexts: Page<CheckNode> } | null };
         }>;
         reviewThreads: Page<{ id: string; isResolved: boolean; comments: Page<Author> }>;
-        comments: Page<Author & { id: string; createdAt: string }>;
+        comments: Page<
+          Author & {
+            id: string;
+            createdAt: string;
+            lastEditedAt?: string | null;
+            editor?: { __typename?: string; login: string } | null;
+          }
+        >;
         reviews: Page<Author & { id: string; state: string; submittedAt: string | null }>;
       };
     };
@@ -367,15 +489,24 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
       answered: thread.isResolved || (last !== undefined && isAgentComment(last.body)),
     });
   }
+  const waitingOn: string[] = [];
   for (const comment of pr.comments.nodes) {
     if (isAgentComment(comment.body)) continue;
+    const edited = !!comment.lastEditedAt;
+    if (isZeroFindingCodexSummary(comment.author, comment.body, comment.editor, edited)) continue;
+    // A review still running is something to wait for; no written answer can clear it. A finding
+    // already reported, or a review that failed, still needs its answer meanwhile.
+    const codex = codexSummaryStatus(comment.author, comment.body, comment.editor, edited);
+    if (codex?.running) waitingOn.push(`Codex review by ${login(comment)}`);
+    if (codex?.running && !codex.needsAnswer) continue;
     conversations.push({
       id: comment.id,
       kind: "comment",
       author: login(comment),
       url: comment.url,
       excerpt: excerpt(comment.body),
-      answered: answeredAfter(comment.createdAt),
+      // An edited comment (Codex rewrites its banner in place) needs an answer after the edit.
+      answered: answeredAfter(comment.lastEditedAt ?? comment.createdAt),
     });
   }
   for (const review of pr.reviews.nodes) {
@@ -419,6 +550,7 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
     autoMerge: pr.autoMergeRequest ? "on" : repo.autoMergeAllowed ? "off" : "disallowed",
     mergeQueue: pr.mergeQueueEntry ? "queued" : "none",
     truncated: pages.some((p) => p.pageInfo?.hasNextPage === true),
+    ...(waitingOn.length > 0 ? { waitingOn } : {}),
   };
 }
 

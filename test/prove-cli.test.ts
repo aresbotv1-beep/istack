@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { planCapture } from "../src/capture/capture.js";
 import { runProveCli } from "../src/capture/cli.js";
 import { extractReceipts } from "../src/receipts/extract.js";
 import { receiptsSchema } from "../src/receipts/schema.js";
@@ -32,6 +33,73 @@ describe("prove capture (argument handling; the real captures are in test/browse
   it("requires --url and --out", async () => {
     expect((await run(["capture", "--out", "x.png"], tmpdir())).code).toBe(2);
     expect((await run(["capture", "--url", fixture], tmpdir())).code).toBe(2);
+  });
+
+  it("scopes a cookie without a path to the whole host, not the page's folder (review S3)", () => {
+    const planned = planCapture({
+      url: "http://127.0.0.1:4100/app/dashboard",
+      out: "x.png",
+      cookies: [{ name: "session", value: "t" }],
+    });
+    expect(planned.ok).toBe(true);
+    if (!planned.ok) return;
+    expect(planned.plan.cookies).toEqual([
+      { name: "session", value: "t", url: "http://127.0.0.1:4100/" },
+    ]);
+  });
+
+  it("hands Playwright the storage state it already read, not the path (review S11)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "istack-state-"));
+    const file = join(dir, "state.json");
+    writeFileSync(file, JSON.stringify({ cookies: [], origins: [] }));
+    const planned = planCapture({
+      url: "http://127.0.0.1:4100/app",
+      out: "x.png",
+      storageState: file,
+    });
+    expect(planned.ok).toBe(true);
+    if (!planned.ok) return;
+    expect(planned.plan.storageState).toEqual({ cookies: [], origins: [] });
+  });
+
+  it("never echoes the --storage-state argument, which may be pasted JSON (S1)", async () => {
+    const json = '{"cookies":[{"name":"session","value":"CANARY"}],"origins":[]}';
+    const { code, err } = await run(
+      ["capture", "--url", "http://127.0.0.1:4100/app", "--out", "x.png", "--storage-state", json],
+      tmpdir(),
+    );
+    expect(code).toBe(1);
+    expect(err.join("\n")).not.toContain("CANARY");
+  });
+
+  it("keeps a cookie's explicit path instead of widening it to the host (S3)", () => {
+    const planned = planCapture({
+      url: "https://example.test/admin/page",
+      out: "x.png",
+      cookies: [{ name: "session", value: "demo", path: "/admin" }],
+    });
+    expect(planned.ok).toBe(true);
+    if (!planned.ok) return;
+    expect(planned.plan.cookies).toEqual([
+      { name: "session", value: "demo", domain: "example.test", path: "/admin", secure: true },
+    ]);
+  });
+
+  it("rejects a missing --storage-state file before launching a browser", async () => {
+    const { code, err } = await run(
+      [
+        "capture",
+        "--url",
+        "http://127.0.0.1:4100/app",
+        "--out",
+        "x.png",
+        "--storage-state",
+        "does-not-exist.json",
+      ],
+      tmpdir(),
+    );
+    expect(code).toBe(1);
+    expect(err.join("\n")).toMatch(/storageState|storage-state/i);
   });
 });
 

@@ -1,11 +1,20 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { type Browser, chromium, type Page } from "playwright";
+import { type Browser, type BrowserContextOptions, chromium, type Page } from "playwright";
 
 export interface Viewport {
   width: number;
   height: number;
+}
+
+export interface CaptureCookie {
+  name: string;
+  value: string;
+  /** Defaults to the capture `url` when neither `url` nor `domain` is provided. */
+  url?: string;
+  domain?: string;
+  path?: string;
 }
 
 export interface CaptureOptions {
@@ -19,6 +28,10 @@ export interface CaptureOptions {
   clock?: string | number;
   fullPage?: boolean;
   timeoutMs?: number;
+  /** Path to a Playwright storageState JSON file (cookies + localStorage) for auth-gated routes. */
+  storageState?: string;
+  /** Cookies to inject into the browser context before loading the page. */
+  cookies?: CaptureCookie[];
 }
 
 /** Exactly one source: a URL (http(s) or file://) or an HTML string. */
@@ -31,6 +44,14 @@ export type CaptureResult =
 export const DEFAULT_VIEWPORT: Viewport = { width: 1280, height: 800 };
 export const DEFAULT_CLOCK = "2026-01-01T00:00:00.000Z";
 const MASK_COLOR = "#ff00ff";
+const VALID_COOKIE_NAME = /^[^\s;=]+$/;
+
+/** Playwright's storageState object (the parsed file), not a path. */
+type StorageState = Exclude<BrowserContextOptions["storageState"], string | undefined>;
+
+type PlannedCookie =
+  | { name: string; value: string; url: string }
+  | { name: string; value: string; domain: string; path: string; secure?: boolean };
 
 interface Plan {
   source: { url: string } | { html: string };
@@ -41,6 +62,9 @@ interface Plan {
   clockMs: number;
   fullPage: boolean;
   timeoutMs: number;
+  /** The parsed state: read once, so a one-shot source such as /dev/stdin still works. */
+  storageState?: StorageState;
+  cookies: PlannedCookie[];
 }
 
 /**
@@ -70,7 +94,7 @@ export function sha256(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-function planCapture(
+export function planCapture(
   input: CaptureInput,
 ): { ok: true; plan: Plan } | { ok: false; reason: string } {
   const hasUrl = typeof (input as { url?: unknown }).url === "string";
@@ -88,6 +112,66 @@ function planCapture(
   const source = hasUrl
     ? { url: (input as { url: string }).url }
     : { html: (input as { html: string }).html };
+
+  let storageState: StorageState | undefined;
+  if (input.storageState !== undefined) {
+    if (!input.storageState || !existsSync(input.storageState)) {
+      return {
+        ok: false,
+        reason: "storageState file not found (its path is not shown, in case it held pasted JSON)",
+      };
+    }
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(input.storageState, "utf8"));
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return { ok: false, reason: "storageState must be a JSON object" };
+      }
+      storageState = parsed as StorageState;
+    } catch {
+      return { ok: false, reason: "storageState is not valid JSON" };
+    }
+  }
+
+  const cookies: PlannedCookie[] = [];
+  for (const cookie of input.cookies ?? []) {
+    if (!cookie.name || !VALID_COOKIE_NAME.test(cookie.name)) {
+      return {
+        ok: false,
+        reason: "cookie name must not be empty or contain whitespace, ';' or '='",
+      };
+    }
+    if (typeof cookie.value !== "string") {
+      return { ok: false, reason: "cookie value must be a string" };
+    }
+    if (cookie.domain) {
+      cookies.push({
+        name: cookie.name,
+        value: cookie.value,
+        domain: cookie.domain,
+        path: cookie.path ?? "/",
+      });
+      continue;
+    }
+    const targetUrl = cookie.url ?? ("url" in source ? source.url : undefined);
+    if (!targetUrl || !isHttpUrl(targetUrl)) {
+      return { ok: false, reason: "cookies require an http(s) url or an explicit cookie domain" };
+    }
+    if (cookie.path) {
+      // An explicit path is kept as given, on the target's host.
+      cookies.push({
+        name: cookie.name,
+        value: cookie.value,
+        domain: new URL(targetUrl).hostname,
+        path: cookie.path,
+        // Playwright marks a url cookie secure on https; keep that for an explicit path too.
+        ...(new URL(targetUrl).protocol === "https:" ? { secure: true } : {}),
+      });
+      continue;
+    }
+    // Playwright scopes a url cookie to the url's folder; a session cookie must reach the whole host.
+    cookies.push({ name: cookie.name, value: cookie.value, url: `${new URL(targetUrl).origin}/` });
+  }
+
   return {
     ok: true,
     plan: {
@@ -99,6 +183,8 @@ function planCapture(
       clockMs,
       fullPage: input.fullPage ?? false,
       timeoutMs: input.timeoutMs ?? 30_000,
+      ...(storageState ? { storageState } : {}),
+      cookies,
     },
   };
 }
@@ -111,8 +197,10 @@ async function shoot(browser: Browser, plan: Plan): Promise<Buffer> {
     colorScheme: "light",
     locale: "en-US",
     timezoneId: "UTC",
+    ...(plan.storageState ? { storageState: plan.storageState } : {}),
   });
   try {
+    if (plan.cookies.length > 0) await context.addCookies(plan.cookies);
     const page = await context.newPage();
     page.setDefaultTimeout(plan.timeoutMs);
     // Date.now()/new Date() are pinned; timers keep running so the app still renders.
@@ -144,6 +232,15 @@ async function load(page: Page, source: Plan["source"]): Promise<void> {
 
 function isPositiveInt(n: unknown): boolean {
   return Number.isInteger(n) && (n as number) > 0;
+}
+
+function isHttpUrl(text: string): boolean {
+  try {
+    const parsed = new URL(text);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 function firstLine(error: unknown): string {

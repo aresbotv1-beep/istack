@@ -375,6 +375,316 @@ describe("snapshotFromGraphql", () => {
       "answer thread by review-bot: https://github.com/acme/app/pull/7#discussion_r4",
     );
   });
+
+  describe("chatgpt-codex-connector summary banner", () => {
+    const codexSummary = (stateJson: string) =>
+      [
+        "<!-- codex-pull-request-review-summary -->",
+        `<!-- codex-review-state:v1 ${stateJson} -->`,
+        "<details><summary><strong>Codex Review Summary</strong>: ✅ Completed</summary></details>",
+      ].join("\n");
+
+    const greenPrWithComment = (author: { __typename?: string; login: string }, body: string) => {
+      const json = fixture();
+      const pr = json.data.repository.pullRequest;
+      pr.body = "Current receipts\n";
+      pr.reviewThreads.nodes = [];
+      pr.reviews.nodes = [];
+      pr.comments.nodes = [
+        {
+          id: "IC_codex",
+          author,
+          body,
+          url: "https://github.com/acme/app/pull/7#issuecomment-99",
+          createdAt: "2026-12-08T19:38:44Z",
+        },
+      ];
+      const job = (name: string, steps: Array<{ name: string }>) => ({
+        __typename: "CheckRun",
+        name,
+        status: "COMPLETED",
+        conclusion: "SUCCESS",
+        steps: { nodes: steps },
+        checkSuite: {
+          app: { slug: "github-actions" },
+          workflowRun: { databaseId: 100, event: "pull_request", workflow: { databaseId: 20 } },
+        },
+      });
+      const identity = { name: "iStack PR #7 base main" };
+      pr.commits.nodes[0].commit.statusCheckRollup.contexts.nodes = [
+        job("istack/quality", [identity]),
+        job("istack/receipts", [identity, bodyStep(pr.body)]),
+      ];
+      return json;
+    };
+
+    it("ignores a completed zero-finding summary banner from chatgpt-codex-connector", () => {
+      const body = codexSummary(
+        JSON.stringify({
+          code_review: {
+            commit_sha: "abc1234",
+            has_any_findings: false,
+            has_unresolved_findings: false,
+            status: "completed",
+          },
+          security_review: {
+            commit_sha: "abc1234",
+            has_any_findings: null,
+            has_unresolved_findings: null,
+            status: "completed",
+          },
+        }),
+      );
+      const snap = snapshotFromGraphql(
+        greenPrWithComment({ __typename: "Bot", login: "chatgpt-codex-connector" }, body),
+      );
+      expect(snap.conversations).toEqual([]);
+      expect(decide(snap).verdict).toBe("ready");
+    });
+
+    it.each([
+      [
+        "has_any_findings is true",
+        { __typename: "Bot", login: "chatgpt-codex-connector" },
+        codexSummary(
+          JSON.stringify({
+            code_review: {
+              has_any_findings: true,
+              has_unresolved_findings: true,
+              status: "completed",
+            },
+          }),
+        ),
+      ],
+      [
+        "author is a human user spoofing the banner",
+        { __typename: "User", login: "chatgpt-codex-connector" },
+        codexSummary(
+          JSON.stringify({
+            code_review: {
+              has_any_findings: false,
+              has_unresolved_findings: false,
+              status: "completed",
+            },
+          }),
+        ),
+      ],
+      [
+        "the author's type is missing (review S4)",
+        { login: "chatgpt-codex-connector" },
+        codexSummary(
+          JSON.stringify({
+            code_review: {
+              has_any_findings: false,
+              has_unresolved_findings: false,
+              status: "completed",
+            },
+          }),
+        ),
+      ],
+      [
+        "comment is a plain Codex bot message without the summary marker",
+        { __typename: "Bot", login: "chatgpt-codex-connector" },
+        "Could not run review because the repository config is invalid.",
+      ],
+    ])("still blocks when %s", (_label, author, body) => {
+      const snap = snapshotFromGraphql(greenPrWithComment(author, body));
+      expect(snap.conversations).toHaveLength(1);
+      expect(decide(snap).verdict).toBe("blocked");
+    });
+
+    it.each([
+      [
+        "review is still in progress",
+        { __typename: "Bot", login: "chatgpt-codex-connector" },
+        codexSummary(
+          JSON.stringify({
+            code_review: {
+              has_any_findings: false,
+              has_unresolved_findings: false,
+              status: "completed",
+            },
+            security_review: {
+              has_any_findings: null,
+              has_unresolved_findings: null,
+              status: "in_progress",
+            },
+          }),
+        ),
+      ],
+      [
+        "no review reports a status (review S2)",
+        { __typename: "Bot", login: "chatgpt-codex-connector" },
+        codexSummary(JSON.stringify({ code_review: { has_any_findings: false } })),
+      ],
+    ])("waits, never ready, when %s (review S10)", (_label, author, body) => {
+      const snap = snapshotFromGraphql(greenPrWithComment(author, body));
+      const decision = decide(snap);
+      expect(decision.verdict).toBe("waiting");
+      expect(decision.reasons.join("\n")).toMatch(/Codex review by chatgpt-codex-connector/);
+    });
+
+    it("keeps a reported finding while another Codex review still runs (review S12)", () => {
+      const snap = snapshotFromGraphql(
+        greenPrWithComment(
+          { __typename: "Bot", login: "chatgpt-codex-connector" },
+          codexSummary(
+            JSON.stringify({
+              code_review: {
+                status: "completed",
+                has_any_findings: true,
+                has_unresolved_findings: true,
+              },
+              security_review: { status: "in_progress" },
+            }),
+          ),
+        ),
+      );
+      expect(snap.conversations).toHaveLength(1);
+      expect(snap.waitingOn).toEqual(["Codex review by chatgpt-codex-connector"]);
+      expect(decide(snap).verdict).toBe("blocked");
+    });
+
+    it("treats a failed Codex review as something to answer, not to wait for (review S13)", () => {
+      const snap = snapshotFromGraphql(
+        greenPrWithComment(
+          { __typename: "Bot", login: "chatgpt-codex-connector" },
+          codexSummary(JSON.stringify({ code_review: { status: "failed" } })),
+        ),
+      );
+      expect(snap.waitingOn).toBeUndefined();
+      expect(snap.conversations).toHaveLength(1);
+      expect(decide(snap).verdict).toBe("blocked");
+    });
+
+    // Shapes below are copied from real banners: the security review leaves its flags null and lists
+    // its findings in the text (istack PR 16); a review that never ran is all null (istack PR 15).
+    const bot = { __typename: "Bot", login: "chatgpt-codex-connector" };
+    const neverRan = {
+      commit_sha: null,
+      has_any_findings: null,
+      has_unresolved_findings: null,
+      status: null,
+    };
+    const codeReview = (findings: boolean) => ({
+      commit_sha: "abc1234",
+      has_any_findings: findings,
+      has_unresolved_findings: findings,
+      status: "completed",
+    });
+
+    it("keeps a banner whose text lists security findings the flags leave out", () => {
+      const state = {
+        code_review: codeReview(false),
+        security_review: { ...neverRan, commit_sha: "abc1234", status: "completed" },
+      };
+      const body = `${codexSummary(JSON.stringify(state))}\n\n### Security findings\n\n#### Advisory findings (1)\n\n- Bind replacement checks`;
+      const snap = snapshotFromGraphql(greenPrWithComment(bot, body));
+      expect(snap.conversations).toHaveLength(1);
+      expect(decide(snap).verdict).toBe("blocked");
+    });
+
+    it.each([
+      [false, 0, "ready"],
+      [true, 1, "blocked"],
+    ])("never waits on a review that did not run (findings: %s)", (findings, open, verdict) => {
+      const state = { code_review: codeReview(findings), security_review: neverRan };
+      const snap = snapshotFromGraphql(
+        greenPrWithComment(bot, codexSummary(JSON.stringify(state))),
+      );
+      expect(snap.waitingOn).toBeUndefined();
+      expect(snap.conversations).toHaveLength(open);
+      expect(decide(snap).verdict).toBe(verdict);
+    });
+
+    it("needs a fresh answer when the banner is edited after the agent replied (review S5)", () => {
+      const json = greenPrWithComment(
+        { __typename: "Bot", login: "chatgpt-codex-connector" },
+        codexSummary(
+          JSON.stringify({ code_review: { has_any_findings: null, status: "in_progress" } }),
+        ),
+      );
+      const pr = json.data.repository.pullRequest;
+      Object.assign(pr.comments.nodes[0] as object, { lastEditedAt: "2026-12-08T19:50:00Z" });
+      pr.comments.nodes.push({
+        id: "IC_agent",
+        author: { __typename: "User", login: "owner" },
+        body: "> **agent: test** — posted on the owner's behalf\n\nlooking",
+        url: "https://github.com/acme/app/pull/7#issuecomment-100",
+        createdAt: "2026-12-08T19:40:00Z",
+      });
+      const snap = snapshotFromGraphql(json);
+      expect(snap.conversations.find((c) => c.id === "IC_codex")?.answered).toBe(false);
+    });
+
+    const agentReplyAfter = (json: ReturnType<typeof greenPrWithComment>) =>
+      json.data.repository.pullRequest.comments.nodes.push({
+        id: "IC_agent",
+        author: { __typename: "User", login: "owner" },
+        body: "> **agent: test** — posted on the owner's behalf\n\nunrelated answer",
+        url: "https://github.com/acme/app/pull/7#issuecomment-100",
+        createdAt: "2026-12-08T20:00:00Z",
+      });
+
+    it("never counts a running Codex review as answered (review S7)", () => {
+      const json = greenPrWithComment(
+        { __typename: "Bot", login: "chatgpt-codex-connector" },
+        codexSummary(
+          JSON.stringify({ code_review: { has_any_findings: null, status: "in_progress" } }),
+        ),
+      );
+      agentReplyAfter(json);
+      const snap = snapshotFromGraphql(json);
+      expect(snap.conversations.find((c) => c.id === "IC_codex")).toBeUndefined();
+      // S10: a running review is something to wait for, not a comment to answer.
+      const decision = decide(snap);
+      expect(decision.verdict).toBe("waiting");
+      expect(decision.reasons.join("\n")).toMatch(/Codex review by chatgpt-codex-connector/);
+    });
+
+    it("does not trust a zero-finding banner edited by an unknown editor (review S8, round 4)", () => {
+      const json = greenPrWithComment(
+        { __typename: "Bot", login: "chatgpt-codex-connector" },
+        codexSummary(
+          JSON.stringify({
+            code_review: {
+              has_any_findings: false,
+              has_unresolved_findings: false,
+              status: "completed",
+            },
+          }),
+        ),
+      );
+      Object.assign(json.data.repository.pullRequest.comments.nodes[0] as object, {
+        lastEditedAt: "2026-12-08T19:50:00Z",
+        editor: null,
+      });
+      const snap = snapshotFromGraphql(json);
+      expect(snap.conversations).toHaveLength(1);
+      expect(decide(snap).verdict).toBe("blocked");
+    });
+
+    it("does not trust a zero-finding banner that a person edited (review S8)", () => {
+      const json = greenPrWithComment(
+        { __typename: "Bot", login: "chatgpt-codex-connector" },
+        codexSummary(
+          JSON.stringify({
+            code_review: {
+              has_any_findings: false,
+              has_unresolved_findings: false,
+              status: "completed",
+            },
+          }),
+        ),
+      );
+      Object.assign(json.data.repository.pullRequest.comments.nodes[0] as object, {
+        editor: { __typename: "User", login: "someone" },
+      });
+      const snap = snapshotFromGraphql(json);
+      expect(snap.conversations).toHaveLength(1);
+      expect(decide(snap).verdict).toBe("blocked");
+    });
+  });
 });
 
 describe("ghSnapshot", () => {

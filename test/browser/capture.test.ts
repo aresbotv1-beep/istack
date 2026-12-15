@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -99,5 +101,87 @@ describe("capture (headless, deterministic)", { timeout: 60_000 }, () => {
       out: join(outDir(), "m.png"),
     });
     expect(result).toMatchObject({ ok: false });
+  });
+
+  it("captures auth-gated routes when given cookies or storageState", async () => {
+    const server: Server = createServer((req, res) => {
+      const cookies = req.headers.cookie ?? "";
+      if (req.url === "/login") {
+        res.writeHead(200, { "content-type": "text/html" });
+        res.end("<h1>Please log in</h1>");
+        return;
+      }
+      if (req.url === "/dashboard") {
+        if (!cookies.includes("session=valid-token")) {
+          res.writeHead(302, { location: "/login" });
+          res.end();
+          return;
+        }
+        res.writeHead(200, { "content-type": "text/html" });
+        res.end(
+          `<h1>Protected Dashboard</h1><p id="ls"></p><script>document.getElementById("ls").textContent = localStorage.getItem("role") ?? "none"</script>`,
+        );
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+    const { port } = server.address() as AddressInfo;
+    const baseUrl = `http://127.0.0.1:${port}`;
+    try {
+      const dir = outDir();
+      const loginShot = await capture({ url: `${baseUrl}/login`, out: join(dir, "login.png") });
+      const unauthShot = await capture({
+        url: `${baseUrl}/dashboard`,
+        out: join(dir, "unauth.png"),
+      });
+      const cookieShot = await capture({
+        url: `${baseUrl}/dashboard`,
+        out: join(dir, "cookie.png"),
+        cookies: [{ name: "session", value: "valid-token" }],
+      });
+      const statePath = join(dir, "state.json");
+      writeFileSync(
+        statePath,
+        JSON.stringify({
+          cookies: [
+            {
+              name: "session",
+              value: "valid-token",
+              domain: "127.0.0.1",
+              path: "/",
+              expires: -1,
+              httpOnly: false,
+              secure: false,
+              sameSite: "Lax",
+            },
+          ],
+          origins: [
+            {
+              origin: baseUrl,
+              localStorage: [{ name: "role", value: "admin" }],
+            },
+          ],
+        }),
+      );
+      const storageShot = await capture({
+        url: `${baseUrl}/dashboard`,
+        out: join(dir, "storage.png"),
+        storageState: statePath,
+      });
+
+      expect(loginShot.ok && unauthShot.ok && cookieShot.ok && storageShot.ok).toBe(true);
+      if (!loginShot.ok || !unauthShot.ok || !cookieShot.ok || !storageShot.ok) return;
+      // Unauthenticated request redirects to /login, matching /login pixel-for-pixel.
+      expect(unauthShot.sha256).toBe(loginShot.sha256);
+      // Cookie auth reaches /dashboard instead of /login.
+      expect(cookieShot.sha256).not.toBe(loginShot.sha256);
+      // Storage state injects both cookies and localStorage, differing from both login and cookie-only.
+      expect(storageShot.sha256).not.toBe(loginShot.sha256);
+      expect(storageShot.sha256).not.toBe(cookieShot.sha256);
+    } finally {
+      await new Promise<void>((ok) => server.close(() => ok()));
+    }
   });
 });
