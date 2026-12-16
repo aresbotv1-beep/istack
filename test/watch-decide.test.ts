@@ -8,6 +8,9 @@ function snapshot(overrides: Partial<PrSnapshot> = {}): PrSnapshot {
     headSha: "abc1234",
     state: "open",
     mergeable: "mergeable",
+    isDraft: false,
+    reviewDecision: null,
+    mergeStateStatus: "CLEAN",
     checks: [
       { name: "istack/quality", state: "success" },
       { name: "istack/receipts", state: "success" },
@@ -36,6 +39,33 @@ describe("fullStop", () => {
 });
 
 describe("decide", () => {
+  it.each([
+    [{ isDraft: true }, /draft/i],
+    [{ reviewDecision: "CHANGES_REQUESTED" }, /changes/i],
+    [{ reviewDecision: "REVIEW_REQUIRED" }, /review/i],
+    [{ mergeStateStatus: "BLOCKED" }, /blocked/i],
+    [{ mergeStateStatus: "DRAFT" }, /draft/i],
+    [{ mergeStateStatus: "BEHIND" }, /behind/i],
+    [{ mergeStateStatus: "DIRTY" }, /conflict/i],
+    [{ mergeStateStatus: "UNSTABLE" }, /unstable/i],
+  ] as const)("blocks despite green checks for %j", (fields, reason) => {
+    const result = decide(snapshot(fields));
+    expect(result.verdict).toBe("blocked");
+    expect(result.reasons.join(" ")).toMatch(reason);
+  });
+
+  it("waits while GitHub is computing merge state or checks are pending", () => {
+    expect(decide(snapshot({ mergeStateStatus: "UNKNOWN" })).verdict).toBe("waiting");
+    for (const mergeStateStatus of ["BLOCKED", "UNSTABLE"] as const) {
+      const pr = snapshot({ mergeStateStatus });
+      pr.checks.push({ name: "lint", state: "pending" });
+      expect(decide(pr).verdict).toBe("waiting");
+    }
+    expect(
+      decide(snapshot({ mergeStateStatus: "HAS_HOOKS", reviewDecision: "APPROVED" })).verdict,
+    ).toBe("ready");
+  });
+
   it.each([
     { other: [{ name: "lint", state: "success" }], reason: /istack\/quality.*missing/i },
     { other: [{ name: "istack/quality", state: "skipped" }], reason: /istack\/quality.*skipped/i },

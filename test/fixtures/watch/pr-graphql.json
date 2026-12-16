@@ -6,6 +6,10 @@
         "number": 7,
         "url": "https://github.com/acme/app/pull/7",
         "state": "OPEN",
+        "author": { "login": "owner" },
+        "isDraft": false,
+        "reviewDecision": null,
+        "mergeStateStatus": "CLEAN",
         "mergeable": "MERGEABLE",
         "headRefOid": "abc1234def5678abc1234def5678abc1234def56",
         "baseRefName": "main",
@@ -102,7 +106,7 @@
             {
               "id": "IC2",
               "author": { "login": "owner" },
-              "body": "> **agent: claude-code** — posted on the owner's behalf\n\nAdded under Evidence.",
+              "body": "> **agent: claude-code** — posted on the owner's behalf\n\nAnswers: https://github.com/acme/app/pull/7#issuecomment-1\nAnswers: R1\n\nSplit the example and added a picture under Evidence.",
               "url": "https://github.com/acme/app/pull/7#issuecomment-2",
               "createdAt": "2026-11-04T10:05:00Z"
             },

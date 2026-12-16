@@ -18,6 +18,8 @@ describe("skills/ship/SKILL.md", () => {
       "artifact",
       "one watcher",
       "> **agent: ",
+      "Answers: <exact URL or node ID>",
+      "approval by that reviewer on the current head",
       "auto-merge",
       "merge queue",
       "Never merge",

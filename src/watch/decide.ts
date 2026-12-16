@@ -20,7 +20,8 @@ export interface Conversation {
   author: string;
   url?: string;
   excerpt: string;
-  /** Resolved, or the agent has replied in writing after it. */
+  /** A written reply can address the feedback without clearing a formal change request. */
+  needsApproval?: boolean;
   answered: boolean;
 }
 
@@ -31,6 +32,17 @@ export interface PrSnapshot {
   headSha: string;
   state: "open" | "closed" | "merged";
   mergeable: "mergeable" | "conflicting" | "unknown";
+  isDraft: boolean;
+  reviewDecision: "APPROVED" | "CHANGES_REQUESTED" | "REVIEW_REQUIRED" | null;
+  mergeStateStatus:
+    | "CLEAN"
+    | "HAS_HOOKS"
+    | "BLOCKED"
+    | "BEHIND"
+    | "DIRTY"
+    | "DRAFT"
+    | "UNKNOWN"
+    | "UNSTABLE";
   checks: NamedCheck[];
   requiredChecks: RequiredCheck[];
   /** Other people's and bots' threads, comments and reviews. The agent's own are left out. */
@@ -119,13 +131,46 @@ export function decide(snapshot: PrSnapshot): WatchDecision {
       }
     }
   }
-  for (const c of snapshot.conversations.filter((c) => !c.answered)) {
+  for (const c of snapshot.conversations) {
+    if (c.needsApproval) {
+      actions.push(`request approval on this head from ${c.author}: ${c.url ?? c.id}`);
+      reasons.push(`${c.author} requested changes`);
+    }
+    if (c.answered) continue;
     actions.push(`answer ${c.kind} by ${c.author}: ${c.url ?? c.id}`);
     reasons.push(`${c.kind} by ${c.author} has no written answer`);
+    if (c.kind !== "thread") {
+      actions.push(
+        `as the PR author, put "Answers: ${c.url ?? c.id}" below the agent header, then explain the outcome`,
+      );
+    }
   }
-  if (snapshot.mergeable === "conflicting") {
+
+  const status = snapshot.mergeStateStatus;
+  if (snapshot.isDraft || status === "DRAFT") {
+    actions.push("finish the draft and mark it ready for review");
+    reasons.push("the PR is a draft");
+  }
+  if (snapshot.reviewDecision === "CHANGES_REQUESTED") {
+    actions.push("resolve the requested changes and seek re-review");
+    reasons.push("GitHub reports changes requested");
+  } else if (snapshot.reviewDecision === "REVIEW_REQUIRED") {
+    actions.push("obtain the required review");
+    reasons.push("GitHub requires a review");
+  }
+  if (snapshot.mergeable === "conflicting" || status === "DIRTY") {
     actions.push("rebase onto the base branch and resolve the conflict");
     reasons.push("the PR has a merge conflict");
+  }
+  if (status === "BEHIND") {
+    actions.push("update the PR branch from its base");
+    reasons.push("the PR branch is behind its base");
+  }
+  // GitHub can report a blocked or unstable merge while checks are still running.
+  const pending = snapshot.checks.filter((c) => c.state === "pending").map((c) => c.name);
+  if ((status === "BLOCKED" || status === "UNSTABLE") && pending.length === 0) {
+    actions.push("check the remaining merge requirements on GitHub");
+    reasons.push(`GitHub reports the merge as ${status.toLowerCase()}`);
   }
   if (snapshot.truncated) {
     actions.push(
@@ -135,10 +180,17 @@ export function decide(snapshot: PrSnapshot): WatchDecision {
   }
   if (actions.length > 0) return { verdict: "blocked", actions, reasons, fullStop: stop };
 
-  const pending = snapshot.checks.filter((c) => c.state === "pending").map((c) => c.name);
   pending.push(...(snapshot.waitingOn ?? []));
   if (pending.length > 0) reasons.push(`waiting on ${pending.join(", ")}`);
-  if (snapshot.mergeable === "unknown") reasons.push("GitHub has not computed mergeability yet");
+  if (snapshot.mergeable !== "mergeable" || (status !== "CLEAN" && status !== "HAS_HOOKS")) {
+    reasons.push("waiting for GitHub to confirm mergeability");
+  }
+  if (
+    snapshot.isDraft !== false ||
+    (snapshot.reviewDecision !== null && snapshot.reviewDecision !== "APPROVED")
+  ) {
+    reasons.push("waiting for GitHub to confirm draft and review status");
+  }
   if (reasons.length > 0) return { verdict: "waiting", actions: [], reasons, fullStop: stop };
 
   return {
