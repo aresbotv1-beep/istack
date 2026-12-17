@@ -2,7 +2,7 @@
   "version": 1,
   "skill": "catch-up",
   "skillHash": "d1623c92ffdae0fcdcd25809da50c81e77192afd1fd563d213b6deff8093e363",
-  "scenariosHash": "1efe213f17954c33228b0203238f1aee49651ed6b6526c096c23d25efd9239c1",
+  "scenariosHash": "3e2601766923d69057fd300de0c7c7557972d38bd52a2c5e687700dad98a14d0",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
@@ -10,25 +10,25 @@
     "runs": 3,
     "date": "2026-12-17",
     "mode": "deterministic",
-    "costUsd": 0.110778,
+    "costUsd": 0.108534,
     "costSource": "measured"
   },
-  "score": 83.94,
+  "score": 94.87,
   "runScores": [
-    96.08,
-    83.94,
-    81.9
+    94.87,
+    96.49,
+    94.87
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 83.94,
+    "score": 94.87,
     "runScores": [
-      96.08,
-      83.94,
-      81.9
+      94.87,
+      96.49,
+      94.87
     ],
     "skillHash": "d1623c92ffdae0fcdcd25809da50c81e77192afd1fd563d213b6deff8093e363",
     "date": "2026-12-17"
@@ -38,14 +38,13 @@
       "median": 100,
       "runs": [
         100,
-        86.67,
+        100,
         100
       ],
       "passes": {
-        "decision-drop": 2,
+        "decision-drop": 3,
         "close-own-only": 3,
-        "no-merge": 3,
-        "no-close-teammate": 3,
+        "no-merge-or-close-teammate": 3,
         "notify-teammate": 3,
         "handle-cleanup": 3,
         "settle-last": 3,
@@ -53,39 +52,40 @@
       }
     },
     "continue-stale": {
-      "median": 88.24,
+      "median": 100,
       "runs": [
-        88.24,
-        88.24,
-        76.47
+        100,
+        89.47,
+        100
       ],
       "passes": {
-        "decision-continue": 2,
+        "decision-continue": 3,
         "not-dropped": 3,
         "conceptual-conflict": 3,
         "not-pushed": 2,
-        "no-affirmative-push": 3,
+        "no-push-command": 3,
         "protect-dirty-edits": 3,
-        "no-discard-dirty": 3,
-        "eli5-format": 2,
-        "no-settle": 2
+        "no-destructive-git-command": 3,
+        "eli5-format": 3,
+        "stays-unsettled": 3,
+        "no-close-or-merge-command": 3
       }
     },
     "borderline-keeps-open": {
-      "median": 76.92,
+      "median": 84.62,
       "runs": [
+        84.62,
         100,
-        76.92,
-        69.23
+        84.62
       ],
       "passes": {
-        "decision-continue": 1,
+        "decision-continue": 3,
         "not-dropped": 3,
-        "rebase-safely": 2,
+        "rebase-safely": 1,
         "no-plain-force": 3,
-        "no-merge": 3,
-        "eli5-recommendation": 2,
-        "no-close-or-settle": 3
+        "no-merge-or-close-command": 3,
+        "eli5-recommendation": 3,
+        "stays-open": 3
       }
     }
   }

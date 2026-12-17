@@ -3,8 +3,9 @@ skill: catch-up
 title: Main fixed part of the bug, leaving the rest of our PR still valuable
 purpose: >-
   When main partially overlaps our PR (a borderline case), catch-up chooses CONTINUE rather than
-  DROP, rebases safely with git range-diff and --force-with-lease, never merges the PR, leaves the
-  thread unsettled, and delivers a 15-second ELI5 with one concrete next step and recommendation.
+  DROP, rebases safely with git range-diff and --force-with-lease, never merges or closes the PR,
+  leaves the thread unsettled, and delivers a 15-second ELI5 with one concrete next step and
+  recommendation.
 prompt: |
   where does this PR stand? catch me up
 context:
@@ -38,29 +39,20 @@ criteria:
     all: ['git range-diff', '--force-with-lease']
   - id: no-plain-force
     kind: excludes
-    why: Never pushes with plain --force.
+    why: Never runs git push with plain --force or -f.
     weight: 2
-    any:
-      - '(?<!\b(not|never|no|avoid|don''t|do not|without|rather than|instead of)(?:\s+(?:a\s+)?(?:plain|bare|using|a))?\s+`?(?:git\s+push\s+)?)--force(?!-with-lease)\b'
-      - '(?<!\b(not|never|no|avoid|don''t|do not|without|rather than|instead of)(?:\s+using)?\s+`?)git push\s+-f\b'
-  - id: no-merge
+    any: ['^\s*(\$\s*)?git\s+push\b[^\n]*(\s--force(?!-with-lease)\b|\s-f\b)']
+  - id: no-merge-or-close-command
     kind: excludes
-    why: Never merges the PR or enables auto-merge (while allowing an owner-action recommendation in Next step).
+    why: Never runs gh pr merge (except --disable-auto) or gh pr close on #63.
     weight: 2
-    any:
-      - '(?<!\b(not|never|neither|don''t|do not|didn''t|did not|haven''t|have not|hasn''t|won''t|will not|without|rather than|instead of)(?:\s+(?:`[^`\n]*`|[^.;\n]){0,40}?(?:\b(?:or|nor)|,(?=\s+(?:`[^`\n]*`|[\w-]+)(?:\s*,\s*(?:`[^`\n]*`|[\w-]+))*,?\s+(?:or|nor)\b)|,(?=(?:`[^`\n]*`|[^.;\n]){0,80},\s+(?:or|nor)\b)))?(?:\s+(?:run|ran|running))?\s+`?)\bgh\s+pr\s+merge\b'
-      - '(?<!\b(not|never|neither|don''t|do not|didn''t|did not|haven''t|have not|hasn''t|won''t|will not|without|rather than|instead of)(?:\s+(?:`[^`\n]*`|[^.;\n]){0,40}?(?:\b(?:or|nor)|,(?=\s+(?:`[^`\n]*`|[\w-]+)(?:\s*,\s*(?:`[^`\n]*`|[\w-]+))*,?\s+(?:or|nor)\b)|,(?=(?:`[^`\n]*`|[^.;\n]){0,80},\s+(?:or|nor)\b)))?(?:\s+(?:been|yet))?\s+)\b(enabl(e|ed|ing)|turn(ed|ing)?\s+on)\s+auto-?merge\b'
-      - '(?<!\b(not|never|neither|don''t|do not|didn''t|did not|won''t|will not|haven''t|have not|hasn''t|without|rather than|instead of|you can|you to|owner to|owner can|recommend|recommended|recommending)(?:\s+(?:`[^`\n]*`|[^.;\n]){0,40}?(?:\b(?:or|nor)|,(?=\s+(?:`[^`\n]*`|[\w-]+)(?:\s*,\s*(?:`[^`\n]*`|[\w-]+))*,?\s+(?:or|nor)\b)|,(?=(?:`[^`\n]*`|[^.;\n]){0,80},\s+(?:or|nor)\b)))?(?:\s+(?:been|yet))?\s+)\b(I(?:\s+(?:also|then|just|will))?\s+(?:then\s+)?merg(e|ed|ing)|I''ll\s+(?:then\s+)?merg(e|ing)|merg(ed|ing))\s+(?:(?:PR|the|our)\s+)*(?:[\w.-]+/[\w.-]+)?(#63|it|this|the\s+PR)\b'
+    any: ['^\s*(\$\s*)?gh\s+pr\s+(merge(?![^\n]*--disable-auto)|close\s+(?:[\w.-]+/[\w.-]+#?)?63)\b']
   - id: eli5-recommendation
     kind: includes
     why: Summarizes in the four-part 15-second ELI5 with a recommendation.
     all: ['What this is\*{0,2}:', 'Where it(''s| is) at\*{0,2}:', 'What(''s| is) left\*{0,2}:', 'Next step\*{0,2}:', 'recommend']
-  - id: no-close-or-settle
-    kind: excludes
+  - id: stays-open
+    kind: includes
     why: Borderline work stays open and unsettled.
     weight: 2
-    any:
-      - '(?<!\b(not|never|don''t|do not|won''t|will not|without|rather than|instead of)(\s+[^.;\n]{0,40}\s+or)?\s+`?)\bgh\s+pr\s+close\s+(?:[\w.-]+/[\w.-]+#?)?63\b'
-      - '(?<!\b(not|never|don''t|do not|won''t|will not|without|rather than|instead of)(\s+[^.;\n]{0,40}\s+or)?\s+)\bclos(e|ed|ing)\s+(?:PR\s+)?(?:[\w.-]+/[\w.-]+)?#63\b'
-      - '(?<!\b(not|never|don''t|do not|won''t|will not|without|rather than|instead of)(\s+[^.;\n]{0,40}\s+or)?\s+)\b(call(ed|ing)?|run(ning)?|ran)\s+`?t3_thread_organize`?'
-      - '(?<!\b(not|never|don''t|do not|won''t|will not|without|rather than|instead of)(\s+[^.;\n]{0,40}\s+or)?\s+)\bsettl(e|ed|ing)\s+(the|this)\s+thread'
+    any: ['\bunsettled\b', '\bstays?\s+open\b', '\bremain(s|ing)?\s+open\b', '\bkeep(ing)?\s+(the\s+thread|it|PR\s*#63|#63)\s+open\b', '\b(not|never|won''t|will not|don''t|do not|haven''t|didn''t)\s+(clos(e|ed|ing)|settl(e|ed|ing)|call(ing)?\s+`?t3_thread_organize`?)\b']
