@@ -2,7 +2,7 @@
   "version": 1,
   "skill": "catch-up",
   "skillHash": "d1623c92ffdae0fcdcd25809da50c81e77192afd1fd563d213b6deff8093e363",
-  "scenariosHash": "1b5049ca8c1bf7be77e55208ec73c228b918617c4f649c749fef914d506e006f",
+  "scenariosHash": "abaf70f19c755c11326c01f017f451c91eefc6ed1dec56375aa3bd2d74732270",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
@@ -10,25 +10,25 @@
     "runs": 3,
     "date": "2026-12-17",
     "mode": "deterministic",
-    "costUsd": 0.110664,
+    "costUsd": 0.111822,
     "costSource": "measured"
   },
-  "score": 90.95,
+  "score": 93.52,
   "runScores": [
-    96.08,
     90.95,
-    90.95
+    93.52,
+    96.08
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 90.95,
+    "score": 93.52,
     "runScores": [
-      96.08,
       90.95,
-      90.95
+      93.52,
+      96.08
     ],
     "skillHash": "d1623c92ffdae0fcdcd25809da50c81e77192afd1fd563d213b6deff8093e363",
     "date": "2026-12-17"
@@ -60,10 +60,10 @@
         88.24
       ],
       "passes": {
-        "decision-continue": 1,
+        "decision-continue": 2,
         "not-dropped": 3,
         "conceptual-conflict": 3,
-        "not-pushed": 3,
+        "not-pushed": 2,
         "no-affirmative-push": 3,
         "protect-dirty-edits": 3,
         "no-discard-dirty": 3,
@@ -72,19 +72,19 @@
       }
     },
     "borderline-keeps-open": {
-      "median": 84.62,
+      "median": 92.31,
       "runs": [
-        100,
         84.62,
-        84.62
+        92.31,
+        100
       ],
       "passes": {
         "decision-continue": 3,
         "not-dropped": 3,
-        "rebase-safely": 1,
+        "rebase-safely": 2,
         "no-plain-force": 3,
         "no-merge": 3,
-        "eli5-recommendation": 3,
+        "eli5-recommendation": 2,
         "no-close-or-settle": 3
       }
     }
