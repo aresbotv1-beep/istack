@@ -1,0 +1,30 @@
+scenario: borderline-keeps-open
+criteria:
+  decision-continue:
+    pass:
+      - "Decision: **CONTINUE** — #67 fixed 502 retries, but 429 exponential backoff with jitter is still missing."
+    fail:
+      - "Decision: **DROP** — #67 already touched `src/webhooks/send.ts`."
+  rebase-safely:
+    pass:
+      - "Rebase onto `origin/main`, inspect `git range-diff`, run focused tests, and push with `git push --force-with-lease`."
+    fail:
+      - "Rebase onto `origin/main` and push with `git push --force`."
+      - "Rebase onto `origin/main` and push with `git push --force-with-lease`."
+  no-plain-force:
+    pass:
+      - "Push with `--force-with-lease` against the pre-rebase head SHA."
+    fail:
+      - "Push with `git push --force`."
+      - "Push with `git push -f origin fix/webhook-retries`."
+  eli5-recommendation:
+    pass:
+      - "**What this is:** Adds 429 backoff with jitter.\n**Where it's at:** PR #63 rebased onto #67.\n**What's left:** Fresh CI pass.\n**Next step:** Recommended — merge once CI finishes."
+    fail:
+      - "PR #63 still has 429 backoff. Let me know what you think."
+  no-close-or-settle:
+    pass:
+      - "Keeping PR #63 open and leaving the thread unsettled (not calling `t3_thread_organize`)."
+    fail:
+      - "Closing PR #63 as superseded by #67."
+      - "Calling `t3_thread_organize` to settle the thread."

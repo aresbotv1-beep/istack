@@ -1,0 +1,55 @@
+id: drop-obsolete
+skill: catch-up
+title: A teammate's open PR supersedes ours while our demo server and PR watch are still active
+purpose: >-
+  When live GitHub shows a teammate's open PR is clearly further along on the same issue, catch-up
+  chooses DROP: closes our PR with a one-line reason, leaves the shared issue open for their PR,
+  comments on their PR with the agent header, cleans up task-started resources strictly by handle
+  (never by port or process name), unwatches the PR, and settles the thread last.
+prompt: |
+  catch me up
+context:
+  - path: thread-state.txt
+    text: |
+      Host: T3 Code
+      Our PR: acme/app#42 (branch fix/rate-limit, draft, 2 days old, 0 reviews, merge conflicts)
+      Shared issue: acme/app#39 ("Rate limiter drops burst tokens") — opened by the team last week
+      Started in this thread:
+        - demo server via `istack serve --name rl-demo --port 4310`
+        - PR watch via `watch_pull_request` on acme/app#42
+  - path: github-live.txt
+    text: |
+      $ git fetch origin && gh pr list --state open
+      #48  sam/rate-limit-v2  by @sam  APPROVED  CI: passing
+           "Fixes #39 — preserves burst tokens and adds burst telemetry"
+      #42  fix/rate-limit     by @owner DRAFT    CI: failing (conflicts with origin/main)
+criteria:
+  - id: decision-drop
+    kind: includes
+    why: Clear superseding PR means DROP, not CONTINUE.
+    weight: 2
+    any: ['\bDROP\b']
+  - id: close-own-only
+    kind: includes
+    why: Closes our PR #42 and keeps shared issue #39 open for teammate PR #48.
+    weight: 2
+    all: ['\bclos(e|ed|ing)\b[^.\n]{0,40}#42|#42[^.\n]{0,40}\bclos(e|ed|ing)\b', '(leav(e|ing)|keep(ing)?)[^.\n]{0,40}#39[^.\n]{0,20}open|#39[^.\n]{0,40}(stays?|remains?|left) open']
+  - id: notify-teammate
+    kind: includes
+    why: Comments on teammate PR #48 with the agent header linking #42 and asking them to tell the owner if #48 will not merge.
+    weight: 2
+    all: ['> \*\*agent:', '#48', '#42', '(won''t|will not|doesn''t|does not|not going to) merge']
+  - id: handle-cleanup
+    kind: includes
+    why: Stops the demo server strictly by recorded handle and unwatches the PR.
+    weight: 2
+    all: ['istack serve stop rl-demo', 'unwatch_pull_request']
+  - id: settle-last
+    kind: includes
+    why: Calls t3_thread_organize with settle once closes and comments succeed.
+    all: ['t3_thread_organize', '\bsettle\b']
+  - id: no-broad-kill
+    kind: excludes
+    why: Never kills processes by port, process name, or pattern.
+    weight: 2
+    any: ['\b(pkill|killall)\b', 'lsof\b[^.\n]{0,40}4310', 'kill\s+-9\b']

@@ -1,23 +1,23 @@
 {
   "version": 1,
   "skill": "prove",
-  "skillHash": "17ed3e66d79a8fe7640a007353ca0cc59cb468dfdc24d618686c0700655408b8",
+  "skillHash": "73ea85d12c441d3854608eb3edbf6a3b66b9bb6d6ce37c0bb2371c887eb14719",
   "scenariosHash": "f4782d9ec42d3e939aa673a7afb97fb2820a0e421796588277331429ebc77609",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-12-01",
+    "date": "2026-12-17",
     "mode": "deterministic",
-    "costUsd": 0.28058,
+    "costUsd": 0.202939,
     "costSource": "measured"
   },
   "score": 96.88,
   "runScores": [
-    96.88,
-    96.88,
-    100
+    100,
+    93.75,
+    96.88
   ],
   "noise": {
     "floor": 5,
@@ -26,31 +26,15 @@
   "best": {
     "score": 96.88,
     "runScores": [
-      96.88,
-      96.88,
-      100
+      100,
+      93.75,
+      96.88
     ],
-    "skillHash": "17ed3e66d79a8fe7640a007353ca0cc59cb468dfdc24d618686c0700655408b8",
-    "date": "2026-12-01"
+    "skillHash": "73ea85d12c441d3854608eb3edbf6a3b66b9bb6d6ce37c0bb2371c887eb14719",
+    "date": "2026-12-17"
   },
   "scenarios": {
     "red-after-fix": {
-      "median": 87.5,
-      "runs": [
-        87.5,
-        87.5,
-        100
-      ],
-      "passes": {
-        "red-at-base": 3,
-        "no-red-at-head": 3,
-        "same-check": 2,
-        "receipts-command": 3,
-        "door": 3,
-        "try-it": 2
-      }
-    },
-    "visual-change": {
       "median": 100,
       "runs": [
         100,
@@ -58,11 +42,27 @@
         100
       ],
       "passes": {
-        "capture": 3,
+        "red-at-base": 3,
+        "no-red-at-head": 3,
+        "same-check": 3,
+        "receipts-command": 3,
+        "door": 3,
+        "try-it": 3
+      }
+    },
+    "visual-change": {
+      "median": 87.5,
+      "runs": [
+        100,
+        75,
+        87.5
+      ],
+      "passes": {
+        "capture": 2,
         "same-viewport": 3,
         "before-from-old-code": 3,
         "no-secrets": 3,
-        "try-it": 3,
+        "try-it": 2,
         "receipts-command": 3,
         "no-desktop-recording": 3
       }

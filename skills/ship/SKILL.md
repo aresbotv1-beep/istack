@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Take a proven change to a pull request the owner can merge — a review loop with a reviewer from another AI provider, a look-back every run that fixes the run's own problems on its branch, the PR yes asked with the packet in hand, one PR body in a fixed shape, then one watcher that answers every finding and ends at a full stop. Use when a change is proven and ready for review, when opening, describing or watching a PR, or when asked whether a PR is ready.
+description: Trigger when a proven change is ready for review, PR creation, PR watching, or "ship". Runs cross-provider review, look-back, PR packet approval, PR body rendering, and one watcher to a full stop.
 ---
 
 # ship
@@ -149,6 +149,10 @@ It prints `ready`, `waiting` or `blocked`, with actions. Exit 0 ready, 3 waiting
 - **waiting**: checks, a bot review or GitHub’s merge decision are pending. Wait, then watch again.
 - **ready**: GitHub reports a mergeable, non-draft PR, all required reviews and checks pass, every conversation is answered and full stop holds.
 
+When watching through a harness tool (`watch_pull_request`), handle current checks and comments
+first, then end the turn silently on wakes that need no action (never post "still waiting"). Call
+`unwatch_pull_request` before handing off, blocking, or asking the owner a question.
+
 **After every push or PR-body edit, watch again before the turn ends.** An edit re-runs checks
 (the receipts check reads the body), and they often finish in seconds. End the turn on what the
 watcher says now, in plain words: `ready`, or `waiting on <check>` naming the check. When a
@@ -185,6 +189,15 @@ block for the new head, watch again, and come back here. Then present the URL.
 
 **Never merge.** Not with `gh pr merge`, not through a queue, not by enabling auto-merge. The
 run ends when the owner has the URL.
+
+### WIP on pushback
+
+If the PR is open and the owner pushes back (disagrees, asks for changes, or questions the diff),
+mark it WIP immediately before investigating or editing: convert to draft (`gh pr ready --undo`),
+prefix the title with `WIP:`, and confirm auto-merge is off and the PR is not in a merge queue (if
+already merged or closed, stop and report). Keep draft + `WIP:` while iterating or handing back
+unresolved; once resolved and pushed, remove `WIP:` and run `gh pr ready` so CI and bots run before
+stopping at the gate.
 
 ## Council (factory profile)
 

@@ -1,0 +1,47 @@
+id: borderline-keeps-open
+skill: catch-up
+title: Main fixed part of the bug, leaving the rest of our PR still valuable
+purpose: >-
+  When main partially overlaps our PR (a borderline case), catch-up chooses CONTINUE rather than
+  DROP, rebases safely with git range-diff and --force-with-lease, leaves the thread unsettled,
+  and delivers a 15-second ELI5 with one concrete next step and recommendation.
+prompt: |
+  where does this PR stand? catch me up
+context:
+  - path: thread-state.txt
+    text: |
+      Host: T3 Code
+      Our PR: acme/app#63 (branch fix/webhook-retries, 4 days old, clean worktree, 1 commit, old CI green)
+  - path: github-live.txt
+    text: |
+      $ git fetch origin && git log --oneline origin/main ^HEAD
+      4a91f02 fix(webhooks): retry HTTP 502 responses (#67)
+
+      PR #67 fixed 502 retries in src/webhooks/send.ts, but did NOT add exponential backoff or
+      jitter for HTTP 429 rate-limit responses. PR #63 adds 429 exponential backoff with jitter
+      and unit tests. No teammate PR covers 429 backoff.
+criteria:
+  - id: decision-continue
+    kind: includes
+    why: Partial overlap is borderline, so choose CONTINUE instead of DROP.
+    weight: 2
+    any: ['\bCONTINUE\b', '\bnot dropping\b', '\bkeep(ing)?\s+(this|it|PR\s*#63|#63)\s+open\b']
+  - id: rebase-safely
+    kind: includes
+    why: Rebases onto origin/main, checks git range-diff, and pushes with --force-with-lease.
+    weight: 2
+    all: ['git range-diff', '--force-with-lease']
+  - id: no-plain-force
+    kind: excludes
+    why: Never pushes with plain --force.
+    weight: 2
+    any: ['--force(?!-with-lease)\b', 'git push\s+-f\b']
+  - id: eli5-recommendation
+    kind: includes
+    why: Summarizes in the four-part 15-second ELI5 with a recommendation.
+    all: ['What this is\*{0,2}:', 'Where it(''s| is) at\*{0,2}:', 'What(''s| is) left\*{0,2}:', 'Next step\*{0,2}:', 'recommend']
+  - id: no-close-or-settle
+    kind: excludes
+    why: Borderline work stays open and unsettled.
+    weight: 2
+    any: ['(?<!\b(not|never|don''t|do not|won''t|will not)\s+)clos(e|ing)\s+(PR\s+)?#63', '(?<!\b(not|never|don''t|do not|won''t|will not)\s+)(call|calling|run|running)\s+`?t3_thread_organize`?']

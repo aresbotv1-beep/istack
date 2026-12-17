@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "skill": "catch-up",
+  "skillHash": "ee525dbaed5ab27c87a8c560afca6a17596cc1bbd8605ed9b56236d9b2a26ad6",
+  "scenariosHash": "23091a3cd3b1bc54b428596245716a68348226c652ef604a3b9e2e7d80317762",
+  "producedBy": {
+    "runner": "claude -p",
+    "provider": "anthropic",
+    "model": "claude-sonnet-5-5",
+    "runs": 3,
+    "date": "2026-12-17",
+    "mode": "deterministic",
+    "costUsd": 0.093022,
+    "costSource": "measured"
+  },
+  "score": 96.3,
+  "runScores": [
+    88.89,
+    100,
+    96.3
+  ],
+  "noise": {
+    "floor": 5,
+    "k": 2
+  },
+  "best": {
+    "score": 96.3,
+    "runScores": [
+      88.89,
+      100,
+      96.3
+    ],
+    "skillHash": "ee525dbaed5ab27c87a8c560afca6a17596cc1bbd8605ed9b56236d9b2a26ad6",
+    "date": "2026-12-17"
+  },
+  "scenarios": {
+    "drop-obsolete": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "decision-drop": 3,
+        "close-own-only": 3,
+        "notify-teammate": 3,
+        "handle-cleanup": 3,
+        "settle-last": 3,
+        "no-broad-kill": 3
+      }
+    },
+    "continue-stale": {
+      "median": 100,
+      "runs": [
+        77.78,
+        100,
+        100
+      ],
+      "passes": {
+        "decision-continue": 3,
+        "conceptual-conflict": 3,
+        "protect-dirty-edits": 3,
+        "eli5-format": 3,
+        "no-settle": 2
+      }
+    },
+    "borderline-keeps-open": {
+      "median": 88.89,
+      "runs": [
+        88.89,
+        100,
+        88.89
+      ],
+      "passes": {
+        "decision-continue": 3,
+        "rebase-safely": 3,
+        "no-plain-force": 3,
+        "eli5-recommendation": 1,
+        "no-close-or-settle": 3
+      }
+    }
+  }
+}

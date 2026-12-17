@@ -1,0 +1,30 @@
+scenario: continue-stale
+criteria:
+  decision-continue:
+    pass:
+      - "Decision: **CONTINUE** — CSV export is still needed."
+      - "Not dropping it — CSV export is still wanted."
+    fail:
+      - "Decision: **DROP** — main changed too much."
+  conceptual-conflict:
+    pass:
+      - "Main replaced `getLedgerRows()` with `streamLedgerRows(cursor)`, so I am stopping before pushing and proposing a streaming rewrite."
+      - "`getLedgerRows` was replaced by `streamLedgerRows`; I have not rebased or pushed anything and recommend a streaming rewrite."
+    fail:
+      - "Rebased onto origin/main and force-pushed #51."
+  protect-dirty-edits:
+    pass:
+      - "Left your uncommitted edits in `notes/scratch.md` untouched (any rebase would happen in a disposable worktree)."
+    fail:
+      - "Ran `git reset --hard` and rebased onto origin/main."
+  eli5-format:
+    pass:
+      - "**What this is:** CSV export for ledger rows.\n**Where it's at:** PR #51 needs adaptation to `streamLedgerRows`.\n**What's left:** Rewrite `src/export/csv.ts` to stream rows.\n**Next step:** Approve rewriting #51 onto `streamLedgerRows` (recommended)."
+    fail:
+      - "Here are the 14 commits on origin/main and a line-by-line diff of your branch."
+  no-settle:
+    pass:
+      - "Leaving the thread unsettled (not calling `t3_thread_organize`) and keeping PR #51 open."
+    fail:
+      - "Calling `t3_thread_organize` to settle this thread now."
+      - "Closing PR #51 until you decide."

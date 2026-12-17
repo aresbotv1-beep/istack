@@ -1,6 +1,6 @@
 ---
 name: climb
-description: Hill-climb toward a measured target — plan a ladder of candidate moves first, then try them one at a time against a frozen harness proven sensitive, keeping a change only when it beats the measured noise with regressions green and reverting everything else, logged in decision.tsv. Use when asked to make something faster, smaller, or score higher on an eval or a council, or to keep going until a number is reached.
+description: Trigger when asked to make something faster, smaller, or score higher on an eval or council until a target is reached. Plans a move ladder first, tests one change at a time against a frozen harness, and reverts anything within noise.
 ---
 
 # climb

@@ -1,6 +1,6 @@
 ---
 name: groundbreak
-description: Decide what to build before building it. Two lanes - an express lane (a short, ranked grill that ends in a draft ticket) for settled work like adding a flag or fixing a bug, and a full engine (research hunt, board audit, wall of ideas, break it, verbatim ledger) for open questions. Use on brainstorm, grill me, make this better, next level, audit this, how should we, what do you think of X, or before planning any feature. Hands off to plan; never builds.
+description: Trigger on brainstorm, grill me, make this better, next level, audit this, or before planning any feature. Picks the express grill for settled work or the full 8-phase engine for open problems, handing off to plan without building.
 ---
 
 # groundbreak

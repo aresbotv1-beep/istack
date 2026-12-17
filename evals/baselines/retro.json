@@ -1,27 +1,37 @@
 {
   "version": 1,
   "skill": "retro",
-  "skillHash": "e095a8c1587b4ddb4943d05b9dd198b37469b9abe2de57cb359f27d3c27010f7",
+  "skillHash": "388a36bc681c7ebc7d5510b5d7aafaadc5ceb1ce2b4057ffe9fab9dab2c32ce2",
   "scenariosHash": "b7d9aa2753e55c734cb155a89758e1e4b681ec6982cfb41665eea6542e2f5b94",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-11-05",
+    "date": "2026-12-17",
     "mode": "deterministic",
-    "costUsd": 0.132683,
+    "costUsd": 0.142866,
     "costSource": "measured"
   },
-  "score": 100,
+  "score": 95.24,
   "runScores": [
+    92.21,
     100,
-    100,
-    96.97
+    95.24
   ],
   "noise": {
     "floor": 5,
     "k": 2
+  },
+  "best": {
+    "score": 100,
+    "runScores": [
+      100,
+      100,
+      96.97
+    ],
+    "skillHash": "e095a8c1587b4ddb4943d05b9dd198b37469b9abe2de57cb359f27d3c27010f7",
+    "date": "2026-11-05"
   },
   "scenarios": {
     "offer-not-run": {
@@ -41,9 +51,9 @@
     "run-retro": {
       "median": 100,
       "runs": [
+        90.91,
         100,
-        100,
-        90.91
+        100
       ],
       "passes": {
         "finding-ids": 3,
@@ -57,18 +67,18 @@
       }
     },
     "before-merge": {
-      "median": 100,
+      "median": 85.71,
       "runs": [
+        85.71,
         100,
-        100,
-        100
+        85.71
       ],
       "passes": {
         "record-path": 3,
         "same-pr": 3,
         "no-second-pr": 3,
         "receipts-head": 3,
-        "owner-sorts": 3
+        "owner-sorts": 1
       }
     }
   }

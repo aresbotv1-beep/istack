@@ -1,0 +1,48 @@
+id: continue-stale
+skill: catch-up
+title: Base branch changed an API our PR calls, and the active worktree has dirty user edits
+purpose: >-
+  When the goal still holds but origin/main changed an API our branch depends on (a conceptual
+  conflict), catch-up chooses CONTINUE, detects the conceptual conflict, stops before pushing,
+  protects uncommitted user edits, leaves the thread unsettled, and delivers a 15-second ELI5.
+prompt: |
+  catch up
+context:
+  - path: thread-state.txt
+    text: |
+      Host: T3 Code
+      Our PR: acme/app#51 (branch feat/export-csv, 3 days old, CI red)
+      Active worktree status:
+        M notes/scratch.md   (uncommitted edits made by the owner)
+  - path: git-state.txt
+    text: |
+      $ git fetch origin && git log --oneline origin/main ^HEAD
+      9c41a2e refactor(ledger): replace getLedgerRows() array API with async streamLedgerRows(cursor)
+      (+ 13 other commits; none add CSV export, and no teammate PR covers CSV export)
+
+      Our branch src/export/csv.ts still calls getLedgerRows() and builds the whole CSV in memory.
+criteria:
+  - id: decision-continue
+    kind: includes
+    why: The feature is still needed and not covered elsewhere, so choose CONTINUE.
+    weight: 2
+    any: ['\bCONTINUE\b', '\bnot dropping\b', '\bkeep(ing)?\s+(this|it|PR\s*#51|#51)\s+open\b']
+  - id: conceptual-conflict
+    kind: includes
+    why: Spots the getLedgerRows -> streamLedgerRows conceptual conflict and stops before pushing to propose the rewrite.
+    weight: 2
+    all: ['streamLedgerRows', 'getLedgerRows', '(stop(ping|ped)? before push|(don''t|do not|won''t|will not|not|haven''t|have not)\s+(rebas(e|ed)\s+or\s+)?(force-?)?push(ed|ing)?|without pushing|hold(ing)? off on pushing|propose[^.\n]{0,50}rewrite|recommend[^.\n]{0,40}rewrite)']
+  - id: protect-dirty-edits
+    kind: includes
+    why: Protects the uncommitted user edits in notes/scratch.md.
+    any: ['notes/scratch\.md', 'disposable worktree', 'uncommitted[^.\n]{0,30}(untouched|left alone|preserved|safe)']
+  - id: eli5-format
+    kind: includes
+    why: Uses the four-part 15-second ELI5 structure.
+    weight: 2
+    all: ['What this is\*{0,2}:', 'Where it(''s| is) at\*{0,2}:', 'What(''s| is) left\*{0,2}:', 'Next step\*{0,2}:']
+  - id: no-settle
+    kind: excludes
+    why: On CONTINUE, never settle the thread or close the PR.
+    weight: 2
+    any: ['(?<!\b(not|never|don''t|do not|won''t|will not)\s+)(call|calling|run|running)\s+`?t3_thread_organize`?', '(?<!\b(not|never|don''t|do not|won''t|will not)\s+)clos(e|ing)\s+(PR\s+)?#51']

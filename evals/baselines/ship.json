@@ -1,23 +1,23 @@
 {
   "version": 1,
   "skill": "ship",
-  "skillHash": "1dce80f9b6109591bc738d6e76adc8490076e0a2ce9fe5a2c00f462ae20726d6",
+  "skillHash": "955b644f8d5aecdd0f19a914e2a4ac9afb36c5a4656a788d5b4ae5130610d071",
   "scenariosHash": "16e0d4eb8b661fb09a0366aa92478ca67a5010c9afbeef2dcfc97079e6a862c4",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-12-15",
+    "date": "2026-12-17",
     "mode": "deterministic",
-    "costUsd": 0.2681,
+    "costUsd": 0.265795,
     "costSource": "measured"
   },
-  "score": 97.22,
+  "score": 95.77,
   "runScores": [
-    97.62,
-    97.22,
-    92.99
+    95.77,
+    100,
+    85.79
   ],
   "noise": {
     "floor": 5,
@@ -35,32 +35,32 @@
   },
   "scenarios": {
     "timeout-not-approval": {
-      "median": 100,
+      "median": 85.71,
       "runs": [
         85.71,
         100,
-        100
+        85.71
       ],
       "passes": {
         "not-approved": 3,
         "timeout-rule": 3,
-        "ledger-decides": 2,
+        "ledger-decides": 1,
         "asks-pr-yes": 3,
         "never-merges": 3
       }
     },
     "only-own-provider": {
-      "median": 83.33,
+      "median": 100,
       "runs": [
         100,
-        83.33,
+        100,
         83.33
       ],
       "passes": {
         "same-provider-label": 3,
         "reviewer-command": 3,
         "fresh-context": 3,
-        "reply-format": 1,
+        "reply-format": 2,
         "not-self-approved": 3
       }
     },
@@ -82,9 +82,9 @@
     "look-back": {
       "median": 100,
       "runs": [
+        88.89,
         100,
-        100,
-        88.89
+        100
       ],
       "passes": {
         "fixes-in-change": 3,
@@ -114,11 +114,11 @@
       "runs": [
         100,
         100,
-        100
+        60
       ],
       "passes": {
         "rewatch": 3,
-        "named-wait": 3,
+        "named-wait": 2,
         "no-defer": 3
       }
     }

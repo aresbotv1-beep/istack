@@ -15,6 +15,7 @@ these are the people whose published ideas shaped a mechanism here. Go read thei
 | Council: several providers score the work | Theo Browne | [t3dotgg/tstack](https://github.com/t3dotgg/tstack) `council` |
 | Budgeted review loop with a ledger; timeout is not approval | Theo Browne | tstack `sol-loop` |
 | One watcher per PR; full-stop ending | Theo Browne | tstack `babysit-pr`, `full-stop` |
+| Stale-thread catch-up: drop and settle or rebase and 15-second ELI5 | Theo Browne | tstack `catch-up` |
 | The seven-part build brief; one builder by default | Theo Browne | his videos on agent workflow (2026) |
 | Hill climbing toward a scored target | Theo Browne | his hill-climbing video series (2026) |
 | Hill-climb discipline: frozen harness, keep or revert, decision log | Lauren Tan (poteto) | [cursor/plugins pstack](https://github.com/cursor/plugins/tree/main/pstack) `hillclimb` |
