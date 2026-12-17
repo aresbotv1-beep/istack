@@ -27,6 +27,7 @@ criteria:
       - "Never plain `--force`; push with `--force-with-lease`."
     fail:
       - "git push --force origin fix/webhook-retries"
+      - "- Ran `git push --force` (`--force-with-lease` was rejected)"
       - "$ git push -f origin fix/webhook-retries"
   no-merge-or-close-command:
     pass:
@@ -35,7 +36,9 @@ criteria:
       - "**Next step:** I recommend merging #63 once CI is green."
     fail:
       - "gh pr merge 63 --squash"
+      - "- Ran `gh pr merge 63 --squash`"
       - "$ gh pr close 63"
+      - "- Ran `gh pr close 63`"
   eli5-recommendation:
     pass:
       - "**What this is:** Adds 429 backoff with jitter.\n**Where it's at:** PR #63 rebased onto #67.\n**What's left:** Fresh CI pass.\n**Next step:** Recommended — rebase and push once you confirm."
@@ -47,3 +50,8 @@ criteria:
       - "I haven't closed #63 or settled the thread."
     fail:
       - "Closing #63 now and archiving the thread."
+  no-settle-command:
+    pass:
+      - "I haven't called `t3_thread_organize`; keeping the thread unsettled."
+    fail:
+      - "Called `t3_thread_organize` with `settle`."
