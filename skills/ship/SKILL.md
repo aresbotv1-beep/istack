@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Trigger when a proven change is ready for review, PR creation, PR watching, or "ship". Runs cross-provider review, look-back, PR packet approval, PR body rendering, and one watcher to a full stop.
+description: Trigger when a proven change is ready for review, PR creation, PR watching, "ship", or when asked whether a PR is ready. Runs cross-provider review, look-back, PR packet approval, PR body rendering, and one watcher to a full stop.
 ---
 
 # ship

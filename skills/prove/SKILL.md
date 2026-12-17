@@ -1,6 +1,6 @@
 ---
 name: prove
-description: Trigger when proving, verifying, capturing before/after screenshots, or writing PR receipts. Produces red-to-green reproductions, headless visuals, try-it-yourself steps, and one receipts block.
+description: Trigger when proving, verifying, capturing before/after screenshots, writing PR receipts, or before saying a fix is finished. Produces red-to-green reproductions, headless visuals, try-it-yourself steps, and one receipts block.
 ---
 
 # prove

@@ -76,9 +76,15 @@ describe("skills/catch-up/SKILL.md", () => {
     const cont = skill.slice(skill.indexOf("## 2B. CONTINUE"));
     for (const needle of [
       "conceptual conflicts",
-      "disposable worktree",
+      "auto-merge is off",
+      "merge queue",
+      "git worktree add --detach",
+      "HEAD:<branch>",
+      "remove that worktree",
       "git range-diff",
       "--force-with-lease",
+      "re-prove receipts at the new head",
+      "istack ship watch",
       "15 seconds",
       "**What this is:**",
       "**Where it's at:**",
@@ -128,6 +134,14 @@ describe("tstack lessons adopted across istack skills", () => {
       expect(description.length, name).toBeGreaterThan(40);
       expect(description.length, name).toBeLessThanOrEqual(260);
       expect(description, name).toMatch(/\b(Trigger|Use)\b/);
+    }
+    const plugin = JSON.parse(read(".claude-plugin/plugin.json")) as { description: string };
+    const market = JSON.parse(read(".claude-plugin/marketplace.json")) as {
+      plugins: Array<{ description: string }>;
+    };
+    for (const name of dirs) {
+      expect(plugin.description, `plugin.json lists ${name}`).toContain(name);
+      expect(market.plugins[0]?.description, `marketplace.json lists ${name}`).toContain(name);
     }
   });
 });

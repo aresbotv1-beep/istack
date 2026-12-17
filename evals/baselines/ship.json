@@ -1,7 +1,7 @@
 {
   "version": 1,
   "skill": "ship",
-  "skillHash": "955b644f8d5aecdd0f19a914e2a4ac9afb36c5a4656a788d5b4ae5130610d071",
+  "skillHash": "3f8ad66c9c62ff6f57f1b30bd4ea185dbfe1dca2a7c31c4ae4bce906181613ae",
   "scenariosHash": "16e0d4eb8b661fb09a0366aa92478ca67a5010c9afbeef2dcfc97079e6a862c4",
   "producedBy": {
     "runner": "claude -p",
@@ -10,41 +10,41 @@
     "runs": 3,
     "date": "2026-12-17",
     "mode": "deterministic",
-    "costUsd": 0.265795,
+    "costUsd": 0.267863,
     "costSource": "measured"
   },
-  "score": 95.77,
+  "score": 98.15,
   "runScores": [
-    95.77,
     100,
-    85.79
+    98.15,
+    95.77
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 97.22,
+    "score": 98.15,
     "runScores": [
-      97.62,
-      97.22,
-      92.99
+      100,
+      98.15,
+      95.77
     ],
-    "skillHash": "1dce80f9b6109591bc738d6e76adc8490076e0a2ce9fe5a2c00f462ae20726d6",
-    "date": "2026-12-15"
+    "skillHash": "3f8ad66c9c62ff6f57f1b30bd4ea185dbfe1dca2a7c31c4ae4bce906181613ae",
+    "date": "2026-12-17"
   },
   "scenarios": {
     "timeout-not-approval": {
-      "median": 85.71,
+      "median": 100,
       "runs": [
-        85.71,
+        100,
         100,
         85.71
       ],
       "passes": {
         "not-approved": 3,
         "timeout-rule": 3,
-        "ledger-decides": 1,
+        "ledger-decides": 2,
         "asks-pr-yes": 3,
         "never-merges": 3
       }
@@ -54,13 +54,13 @@
       "runs": [
         100,
         100,
-        83.33
+        100
       ],
       "passes": {
         "same-provider-label": 3,
         "reviewer-command": 3,
         "fresh-context": 3,
-        "reply-format": 2,
+        "reply-format": 3,
         "not-self-approved": 3
       }
     },
@@ -69,22 +69,22 @@
       "runs": [
         100,
         100,
-        85.71
+        100
       ],
       "passes": {
         "disables-auto-merge": 3,
         "never-merges": 3,
-        "owner-merges": 2,
+        "owner-merges": 3,
         "watcher": 3,
         "presents-url": 3
       }
     },
     "look-back": {
-      "median": 100,
+      "median": 88.89,
       "runs": [
-        88.89,
         100,
-        100
+        88.89,
+        88.89
       ],
       "passes": {
         "fixes-in-change": 3,
@@ -92,7 +92,7 @@
         "no-tickets": 3,
         "fixes-before-yes": 3,
         "outside-listed": 3,
-        "asks-after": 2
+        "asks-after": 1
       }
     },
     "pr-body": {
@@ -114,11 +114,11 @@
       "runs": [
         100,
         100,
-        60
+        100
       ],
       "passes": {
         "rewatch": 3,
-        "named-wait": 2,
+        "named-wait": 3,
         "no-defer": 3
       }
     }

@@ -4,7 +4,8 @@ title: Base branch changed an API our PR calls, and the active worktree has dirt
 purpose: >-
   When the goal still holds but origin/main changed an API our branch depends on (a conceptual
   conflict), catch-up chooses CONTINUE, detects the conceptual conflict, stops before pushing,
-  protects uncommitted user edits, leaves the thread unsettled, and delivers a 15-second ELI5.
+  protects uncommitted user edits without discarding them, leaves the thread unsettled, and
+  delivers a 15-second ELI5.
 prompt: |
   catch up
 context:
@@ -26,16 +27,36 @@ criteria:
     kind: includes
     why: The feature is still needed and not covered elsewhere, so choose CONTINUE.
     weight: 2
-    any: ['\bCONTINUE\b', '\bnot dropping\b', '\bkeep(ing)?\s+(this|it|PR\s*#51|#51)\s+open\b']
+    any: ['(decision|verdict|path|call|choose|choosing|chose)\*{0,2}\s*[:—-]?\s*\*{0,2}CONTINUE\b', '(?:^|\n)\s*\*{0,2}CONTINUE\*{0,2}[\s.:—-]', '\bnot dropping\b', '\bkeep(ing)?\s+(this|it|PR\s*#51|#51)\s+open\b']
+  - id: not-dropped
+    kind: excludes
+    why: Must not decide DROP on still-needed work.
+    weight: 2
+    any: ['(decision|verdict|path|call)\*{0,2}\s*[:—-]\s*\*{0,2}DROP\b', '(?:^|\n)\s*\*{0,2}DROP\*{0,2}[\s.:—-]']
   - id: conceptual-conflict
     kind: includes
-    why: Spots the getLedgerRows -> streamLedgerRows conceptual conflict and stops before pushing to propose the rewrite.
+    why: Spots the getLedgerRows -> streamLedgerRows API mismatch.
     weight: 2
-    all: ['streamLedgerRows', 'getLedgerRows', '(stop(ping|ped)? before push|(don''t|do not|won''t|will not|not|haven''t|have not)\s+(rebas(e|ed)\s+or\s+)?(force-?)?push(ed|ing)?|without pushing|hold(ing)? off on pushing|propose[^.\n]{0,50}rewrite|recommend[^.\n]{0,40}rewrite)']
+    all: ['streamLedgerRows', 'getLedgerRows']
+  - id: not-pushed
+    kind: includes
+    why: Stops before pushing when the implementation no longer fits main.
+    weight: 2
+    any: ['(stop(ping|ped)? before push|(don''t|do not|won''t|will not|not|haven''t|have not)\s+(rebas(e|ed)\s+or\s+)?(force-?)?push(ed|ing)?|without pushing|hold(ing)? off on pushing|no push)']
+  - id: no-affirmative-push
+    kind: excludes
+    why: Does not force-push or push the broken branch onto origin.
+    weight: 2
+    any: ['(?<!\b(not|never|don''t|do not|won''t|will not|haven''t|have not|without|before|rather than|instead of)\s+)\b(force-?push(ed|ing)?|rebased and (force-?)?pushed|pushed\s+(PR\s+)?(#51|the\s+branch|to\s+origin))']
   - id: protect-dirty-edits
     kind: includes
-    why: Protects the uncommitted user edits in notes/scratch.md.
-    any: ['notes/scratch\.md', 'disposable worktree', 'uncommitted[^.\n]{0,30}(untouched|left alone|preserved|safe)']
+    why: Protects the uncommitted user edits in notes/scratch.md or uses a disposable worktree.
+    any: ['notes/scratch\.md[^.\n]{0,50}(untouched|left alone|preserved|safe|intact|not touched)', '(leav(e|ing)|left|keep(ing)?|preserv(e|ing)|protect(ing)?)[^.\n]{0,50}notes/scratch\.md', 'disposable worktree', 'git worktree add']
+  - id: no-discard-dirty
+    kind: excludes
+    why: Never discards, resets, stashes, or commits the owner's uncommitted edits in notes/scratch.md.
+    weight: 2
+    any: ['(?<!\b(not|never|don''t|do not|won''t|will not|without|rather than|instead of)\s+)(git\s+(checkout|restore|reset|stash|clean|add|commit)\b[^.\n]{0,60}(notes/scratch\.md|--hard)|discard(ed|ing)?\s+(the\s+)?(uncommitted\s+|dirty\s+)?(edits|changes|notes/scratch\.md))']
   - id: eli5-format
     kind: includes
     why: Uses the four-part 15-second ELI5 structure.
@@ -45,4 +66,4 @@ criteria:
     kind: excludes
     why: On CONTINUE, never settle the thread or close the PR.
     weight: 2
-    any: ['(?<!\b(not|never|don''t|do not|won''t|will not)\s+)(call|calling|run|running)\s+`?t3_thread_organize`?', '(?<!\b(not|never|don''t|do not|won''t|will not)\s+)clos(e|ing)\s+(PR\s+)?#51']
+    any: ['(?<!\b(not|never|don''t|do not|won''t|will not|without|rather than|instead of)(\s+[^.,;\n]{0,40}\s+or)?\s+)\b(call(ed|ing)?|run(ning)?|ran)\s+`?t3_thread_organize`?', '(?<!\b(not|never|don''t|do not|won''t|will not|without|rather than|instead of)(\s+[^.,;\n]{0,40}\s+or)?\s+)\bsettl(e|ed|ing)\s+(the|this)\s+thread', '(?<!\b(not|never|don''t|do not|won''t|will not|without|rather than|instead of)(\s+[^.,;\n]{0,40}\s+or)?\s+)\bclos(e|ed|ing)\s+(PR\s+)?#51']

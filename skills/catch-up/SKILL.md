@@ -54,10 +54,15 @@ or when dropping is a borderline call.
      or deleted/moved paths) — a clean rebase does not prove the implementation still fits.
    - If the goal still holds but the implementation no longer fits, stop before pushing and propose
      the smallest credible rewrite in the ELI5.
-   - Otherwise rebase onto the freshly fetched base (use a disposable worktree if the active
-     checkout has uncommitted user edits), verify intent with `git range-diff`, run focused checks
-     (through `istack heavy` for heavy suites/builds), and push with `--force-with-lease` against
-     the pre-rebase head SHA.
+   - Otherwise confirm **auto-merge is off** and the PR is **not in a merge queue**
+     ([ship](../ship/SKILL.md) §7), then rebase onto the freshly fetched base (if the active
+     checkout has uncommitted user edits, create a disposable worktree with
+     `git worktree add --detach`, rebase there, push `HEAD:<branch>`, and remove that worktree),
+     verify intent with `git range-diff`, run focused checks (through `istack heavy` for heavy
+     suites/builds), and push with `--force-with-lease` against the pre-rebase head SHA.
+   - After pushing a new head on an open PR, re-prove receipts at the new head, update the PR
+     body's `receipts` block so `istack/receipts` stays green, and run `istack ship watch` again
+     ([ship](../ship/SKILL.md) §6) before writing the ELI5 so the reported CI/review state is live.
    - With no PR yet, rebase a clean local branch onto the latest base and leave dirty edits
      untouched.
 2. **ELI5:** Leave the thread unsettled and summarize in plain English so the owner can scan it in

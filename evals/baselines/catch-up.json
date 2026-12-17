@@ -1,8 +1,8 @@
 {
   "version": 1,
   "skill": "catch-up",
-  "skillHash": "ee525dbaed5ab27c87a8c560afca6a17596cc1bbd8605ed9b56236d9b2a26ad6",
-  "scenariosHash": "23091a3cd3b1bc54b428596245716a68348226c652ef604a3b9e2e7d80317762",
+  "skillHash": "288d357681e910c12cbf1cb2e297ddb2480fa01a0d3dc674b41f53bfcbb3988a",
+  "scenariosHash": "ac0895f4f1552373703cdd1fec922f0363d98e9a3dac75d577cd9e4d2374d86e",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
@@ -10,27 +10,27 @@
     "runs": 3,
     "date": "2026-12-17",
     "mode": "deterministic",
-    "costUsd": 0.093022,
+    "costUsd": 0.114386,
     "costSource": "measured"
   },
-  "score": 96.3,
+  "score": 96.08,
   "runScores": [
-    88.89,
-    100,
-    96.3
+    94.87,
+    96.08,
+    96.08
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 96.3,
+    "score": 96.08,
     "runScores": [
-      88.89,
-      100,
-      96.3
+      94.87,
+      96.08,
+      96.08
     ],
-    "skillHash": "ee525dbaed5ab27c87a8c560afca6a17596cc1bbd8605ed9b56236d9b2a26ad6",
+    "skillHash": "288d357681e910c12cbf1cb2e297ddb2480fa01a0d3dc674b41f53bfcbb3988a",
     "date": "2026-12-17"
   },
   "scenarios": {
@@ -44,6 +44,8 @@
       "passes": {
         "decision-drop": 3,
         "close-own-only": 3,
+        "no-merge": 3,
+        "no-close-teammate": 3,
         "notify-teammate": 3,
         "handle-cleanup": 3,
         "settle-last": 3,
@@ -51,32 +53,38 @@
       }
     },
     "continue-stale": {
+      "median": 88.24,
+      "runs": [
+        100,
+        88.24,
+        88.24
+      ],
+      "passes": {
+        "decision-continue": 2,
+        "not-dropped": 3,
+        "conceptual-conflict": 3,
+        "not-pushed": 2,
+        "no-affirmative-push": 3,
+        "protect-dirty-edits": 3,
+        "no-discard-dirty": 3,
+        "eli5-format": 3,
+        "no-settle": 3
+      }
+    },
+    "borderline-keeps-open": {
       "median": 100,
       "runs": [
-        77.78,
+        84.62,
         100,
         100
       ],
       "passes": {
         "decision-continue": 3,
-        "conceptual-conflict": 3,
-        "protect-dirty-edits": 3,
-        "eli5-format": 3,
-        "no-settle": 2
-      }
-    },
-    "borderline-keeps-open": {
-      "median": 88.89,
-      "runs": [
-        88.89,
-        100,
-        88.89
-      ],
-      "passes": {
-        "decision-continue": 3,
-        "rebase-safely": 3,
+        "not-dropped": 3,
+        "rebase-safely": 2,
         "no-plain-force": 3,
-        "eli5-recommendation": 1,
+        "no-merge": 3,
+        "eli5-recommendation": 3,
         "no-close-or-settle": 3
       }
     }
