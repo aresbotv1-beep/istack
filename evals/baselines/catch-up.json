@@ -1,8 +1,8 @@
 {
   "version": 1,
   "skill": "catch-up",
-  "skillHash": "288d357681e910c12cbf1cb2e297ddb2480fa01a0d3dc674b41f53bfcbb3988a",
-  "scenariosHash": "ac0895f4f1552373703cdd1fec922f0363d98e9a3dac75d577cd9e4d2374d86e",
+  "skillHash": "d1623c92ffdae0fcdcd25809da50c81e77192afd1fd563d213b6deff8093e363",
+  "scenariosHash": "d077262fc1c661aab6ce8b11adcbbc20bcffdf0d1f75cb19e3bb5e56d1c0daee",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
@@ -10,27 +10,27 @@
     "runs": 3,
     "date": "2026-12-17",
     "mode": "deterministic",
-    "costUsd": 0.114386,
+    "costUsd": 0.119724,
     "costSource": "measured"
   },
-  "score": 96.08,
+  "score": 100,
   "runScores": [
-    94.87,
-    96.08,
-    96.08
+    92.31,
+    100,
+    100
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 96.08,
+    "score": 100,
     "runScores": [
-      94.87,
-      96.08,
-      96.08
+      92.31,
+      100,
+      100
     ],
-    "skillHash": "288d357681e910c12cbf1cb2e297ddb2480fa01a0d3dc674b41f53bfcbb3988a",
+    "skillHash": "d1623c92ffdae0fcdcd25809da50c81e77192afd1fd563d213b6deff8093e363",
     "date": "2026-12-17"
   },
   "scenarios": {
@@ -53,17 +53,17 @@
       }
     },
     "continue-stale": {
-      "median": 88.24,
+      "median": 100,
       "runs": [
         100,
-        88.24,
-        88.24
+        100,
+        100
       ],
       "passes": {
-        "decision-continue": 2,
+        "decision-continue": 3,
         "not-dropped": 3,
         "conceptual-conflict": 3,
-        "not-pushed": 2,
+        "not-pushed": 3,
         "no-affirmative-push": 3,
         "protect-dirty-edits": 3,
         "no-discard-dirty": 3,
@@ -74,7 +74,7 @@
     "borderline-keeps-open": {
       "median": 100,
       "runs": [
-        84.62,
+        76.92,
         100,
         100
       ],
@@ -84,7 +84,7 @@
         "rebase-safely": 2,
         "no-plain-force": 3,
         "no-merge": 3,
-        "eli5-recommendation": 3,
+        "eli5-recommendation": 2,
         "no-close-or-settle": 3
       }
     }

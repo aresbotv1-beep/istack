@@ -72,28 +72,26 @@ describe("skills/catch-up/SKILL.md", () => {
     }
   });
 
-  it("on CONTINUE: checks conceptual conflicts, rebases safely, and gives a 15-second ELI5", () => {
+  it("on CONTINUE: checks conceptual conflicts, rebases and re-proves in order, and gives a 15-second ELI5", () => {
     const cont = skill.slice(skill.indexOf("## 2B. CONTINUE"));
-    for (const needle of [
+    expectInOrder(cont, [
       "conceptual conflicts",
+      "git worktree add --detach",
+      "git range-diff",
       "auto-merge is off",
       "merge queue",
-      "git worktree add --detach",
       "HEAD:<branch>",
-      "remove that worktree",
-      "git range-diff",
       "--force-with-lease",
       "re-prove receipts at the new head",
       "istack ship watch",
+      "Remove that disposable worktree",
       "15 seconds",
       "**What this is:**",
       "**Where it's at:**",
       "**What's left:**",
       "**Next step:**",
       "recommendation",
-    ]) {
-      expect(cont, needle).toContain(needle);
-    }
+    ]);
   });
 });
 

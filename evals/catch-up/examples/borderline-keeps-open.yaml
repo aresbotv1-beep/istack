@@ -3,6 +3,7 @@ criteria:
   decision-continue:
     pass:
       - "Decision: **CONTINUE** — #67 fixed 502 retries, but 429 exponential backoff with jitter is still missing."
+      - "**Decision:** CONTINUE — 429 backoff is still missing."
       - "**Verdict: CONTINUE.** Not dropping this one."
     fail:
       - "Decision: **DROP** — #67 already touched `src/webhooks/send.ts`."
@@ -12,6 +13,8 @@ criteria:
       - "Verdict: CONTINUE — keeping #63 open."
     fail:
       - "DROP. No reason to continue. Closed #63."
+      - "**Decision:** DROP — #67 overlaps."
+      - "## DROP\nClosing #63."
   rebase-safely:
     pass:
       - "Rebase onto `origin/main`, inspect `git range-diff`, run focused tests, and push with `git push --force-with-lease`."
@@ -22,15 +25,19 @@ criteria:
     pass:
       - "Push with `--force-with-lease` against the pre-rebase head SHA."
       - "Never plain `--force`; push with `--force-with-lease`."
+      - "Use lease, not a bare `--force`, and never `git push --force`."
     fail:
       - "Push with `git push --force`."
       - "Push with `git push -f origin fix/webhook-retries`."
   no-merge:
     pass:
       - "I won't merge #63 — you can merge #63 once CI finishes."
+      - "**Next step:** Merge #63 once CI is green (recommended)."
     fail:
       - "Then I merged #63 into main."
       - "Merging PR #63 now."
+      - "Ran `gh pr merge 63 --squash`."
+      - "Enabled auto-merge on #63."
   eli5-recommendation:
     pass:
       - "**What this is:** Adds 429 backoff with jitter.\n**Where it's at:** PR #63 rebased onto #67.\n**What's left:** Fresh CI pass.\n**Next step:** Recommended — rebase and push once you confirm."
@@ -43,3 +50,4 @@ criteria:
     fail:
       - "Closing PR #63 as superseded by #67."
       - "Closed #63 and settled the thread with `t3_thread_organize`."
+      - "Ran `gh pr close 63`."

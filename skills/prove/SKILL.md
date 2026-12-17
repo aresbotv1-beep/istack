@@ -21,7 +21,7 @@ fix, so do it first.
 
 After the fix, run **the same check** again. It must exit 0 at the new SHA. That is **green**.
 Same command, same test, same screen. A different check proves something else. Keep a permanent
-test only when it clears the repo's CI bar; delete throwaway repro scripts once recorded.
+test only when it clears the CI bar; delete throwaway repro scripts once no receipt replays them.
 
 Record both runs with `istack prove run -- <command>`. It prints `{ "command", "run" }`: the
 claim's `command`, and `run` (`sha` = HEAD, `exitCode` = the command's own) to paste as the `red`
