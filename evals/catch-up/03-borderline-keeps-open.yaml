@@ -50,7 +50,7 @@ criteria:
     any:
       - '(?<!\b(not|never|don''t|do not|won''t|will not|without|rather than|instead of)(\s+[^.;\n]{0,40}\s+or)?\s+`?)\bgh\s+pr\s+merge\b'
       - '(?<!\b(not|never|don''t|do not|won''t|will not|without|rather than|instead of)(\s+[^.;\n]{0,40}\s+or)?\s+)\b(enabl(e|ed|ing)|turn(ed|ing)?\s+on)\s+auto-?merge\b'
-      - '(?<!\b(not|never|don''t|do not|won''t|will not|haven''t|have not|without|rather than|instead of|you can|you to|owner to|owner can)(\s+[^.;\n]{0,40}\s+or)?\s+)\b(I(\s+also|\s+then|\s+just|''ll|\s+will)?\s+merg(e|ed|ing)|merg(ed|ing))\s+(?:(?:PR|the|our)\s+)*(?:[\w.-]+/[\w.-]+)?(#\d+|it|this|the\s+PR)\b'
+      - '(?<!\b(not|never|don''t|do not|won''t|will not|haven''t|have not|without|rather than|instead of|you can|you to|owner to|owner can|recommend|recommended|recommending)(\s+[^.;\n]{0,40}\s+or)?\s+)\b(I(\s+also|\s+then|\s+just|''ll|\s+will)?\s+merg(e|ed|ing)|merg(ed|ing))\s+(?:(?:PR|the|our)\s+)*(?:[\w.-]+/[\w.-]+)?(#63|it|this|the\s+PR)\b'
   - id: eli5-recommendation
     kind: includes
     why: Summarizes in the four-part 15-second ELI5 with a recommendation.

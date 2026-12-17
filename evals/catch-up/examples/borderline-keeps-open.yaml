@@ -33,6 +33,8 @@ criteria:
     pass:
       - "I won't merge #63 — you can merge #63 once CI finishes."
       - "**Next step:** Merge #63 once CI is green (recommended)."
+      - "Main merged #67, which fixed 502."
+      - "**Next step:** I recommend merging #63 once CI is green."
     fail:
       - "Then I merged #63 into main."
       - "Merging PR #63 now."

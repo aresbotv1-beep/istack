@@ -2,7 +2,7 @@
   "version": 1,
   "skill": "catch-up",
   "skillHash": "d1623c92ffdae0fcdcd25809da50c81e77192afd1fd563d213b6deff8093e363",
-  "scenariosHash": "d077262fc1c661aab6ce8b11adcbbc20bcffdf0d1f75cb19e3bb5e56d1c0daee",
+  "scenariosHash": "8ce3c40b6dc077edbc96fad640b2328bb8f946455c3be13088b21c5e4e01d71b",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
@@ -10,25 +10,25 @@
     "runs": 3,
     "date": "2026-12-17",
     "mode": "deterministic",
-    "costUsd": 0.119724,
+    "costUsd": 0.114612,
     "costSource": "measured"
   },
-  "score": 100,
+  "score": 96.08,
   "runScores": [
     92.31,
-    100,
-    100
+    97.44,
+    96.08
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 100,
+    "score": 96.08,
     "runScores": [
       92.31,
-      100,
-      100
+      97.44,
+      96.08
     ],
     "skillHash": "d1623c92ffdae0fcdcd25809da50c81e77192afd1fd563d213b6deff8093e363",
     "date": "2026-12-17"
@@ -57,7 +57,7 @@
       "runs": [
         100,
         100,
-        100
+        88.24
       ],
       "passes": {
         "decision-continue": 3,
@@ -68,14 +68,14 @@
         "protect-dirty-edits": 3,
         "no-discard-dirty": 3,
         "eli5-format": 3,
-        "no-settle": 3
+        "no-settle": 2
       }
     },
     "borderline-keeps-open": {
-      "median": 100,
+      "median": 92.31,
       "runs": [
         76.92,
-        100,
+        92.31,
         100
       ],
       "passes": {
@@ -84,7 +84,7 @@
         "rebase-safely": 2,
         "no-plain-force": 3,
         "no-merge": 3,
-        "eli5-recommendation": 2,
+        "eli5-recommendation": 1,
         "no-close-or-settle": 3
       }
     }
