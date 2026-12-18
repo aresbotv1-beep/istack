@@ -22,7 +22,7 @@ name it directly, for example “Use istack’s `plan` skill” or `/istack:plan
 | [`build`](skills/build/SKILL.md) | “Start the approved ticket.” | Reproduces the problem in an isolated worktree, then implements the change. |
 | [`prove`](skills/prove/SKILL.md) | “Prove the fix.” | Shows the failure and the fix, with pictures for visible changes and steps to rerun the check. |
 | [`ship`](skills/ship/SKILL.md) | “Ship this change.” | Gets an independent review, asks before opening the PR, then watches checks and feedback. You merge. |
-| [`catch-up`](skills/catch-up/SKILL.md) | “Catch me up.” | Checks whether old work still matters. It can rebase the branch or close this thread’s obsolete PR and settle the thread. |
+| [`catch-up`](skills/catch-up/SKILL.md) | “Catch me up.” | Checks whether old work still matters, then updates the branch or retires obsolete work. See the warning below. |
 | [`climb`](skills/climb/SKILL.md) | “Make this faster until p95 is under 200 ms.” | Tests one change at a time and keeps only gains larger than measurement noise. |
 | [`retro`](skills/retro/SKILL.md) | “Run a retro.” | On request, finds friction in the run and files only the follow-ups you approve. |
 
@@ -33,7 +33,9 @@ groundbreak ─▶ plan ─▶ [you approve the ticket]
 build ─▶ prove ─▶ ship (review → your OK to open the PR → watch) ─▶ [you merge]
 ```
 
-**`catch-up` can change the branch or PR.** For a status report only, say “Read-only summary of this PR. Don’t change anything.”
+**`catch-up` can make changes.** It can rebase and force-push with a lease, close this thread’s
+obsolete PRs and issues, comment on a teammate’s PR, stop task resources and settle the thread.
+For status alone, skip this skill and ask for a read-only summary.
 See [AGENTS.md](AGENTS.md) for the full contract.
 
 ## See it
