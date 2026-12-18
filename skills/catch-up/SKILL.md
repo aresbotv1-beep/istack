@@ -58,7 +58,8 @@ or when dropping is a borderline call.
      1. If the active checkout has uncommitted user edits, create a disposable worktree with
         `git worktree add --detach` at the branch head and run steps 2–5 inside it.
      2. Rebase onto the freshly fetched base, verify intent with `git range-diff`, and run focused
-        checks (through `istack heavy` for heavy suites/builds).
+        checks (use `istack heavy` for heavy suites/builds
+        only in a repository the owner or team trusts; otherwise run checks inside the sandbox without `istack heavy`).
      3. Confirm **auto-merge is off** and the PR is **not in a merge queue**
         ([ship](../ship/SKILL.md) §7).
      4. Push (`HEAD:<branch>` from a detached worktree) with `--force-with-lease` against the

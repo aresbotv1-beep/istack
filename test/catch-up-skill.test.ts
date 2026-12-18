@@ -78,6 +78,8 @@ describe("skills/catch-up/SKILL.md", () => {
       "conceptual conflicts",
       "git worktree add --detach",
       "git range-diff",
+      "only in a repository the owner or team trusts",
+      "inside the sandbox without",
       "auto-merge is off",
       "merge queue",
       "HEAD:<branch>",

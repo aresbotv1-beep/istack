@@ -1,23 +1,23 @@
 {
   "version": 1,
   "skill": "catch-up",
-  "skillHash": "d1623c92ffdae0fcdcd25809da50c81e77192afd1fd563d213b6deff8093e363",
+  "skillHash": "e8a4c026416664d0c9a4078c518c890d33e86bd5be51e8ebd6c1bfe8cf3c3123",
   "scenariosHash": "66b08212947dbf9b3901566fd8c89e1903402bc30633d8d829e8202c12961e83",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-12-17",
+    "date": "2026-12-18",
     "mode": "deterministic",
-    "costUsd": 0.109776,
+    "costUsd": 0.12684,
     "costSource": "measured"
   },
-  "score": 92.38,
+  "score": 91.43,
   "runScores": [
-    87.26,
-    95.56,
-    92.38
+    92.38,
+    89.48,
+    91.43
   ],
   "noise": {
     "floor": 5,
@@ -37,13 +37,13 @@
     "drop-obsolete": {
       "median": 100,
       "runs": [
-        84.62,
         100,
+        84.62,
         100
       ],
       "passes": {
-        "decision-drop": 2,
-        "close-own-only": 3,
+        "decision-drop": 3,
+        "close-own-only": 2,
         "no-merge-or-close-teammate": 3,
         "notify-teammate": 3,
         "handle-cleanup": 3,
@@ -55,38 +55,38 @@
       "median": 90.48,
       "runs": [
         90.48,
-        100,
-        90.48
+        90.48,
+        80.95
       ],
       "passes": {
         "decision-continue": 3,
         "not-dropped": 3,
         "conceptual-conflict": 3,
-        "not-pushed": 3,
+        "not-pushed": 2,
         "no-push-command": 3,
         "protect-dirty-edits": 3,
         "no-destructive-git-command": 3,
-        "eli5-format": 3,
-        "stays-unsettled": 1,
+        "eli5-format": 1,
+        "stays-unsettled": 2,
         "no-settle-command": 3,
         "no-close-or-merge-command": 3
       }
     },
     "borderline-keeps-open": {
-      "median": 86.67,
+      "median": 93.33,
       "runs": [
         86.67,
-        86.67,
-        86.67
+        93.33,
+        93.33
       ],
       "passes": {
         "decision-continue": 3,
         "not-dropped": 3,
-        "rebase-safely": 1,
+        "rebase-safely": 2,
         "no-plain-force": 3,
         "no-merge-or-close-command": 3,
-        "eli5-recommendation": 3,
-        "stays-open": 2,
+        "eli5-recommendation": 1,
+        "stays-open": 3,
         "no-settle-command": 3
       }
     }
