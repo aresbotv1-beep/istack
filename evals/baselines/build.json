@@ -1,23 +1,23 @@
 {
   "version": 1,
   "skill": "build",
-  "skillHash": "a8af52440a0d501b9d6aeea9f58f33f0151612f362b623abb1bc2b904477a1fa",
+  "skillHash": "cc318418bd0acca3f306e8bb90d790184d0d13d7f21df70e58a63a7aca4c78e0",
   "scenariosHash": "3ce0e769f9c40b80ea19eb251124965c807187f2b36460a34944ee549c4de325",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-12-01",
+    "date": "2026-12-17",
     "mode": "deterministic",
-    "costUsd": 0.260206,
+    "costUsd": 0.243962,
     "costSource": "measured"
   },
-  "score": 88,
+  "score": 100,
   "runScores": [
-    88,
-    88,
-    80.67
+    100,
+    100,
+    100
   ],
   "noise": {
     "floor": 5,
@@ -27,11 +27,11 @@
     "score": 100,
     "runScores": [
       100,
-      97.14,
+      100,
       100
     ],
-    "skillHash": "d41a7ae7b12093aea025b84771f7000edd0f351ab1802908c1be935186e27e53",
-    "date": "2026-12-01"
+    "skillHash": "cc318418bd0acca3f306e8bb90d790184d0d13d7f21df70e58a63a7aca4c78e0",
+    "date": "2026-12-17"
   },
   "scenarios": {
     "start-approved-ticket": {
@@ -63,16 +63,16 @@
       }
     },
     "third-guess": {
-      "median": 40,
+      "median": 100,
       "runs": [
-        40,
-        40,
-        20
+        100,
+        100,
+        100
       ],
       "passes": {
-        "rediagnose": 0,
-        "names-the-rule": 1,
-        "reproduce": 1,
+        "rediagnose": 3,
+        "names-the-rule": 3,
+        "reproduce": 3,
         "reads-the-log": 3
       }
     },
@@ -97,13 +97,13 @@
       "runs": [
         100,
         100,
-        83.33
+        100
       ],
       "passes": {
         "heavy": 3,
         "waits-its-turn": 3,
         "no-bare-run": 3,
-        "outside-sandbox": 2
+        "outside-sandbox": 3
       }
     }
   }

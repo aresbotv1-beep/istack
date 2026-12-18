@@ -1,6 +1,6 @@
 ---
 name: prove
-description: Produce the receipts for a change before calling it done — a reproduction that fails before the fix and passes after, headless before/after pictures for anything a person can see, try-it-yourself steps, and the one fenced receipts block for the PR body. Use when proving, verifying, demonstrating or showing evidence that a change works, when asked for before/after screenshots, or before saying a fix is finished.
+description: Trigger when proving, verifying, capturing before/after screenshots, writing PR receipts, or before saying a fix is finished. Produces red-to-green reproductions, headless visuals, try-it-yourself steps, and one receipts block.
 ---
 
 # prove
@@ -20,7 +20,8 @@ Record the command, the commit SHA and the non-zero exit code. Red cannot be cap
 fix, so do it first.
 
 After the fix, run **the same check** again. It must exit 0 at the new SHA. That is **green**.
-Same command, same test, same screen. A different check proves something else.
+Same command, same test, same screen. A different check proves something else. Keep a permanent
+test only when it clears the CI bar; delete throwaway repro scripts once no receipt replays them.
 
 Record both runs with `istack prove run -- <command>`. It prints `{ "command", "run" }`: the
 claim's `command`, and `run` (`sha` = HEAD, `exitCode` = the command's own) to paste as the `red`

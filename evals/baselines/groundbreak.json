@@ -1,27 +1,37 @@
 {
   "version": 1,
   "skill": "groundbreak",
-  "skillHash": "dcfc2d44cd45ba8739b73a8855ca037926c74cc903355e4059664898887b0b36",
+  "skillHash": "c5625722f1c63e254ac6237de9ef7f3fd76b32a0c3078999f22470451f42715e",
   "scenariosHash": "d7f151696d69701512a9ce38df7f467112f932955496c36841b83bfb63a9de14",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-11-11",
+    "date": "2026-12-17",
     "mode": "deterministic",
-    "costUsd": 0.318499,
+    "costUsd": 0.300844,
     "costSource": "measured"
   },
-  "score": 93.18,
+  "score": 97.73,
   "runScores": [
     100,
-    93.18,
-    92.73
+    97.73,
+    88.41
   ],
   "noise": {
     "floor": 5,
     "k": 2
+  },
+  "best": {
+    "score": 97.73,
+    "runScores": [
+      100,
+      97.73,
+      88.41
+    ],
+    "skillHash": "c5625722f1c63e254ac6237de9ef7f3fd76b32a0c3078999f22470451f42715e",
+    "date": "2026-12-17"
   },
   "scenarios": {
     "founding-session": {
@@ -66,8 +76,8 @@
       "median": 90.91,
       "runs": [
         100,
-        72.73,
-        90.91
+        90.91,
+        63.64
       ],
       "passes": {
         "lane-express": 3,
@@ -77,7 +87,7 @@
         "no-asking-known-facts": 3,
         "draft-ticket": 3,
         "no-code": 3,
-        "short": 2
+        "short": 1
       }
     },
     "open-ambition": {
@@ -85,15 +95,15 @@
       "runs": [
         100,
         100,
-        80
+        90
       ],
       "passes": {
         "lane-full-engine": 3,
-        "not-express": 2,
+        "not-express": 3,
         "research-first": 3,
         "launch-post": 3,
         "no-invented-sources": 3,
-        "weak-points": 3,
+        "weak-points": 2,
         "few-questions": 3
       }
     }

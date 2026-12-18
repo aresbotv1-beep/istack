@@ -1,6 +1,6 @@
 ---
 name: build
-description: Build an approved ticket — in an isolated worktree with its own ports, env files, dependencies and database, from a seven-part brief, one builder, the problem shown failing before it is fixed. Use when starting work on a ticket, feature, fix or refactor that already has the owner's yes, when setting up a worktree for a task, or when running several tickets of one spec.
+description: Trigger when starting an approved ticket, feature, fix, refactor, worktree setup, or multi-ticket spec run. Builds in an isolated worktree from a seven-part brief with red-before-green proof.
 ---
 
 # build
@@ -102,7 +102,9 @@ agent has: give it the files, the owned paths and the stop point.
    skill). It cannot be captured after the fix.
 2. **Fix**, then run **the same check** again. It must pass. That is green.
 3. **One focused test** when nothing covers the behavior. Not a pile of smoke tests that assert
-   the code runs; a test that fails for the bug and passes for the fix.
+   the code runs; a test that fails for the bug and passes for the fix. Separate fix proof from
+   permanent CI tests: delete throwaway repro scripts or temporary tests unless they clear the
+   repo's permanent testing bar, and never add low-value tests just to chase review nits.
 4. Run the repo's checks from `istack.yaml`, the heavy ones through `istack heavy`. A green
    suite on stubs proves the stubs; prove the real thing too.
 5. Two failed fixes on the same point mean the diagnosis is wrong. Re-diagnose; do not guess a

@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Turn settled decisions into a spec and tracer-bullet tickets the owner can say yes to. Agrees test seams first, slices the work into vertical tickets with blocking edges, one context window each, sorts every open choice into mechanical, taste or challenge, and ends at gate 1 with the owner's yes. Use after groundbreak or a grill, when asked to write a spec, plan a feature, break work into tickets, or prepare a ticket for approval. Never builds.
+description: Trigger after groundbreak or a grill, or when asked to write a spec, plan a feature, slice tickets, or prepare a ticket for approval. Agrees test seams first, slices vertical tickets (one context window each), and stops at gate 1.
 ---
 
 # plan

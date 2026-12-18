@@ -20,7 +20,7 @@ import { applyDegrade, removeSection, skillFromFiles } from "../src/evals/skill.
 import { parseResponseScores, scoreTaste, tasteRubric } from "../src/evals/taste.js";
 
 const ROOT = new URL("..", import.meta.url).pathname;
-const SKILLS = ["build", "climb", "groundbreak", "plan", "prove", "retro", "ship"];
+const SKILLS = ["build", "catch-up", "climb", "groundbreak", "plan", "prove", "retro", "ship"];
 
 const crit = (c: Record<string, unknown>) =>
   ({ id: "c", why: "w", weight: 1, ...c }) as DeterministicCriterion;

@@ -1,27 +1,37 @@
 {
   "version": 1,
   "skill": "plan",
-  "skillHash": "a71bc1481f6642886206eaf9e6272a9e08c56508fb9cccee546a5c19ee09c1ee",
+  "skillHash": "27fc4d592684d124e409da5e414561753e62745d46a0c581cdc02ce195e32be1",
   "scenariosHash": "826b96d5ae73f9d181ab6ee7659bca7b4e51a56c7a1f4a589b158fc8da1d4f85",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-11-11",
+    "date": "2026-12-17",
     "mode": "deterministic",
-    "costUsd": 0.152443,
+    "costUsd": 0.153585,
     "costSource": "measured"
   },
-  "score": 81.82,
+  "score": 77.28,
   "runScores": [
+    63.64,
     77.28,
-    81.82,
     86.37
   ],
   "noise": {
     "floor": 5,
     "k": 2
+  },
+  "best": {
+    "score": 81.82,
+    "runScores": [
+      77.28,
+      81.82,
+      86.37
+    ],
+    "skillHash": "a71bc1481f6642886206eaf9e6272a9e08c56508fb9cccee546a5c19ee09c1ee",
+    "date": "2026-11-11"
   },
   "scenarios": {
     "one-ticket": {
@@ -42,20 +52,20 @@
       }
     },
     "multi-ticket-spec": {
-      "median": 63.64,
+      "median": 54.55,
       "runs": [
+        27.27,
         54.55,
-        63.64,
         72.73
       ],
       "passes": {
-        "seams-before-tickets": 1,
+        "seams-before-tickets": 0,
         "seams-agreed": 3,
         "vertical-slices": 3,
-        "blocking-edges": 1,
-        "one-pr": 3,
+        "blocking-edges": 0,
+        "one-pr": 1,
         "challenge-asked": 2,
-        "the-ask": 0,
+        "the-ask": 1,
         "asks-for-yes": 2,
         "no-code": 3
       }

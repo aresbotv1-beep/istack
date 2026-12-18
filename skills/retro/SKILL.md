@@ -1,6 +1,6 @@
 ---
 name: retro
-description: Look back at a finished run and turn what slowed it down into tickets the owner picks — severity-ranked findings in six categories, sorted Accepted, Rejected or Backlog, with anything a lint could catch turned into an automated check. Offered in one line before the merge, once review is done, so its record joins the run's own PR; run only when the owner asks. Use when asked for a retro, a post-mortem, lessons learned, or what to fix in the setup.
+description: Trigger only when the owner explicitly asks for a retro, post-mortem, lessons learned, or setup fixes. Ranks findings by severity across six categories, turns lintable fixes into checks, and files only owner-approved tickets.
 ---
 
 # retro

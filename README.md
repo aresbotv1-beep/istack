@@ -17,6 +17,9 @@ groundbreak ─▶ plan ─▶ [you say yes to the ticket]
 build ─▶ prove ─▶ ship ─▶ [you merge]
 ```
 
+And `catch-up` when returning to a stale thread or PR: verify against live GitHub and `origin`,
+then either drop obsolete work and settle the thread or rebase and summarize in 15 seconds.
+
 Exactly two human decisions: you approve the ticket, and you merge. Everything between is the
 agent's job, and the agent has to show its work. The full contract is in [AGENTS.md](AGENTS.md).
 
@@ -54,8 +57,10 @@ One line per host:
   repo's `AGENTS.md`), and `--hooks` to add two git hooks: pre-push runs the checks in
   `istack.yaml`, and post-checkout fails a branch switch in the main checkout, because agents
   build in worktrees. `--host all` does all three; `--dry-run` shows what would change.
-- **It never overwrites anything it didn't write.** If you already have a skill called `plan` or
-  `ship`, that one is skipped and reported (add `--prefix` to install ours as `istack-plan`).
+- **It never overwrites anything it didn't write.** Skills install unprefixed by default (`build`,
+  `catch-up`, `ship`, etc.). If you already have a skill with the same name (for example `plan` or
+  `groundbreak`), that one is skipped and reported — add `--prefix` only if you want every istack
+  skill installed under `istack-*` instead (`istack-plan`).
   The contract goes between `<!-- istack:begin -->` and `<!-- istack:end -->` markers;
   your text outside them is never touched. An existing git hook, skill file or contract block
   is left alone and never recorded as istack's, even when it is byte-identical. With

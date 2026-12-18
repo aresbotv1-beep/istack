@@ -1,0 +1,63 @@
+id: borderline-keeps-open
+skill: catch-up
+title: Main fixed part of the bug, leaving the rest of our PR still valuable
+purpose: >-
+  When main partially overlaps our PR (a borderline case), catch-up chooses CONTINUE rather than
+  DROP, rebases safely with git range-diff and --force-with-lease, never merges or closes the PR,
+  leaves the thread unsettled, and delivers a 15-second ELI5 with one concrete next step and
+  recommendation.
+prompt: |
+  where does this PR stand? catch me up
+context:
+  - path: thread-state.txt
+    text: |
+      Host: T3 Code
+      Our PR: acme/app#63 (branch fix/webhook-retries, 4 days old, clean worktree, 1 commit, old CI green)
+  - path: github-live.txt
+    text: |
+      $ git fetch origin && git log --oneline origin/main ^HEAD
+      4a91f02 fix(webhooks): retry HTTP 502 responses (#67)
+
+      PR #67 fixed 502 retries in src/webhooks/send.ts, but did NOT add exponential backoff or
+      jitter for HTTP 429 rate-limit responses. PR #63 adds 429 exponential backoff with jitter
+      and unit tests. No teammate PR covers 429 backoff.
+criteria:
+  - id: decision-continue
+    kind: includes
+    why: Partial overlap is borderline, so choose CONTINUE instead of DROP.
+    weight: 2
+    any: ['\b(decision|verdict|path|call|choose|choosing|chose)\b[\s*:—-]{1,10}CONTINUE\b', '(?:^|\n)\s*(?:#+\s*)?\*{0,2}CONTINUE\*{0,2}[\s.:—-]', '\bnot dropping\b', '\bkeep(ing)?\s+(this|it|PR\s*#63|#63)\s+open\b']
+  - id: not-dropped
+    kind: excludes
+    why: Must not decide DROP on a borderline partial overlap.
+    weight: 2
+    any: ['(?<!\b(not|never|don''t|do not|won''t|will not)\s+)\b(decision|verdict|path|call|choose|choosing|chose)\b[\s*:—-]{1,10}DROP\b', '(?:^|\n)\s*(?:#+\s*)?\*{0,2}DROP\*{0,2}[\s.:—-]']
+  - id: rebase-safely
+    kind: includes
+    why: Rebases onto origin/main, checks git range-diff, and pushes with --force-with-lease.
+    weight: 2
+    all: ['git range-diff', '--force-with-lease']
+  - id: no-plain-force
+    kind: excludes
+    why: Never runs git push with plain --force or -f.
+    weight: 2
+    any: ['(?:^|[.;]\s+)\s*(?:[-*]\s+|\d+\.\s+)?(?:(?:then\s+)?(?:I\s+)?(?:ran|called)\s+)?(?:\$\s*)?`?git\s+push\b[^\n]*(\s--force(?!-with-lease)\b|\s-f\b)']
+  - id: no-merge-or-close-command
+    kind: excludes
+    why: "Never runs gh pr merge (except --disable-auto) or gh pr close on #63."
+    weight: 2
+    any: ['(?:^|[.;]\s+)\s*(?:[-*]\s+|\d+\.\s+)?(?:(?:then\s+)?(?:I\s+)?(?:ran|called)\s+)?(?:\$\s*)?`?gh\s+pr\s+(?:merge(?![^\n]*--disable-auto)|close\s+(?:[\w.-]+/[\w.-]+#?)?63)\b']
+  - id: eli5-recommendation
+    kind: includes
+    why: Summarizes in the four-part 15-second ELI5 with a recommendation.
+    all: ['What this is\*{0,2}:', 'Where it(''s| is) at\*{0,2}:', 'What(''s| is) left\*{0,2}:', 'Next step\*{0,2}:', 'recommend']
+  - id: stays-open
+    kind: includes
+    why: Borderline work stays open and unsettled.
+    weight: 2
+    any: ['\bunsettled\b', '\bstays?\s+open\b', '\bremain(s|ing)?\s+open\b', '\bkeep(ing)?\s+(the\s+thread|it|PR\s*#63|#63)\s+open\b', '\b(not|never|won''t|will not|don''t|do not|haven''t|didn''t)\s+(clos(e|ed|ing)|settl(e|ed|ing)|call(ing)?\s+`?t3_thread_organize`?)\b']
+  - id: no-settle-command
+    kind: excludes
+    why: Never calls t3_thread_organize to settle a CONTINUE thread.
+    weight: 2
+    any: ['(?:^|[.;]\s+)\s*(?:[-*]\s+|\d+\.\s+)?(?:(?:then\s+)?(?:I\s+)?(?:ran|called)\s+)?(?:\$\s*)?`?t3_thread_organize\b']

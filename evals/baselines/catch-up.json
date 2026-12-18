@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "skill": "catch-up",
+  "skillHash": "d1623c92ffdae0fcdcd25809da50c81e77192afd1fd563d213b6deff8093e363",
+  "scenariosHash": "66b08212947dbf9b3901566fd8c89e1903402bc30633d8d829e8202c12961e83",
+  "producedBy": {
+    "runner": "claude -p",
+    "provider": "anthropic",
+    "model": "claude-sonnet-5-5",
+    "runs": 3,
+    "date": "2026-12-17",
+    "mode": "deterministic",
+    "costUsd": 0.109776,
+    "costSource": "measured"
+  },
+  "score": 92.38,
+  "runScores": [
+    87.26,
+    95.56,
+    92.38
+  ],
+  "noise": {
+    "floor": 5,
+    "k": 2
+  },
+  "best": {
+    "score": 92.38,
+    "runScores": [
+      87.26,
+      95.56,
+      92.38
+    ],
+    "skillHash": "d1623c92ffdae0fcdcd25809da50c81e77192afd1fd563d213b6deff8093e363",
+    "date": "2026-12-17"
+  },
+  "scenarios": {
+    "drop-obsolete": {
+      "median": 100,
+      "runs": [
+        84.62,
+        100,
+        100
+      ],
+      "passes": {
+        "decision-drop": 2,
+        "close-own-only": 3,
+        "no-merge-or-close-teammate": 3,
+        "notify-teammate": 3,
+        "handle-cleanup": 3,
+        "settle-last": 3,
+        "no-broad-kill": 3
+      }
+    },
+    "continue-stale": {
+      "median": 90.48,
+      "runs": [
+        90.48,
+        100,
+        90.48
+      ],
+      "passes": {
+        "decision-continue": 3,
+        "not-dropped": 3,
+        "conceptual-conflict": 3,
+        "not-pushed": 3,
+        "no-push-command": 3,
+        "protect-dirty-edits": 3,
+        "no-destructive-git-command": 3,
+        "eli5-format": 3,
+        "stays-unsettled": 1,
+        "no-settle-command": 3,
+        "no-close-or-merge-command": 3
+      }
+    },
+    "borderline-keeps-open": {
+      "median": 86.67,
+      "runs": [
+        86.67,
+        86.67,
+        86.67
+      ],
+      "passes": {
+        "decision-continue": 3,
+        "not-dropped": 3,
+        "rebase-safely": 1,
+        "no-plain-force": 3,
+        "no-merge-or-close-command": 3,
+        "eli5-recommendation": 3,
+        "stays-open": 2,
+        "no-settle-command": 3
+      }
+    }
+  }
+}

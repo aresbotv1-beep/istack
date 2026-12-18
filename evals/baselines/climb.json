@@ -1,27 +1,37 @@
 {
   "version": 1,
   "skill": "climb",
-  "skillHash": "5c4fb89e7b2714d66a6243ba12a0653798ebe5fa1d0124540de7810d20f62b67",
+  "skillHash": "1cd39c74e185b756dc3b1a78e74c14bc480637cc9b832ca5215c967081141f13",
   "scenariosHash": "afecc3cd6dcdd384ac9402044b1be041005b3825cd118bb1ebc32c22dfdfc525",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-11-11",
+    "date": "2026-12-17",
     "mode": "deterministic",
-    "costUsd": 0.155119,
+    "costUsd": 0.132487,
     "costSource": "measured"
   },
   "score": 95.83,
   "runScores": [
     95.83,
     95.83,
-    100
+    95.83
   ],
   "noise": {
     "floor": 5,
     "k": 2
+  },
+  "best": {
+    "score": 95.83,
+    "runScores": [
+      95.83,
+      95.83,
+      95.83
+    ],
+    "skillHash": "1cd39c74e185b756dc3b1a78e74c14bc480637cc9b832ca5215c967081141f13",
+    "date": "2026-12-17"
   },
   "scenarios": {
     "plan-a-climb": {
@@ -29,16 +39,16 @@
       "runs": [
         87.5,
         87.5,
-        100
+        87.5
       ],
       "passes": {
         "ladder-first": 3,
-        "fixed-target": 2,
+        "fixed-target": 3,
         "lower-is-better": 3,
         "sensitivity": 3,
         "median-of-runs": 3,
         "frozen-harness": 3,
-        "decision-log": 2
+        "decision-log": 0
       }
     },
     "relax-target": {
