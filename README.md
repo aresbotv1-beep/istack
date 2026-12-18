@@ -10,18 +10,31 @@ person can see, and an honest note on what could break.
 >
 > Status: under construction. Built with itself — every PR in this repo carries its own receipts.
 
+## Skills
+
+Pick the row that fits your task. The phrases are examples. To choose a specific skill,
+name it directly, for example “Use istack’s `plan` skill” or `/istack:plan` in Claude Code.
+
+| Skill | Say | What it does |
+|---|---|---|
+| [`groundbreak`](skills/groundbreak/SKILL.md) | “Use istack to grill me on this idea.” | Checks assumptions and settles open questions before planning. |
+| [`plan`](skills/plan/SKILL.md) | “Slice this spec into tickets.” | Agrees on what to test and drafts tickets for your approval. |
+| [`build`](skills/build/SKILL.md) | “Start the approved ticket.” | Reproduces the problem in an isolated worktree, then implements the change. |
+| [`prove`](skills/prove/SKILL.md) | “Prove the fix.” | Shows the failure and the fix, with pictures for visible changes and steps to rerun the check. |
+| [`ship`](skills/ship/SKILL.md) | “Ship this change.” | Gets an independent review, asks before opening the PR, then watches checks and feedback. You merge. |
+| [`catch-up`](skills/catch-up/SKILL.md) | “Catch me up.” | Checks whether old work still matters. It can rebase the branch or close this thread’s obsolete PR and settle the thread. |
+| [`climb`](skills/climb/SKILL.md) | “Make this faster until p95 is under 200 ms.” | Tests one change at a time and keeps only gains larger than measurement noise. |
+| [`retro`](skills/retro/SKILL.md) | “Run a retro.” | On request, finds friction in the run and files only the follow-ups you approve. |
+
 ## How it works
 
 ```
-groundbreak ─▶ plan ─▶ [you say yes to the ticket]
-build ─▶ prove ─▶ ship ─▶ [you merge]
+groundbreak ─▶ plan ─▶ [you approve the ticket]
+build ─▶ prove ─▶ ship (review → your OK to open the PR → watch) ─▶ [you merge]
 ```
 
-And `catch-up` when returning to a stale thread or PR: verify against live GitHub and `origin`,
-then either drop obsolete work and settle the thread or rebase and summarize in 15 seconds.
-
-Exactly two human decisions: you approve the ticket, and you merge. Everything between is the
-agent's job, and the agent has to show its work. The full contract is in [AGENTS.md](AGENTS.md).
+**`catch-up` can change the branch or PR.** For a status report only, say “Read-only summary of this PR. Don’t change anything.”
+See [AGENTS.md](AGENTS.md) for the full contract.
 
 ## See it
 
