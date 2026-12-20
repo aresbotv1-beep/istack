@@ -39,8 +39,11 @@ which never run at the same time.
 
 ## Scope
 - Scenarios take an optional `split: pick | keep | holdout`.
-- `istack evals run|baseline|compare --split <name>` scores only that split; the last line is its
-  score. `istack evals list` shows each scenario's split.
+- `istack evals run|compare --split <name>` scores only that split. `run`'s last line is its score;
+  `compare` ends with its verdict line. `istack evals list` shows each scenario's split.
+- Amended after the HL-1 attack review (F3): `baseline` always covers every split, so
+  `baseline --split` is refused. A split's median and noise are derived from the whole-skill
+  baseline, run by run.
 - `plan` gets at least 3 scenarios per split: the 2 existing ones plus at least 7 new ones, written
   so the keep split's baseline leaves room above it larger than the noise.
 - A degrade spec `evals/degraded/plan-*.json` that drops the keep score by more than the noise.
