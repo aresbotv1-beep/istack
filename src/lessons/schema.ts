@@ -25,6 +25,10 @@ export function addDays(day: string, days: number): string {
   return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 }
 
+const ID = /^L[1-9]\d*$/;
+/** The number in an id ("L12" is 12). */
+export const idNumber = (id: string): number => Number(id.slice(1));
+
 const day = z.string().refine(isDay, "a real day written YYYY-MM-DD");
 // Evidence is checked by rule, not by schema, so a missing line is reported as such by name.
 const evidence = z.string().optional();
@@ -32,12 +36,19 @@ const evidence = z.string().optional();
 // Shape only. The rules that read across fields or lessons (a rejected lesson's reason, a
 // duplicate id) live in lessons.ts so they run even when another field is malformed.
 export const lessonSchema = z.strictObject({
-  id: z.string().regex(/^L[1-9]\d*$/, "ids are L1, L2, L3, …"),
+  id: z
+    .string()
+    .regex(ID, "ids are L1, L2, L3, …")
+    .refine((id) => !ID.test(id) || idNumber(id) <= Number.MAX_SAFE_INTEGER, {
+      message: `ids stop at L${Number.MAX_SAFE_INTEGER}`,
+    }),
   status: z.enum(STATUSES, { error: `status is one of ${STATUSES.join(", ")}` }),
   cue: z.string().trim().min(1, "say when the lesson applies"),
   lesson: z.string().trim().min(1, "say what to do"),
   evidence,
   added: day,
+  /** The day the lesson was first accepted. Set once; later acceptances never renew expiry. */
+  accepted: day.optional(),
   expires: day,
   confirmed: z.array(z.strictObject({ on: day, evidence })).default([]),
   reason: z.string().optional(),

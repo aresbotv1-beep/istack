@@ -39,6 +39,7 @@ interface Fixture {
   lesson?: string;
   evidence?: string;
   added?: string;
+  accepted?: string;
   expires: string;
   confirmed?: Array<{ on: string; evidence?: string }>;
   reason?: string;
@@ -53,6 +54,10 @@ function lessonsFile(lessons: Fixture[]): string {
     ...(l.evidence === undefined ? { evidence: `run log line for ${l.id}` } : {}),
     ...(l.evidence !== undefined && l.evidence !== "<none>" ? { evidence: l.evidence } : {}),
     added: l.added ?? "2026-12-01",
+    // An accepted lesson records the day it was first accepted.
+    ...(l.accepted || l.status === "accepted"
+      ? { accepted: l.accepted ?? l.added ?? "2026-12-01" }
+      : {}),
     expires: l.expires,
     confirmed: l.confirmed ?? [],
     ...(l.reason ? { reason: l.reason } : {}),

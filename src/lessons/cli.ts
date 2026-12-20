@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { CliIo } from "../cli.js";
+import { readLessonsFile, refuseSymlink, withLock, writeLessonsFile } from "./file.js";
 import {
   addLesson,
   type ChangeResult,
@@ -23,8 +23,12 @@ import {
 } from "./schema.js";
 
 export interface LessonsDeps {
-  /** Today as YYYY-MM-DD. Defaults to the local calendar day; `--today` overrides both. */
-  today?: () => string;
+  /** The clock. Today is its UTC calendar day; `--today` overrides it. */
+  now?: () => Date;
+  /** How long a write waits for another writer's lock (default 10 s). */
+  lockWaitMs?: number;
+  /** Replaces the final rename of a write; tests use it to make the write fail. */
+  rename?: (from: string, to: string) => void;
 }
 
 const USAGE = [
@@ -33,27 +37,29 @@ const USAGE = [
   "       istack lessons confirm <id> --evidence <log line>",
   "       istack lessons list [--status pending|accepted|rejected|backlog] [--json] [--count]",
   "       istack lessons check",
-  `options: --file <path> (${LESSONS_PATH})  --today <YYYY-MM-DD> (the local date)`,
+  `options: --file <path> (${LESSONS_PATH})  --today <YYYY-MM-DD> (today's UTC date)`,
 ].join("\n");
 
-const OPTIONS = {
+const OPTIONS: Readonly<Record<string, readonly string[]>> = {
   add: ["cue", "lesson", "evidence"],
   sort: ["reason"],
   confirm: ["evidence"],
   list: ["status", "json", "count"],
   check: [],
-} as const;
-type Command = keyof typeof OPTIONS;
+};
 const BOOLEAN = new Set(["json", "count"]);
 
 /**
  * `args` are the words after `lessons`. Exit codes: 0 done (check: pass, or no file), 1 the file is
- * malformed, a rule refused the change, or check failed; 2 bad arguments.
+ * malformed or unreadable, a rule refused the change, another writer holds the lock, or check
+ * failed; 2 bad arguments.
  */
 export function runLessonsCli(args: string[], io: CliIo, deps: LessonsDeps = {}): number {
-  const [command, ...rest] = args;
-  if (!command || !(command in OPTIONS)) return usage(io);
-  const allowed = [...OPTIONS[command as Command], "file", "today"];
+  const [command = "", ...rest] = args;
+  // Own keys only, so "toString" or "__proto__" is an unknown verb, not an object method.
+  const own = Object.hasOwn(OPTIONS, command) ? OPTIONS[command] : undefined;
+  if (!own) return usage(io);
+  const allowed = [...own, "file", "today"];
   let values: Record<string, string | boolean | undefined>;
   let positionals: string[];
   try {
@@ -69,55 +75,39 @@ export function runLessonsCli(args: string[], io: CliIo, deps: LessonsDeps = {})
     return usage(io, (error as Error).message);
   }
   const str = (name: string) => (typeof values[name] === "string" ? values[name] : undefined);
-  const today = str("today") ?? deps.today?.() ?? localDay(new Date());
+  const today = str("today") ?? (deps.now?.() ?? new Date()).toISOString().slice(0, 10);
   if (!isDay(today)) return usage(io, "--today is a date like 2026-12-20");
   const shown = str("file") ?? LESSONS_PATH;
   const path = resolve(io.cwd, shown);
-  const text = existsSync(path) ? readFileSync(path, "utf8") : null;
 
-  if (command === "check") {
+  if (command === "check" || command === "list") {
     if (positionals.length > 0) return usage(io);
-    if (text === null) {
-      io.out(`istack lessons check: pass — no lessons file at ${shown}; nothing to check`);
-      return 0;
-    }
-    const { problems, failures, counts } = checkLessons(text, today);
-    const reasons = [...problems.map(formatProblem), ...failures];
-    if (reasons.length > 0) {
-      io.err(`istack lessons check: fail — ${shown}`);
-      for (const reason of reasons) io.err(`  - ${reason}`);
-      return 1;
-    }
-    const total = Object.values(counts).reduce((a, b) => a + b, 0);
-    const byStatus = (["accepted", "pending", "rejected", "backlog"] as const)
-      .map((s) => `${counts[s]} ${s}`)
-      .join(", ");
-    io.out(`istack lessons check: pass — ${shown}: ${total} lessons: ${byStatus}`);
-    return 0;
-  }
-
-  if (command === "list") {
     const status = str("status");
     if (status !== undefined && !(STATUSES as readonly string[]).includes(status))
       return usage(io, `--status is one of ${STATUSES.join(", ")}`);
-    if (positionals.length > 0) return usage(io);
-    const listed = listLessons(text, status as LessonStatus | undefined);
-    if (!listed.ok) return invalid(io, shown, listed.problems);
-    if (values.count) io.out(String(listed.lessons.length));
-    else if (values.json) io.out(JSON.stringify(listed.lessons, null, 2));
-    else if (text === null) io.out(`no lessons yet (no ${shown})`);
-    else for (const lesson of listed.lessons) io.out(listLine(lesson));
-    return 0;
+    const read = readLessonsFile(path, shown);
+    if (!read.ok) {
+      io.err(command === "check" ? `istack lessons check: fail — ${read.message}` : read.message);
+      return 1;
+    }
+    return command === "check"
+      ? check(io, shown, read.value, today)
+      : list(io, shown, read.value, status as LessonStatus | undefined, values);
   }
 
-  let result: ChangeResult;
+  // A change: settle the arguments before touching the disk, then read, change and write the file
+  // while holding its lock, so two writers never both start from the same text.
+  let change: (text: string | null) => ChangeResult;
   if (command === "add") {
+    const input = {
+      cue: str("cue") ?? "",
+      lesson: str("lesson") ?? "",
+      evidence: str("evidence") ?? "",
+    };
     if (positionals.length > 0) return usage(io);
-    result = addLesson(
-      text,
-      { cue: str("cue") ?? "", lesson: str("lesson") ?? "", evidence: str("evidence") ?? "" },
-      today,
-    );
+    if (!input.cue.trim() || !input.lesson.trim() || !input.evidence.trim())
+      return usage(io, "add needs --cue, --lesson and --evidence");
+    change = (text) => addLesson(text, input, today);
   } else if (command === "sort") {
     const [id, status, ...extra] = positionals;
     if (
@@ -127,26 +117,53 @@ export function runLessonsCli(args: string[], io: CliIo, deps: LessonsDeps = {})
       !(SORT_STATUSES as readonly string[]).includes(status)
     )
       return usage(io);
-    result = sortLesson(text, id, status as SortStatus, str("reason"), today);
+    const reason = str("reason");
+    if (status === "rejected" && !reason?.trim())
+      return usage(io, "rejecting a lesson needs --reason");
+    change = (text) => sortLesson(text, id, status as SortStatus, reason, today);
   } else {
     const [id = "", ...extra] = positionals;
-    if (extra.length > 0) return usage(io);
-    result = confirmLesson(text, id, str("evidence") ?? "", today);
+    const evidence = str("evidence") ?? "";
+    if (extra.length > 0 || !id || !evidence.trim())
+      return usage(io, "confirm needs <id> and --evidence");
+    change = (text) => confirmLesson(text, id, evidence, today);
   }
 
-  if (!result.ok) {
-    if (result.kind === "invalid") return invalid(io, shown, result.problems);
-    if (result.kind === "input") return usage(io, result.message);
-    io.err(`${result.message} (${shown})`);
+  const linked = refuseSymlink(path, shown);
+  if (!linked.ok) {
+    io.err(linked.message);
     return 1;
   }
-  try {
-    write(path, result.text);
-  } catch (error) {
-    io.err(`could not write ${shown}: ${(error as Error).message}`);
+  type Step = { ok: true; lesson: Lesson } | { ok: false; code: number; lines: string[] };
+  const locked = withLock<Step>(
+    path,
+    shown,
+    () => {
+      const read = readLessonsFile(path, shown);
+      if (!read.ok) return { ok: false, code: 1, lines: [read.message] };
+      const result = change(read.value);
+      if (!result.ok) {
+        if (result.kind === "invalid")
+          return { ok: false, code: 1, lines: invalidLines(shown, result.problems) };
+        if (result.kind === "input") return { ok: false, code: 2, lines: [result.message, USAGE] };
+        return { ok: false, code: 1, lines: [`${result.message} (${shown})`] };
+      }
+      const written = writeLessonsFile(path, shown, result.text, { rename: deps.rename });
+      if (!written.ok) return { ok: false, code: 1, lines: [written.message] };
+      return { ok: true, lesson: result.lesson };
+    },
+    { waitMs: deps.lockWaitMs },
+  );
+  if (!locked.ok) {
+    io.err(locked.message);
     return 1;
   }
-  const { lesson } = result;
+  const step = locked.value;
+  if (!step.ok) {
+    for (const line of step.lines) io.err(line);
+    return step.code;
+  }
+  const { lesson } = step;
   if (command === "add")
     io.out(`added ${lesson.id} (pending, expires ${lesson.expires}) to ${shown}`);
   else if (command === "sort")
@@ -162,31 +179,58 @@ export function runLessonsCli(args: string[], io: CliIo, deps: LessonsDeps = {})
   return 0;
 }
 
+function check(io: CliIo, shown: string, text: string | null, today: string): number {
+  if (text === null) {
+    io.out(`istack lessons check: pass — no lessons file at ${shown}; nothing to check`);
+    return 0;
+  }
+  const { problems, failures, counts } = checkLessons(text, today);
+  const reasons = [...problems.map(formatProblem), ...failures];
+  if (reasons.length > 0) {
+    io.err(`istack lessons check: fail — ${shown}`);
+    for (const reason of reasons) io.err(`  - ${reason}`);
+    return 1;
+  }
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const byStatus = (["accepted", "pending", "rejected", "backlog"] as const)
+    .map((s) => `${counts[s]} ${s}`)
+    .join(", ");
+  io.out(`istack lessons check: pass — ${shown}: ${total} lessons: ${byStatus}`);
+  return 0;
+}
+
+function list(
+  io: CliIo,
+  shown: string,
+  text: string | null,
+  status: LessonStatus | undefined,
+  flags: Record<string, string | boolean | undefined>,
+): number {
+  const listed = listLessons(text, status);
+  if (!listed.ok) {
+    for (const line of invalidLines(shown, listed.problems)) io.err(line);
+    return 1;
+  }
+  if (flags.count) io.out(String(listed.lessons.length));
+  else if (flags.json) io.out(JSON.stringify(listed.lessons, null, 2));
+  else if (text === null) io.out(`no lessons yet (no ${shown})`);
+  else for (const lesson of listed.lessons) io.out(listLine(lesson));
+  return 0;
+}
+
 function listLine(lesson: Lesson): string {
   const why = lesson.status === "rejected" && lesson.reason ? ` (rejected: ${lesson.reason})` : "";
   return `${lesson.id} ${lesson.status} expires ${lesson.expires} — ${lesson.cue} → ${lesson.lesson}${why}`;
 }
 
-function invalid(io: CliIo, shown: string, problems: LessonProblem[]): number {
-  io.err(`${shown} is malformed; fix ${shown} first:`);
-  for (const problem of problems) io.err(`  - ${formatProblem(problem)}`);
-  return 1;
+function invalidLines(shown: string, problems: LessonProblem[]): string[] {
+  return [
+    `${shown} is malformed; fix ${shown} first:`,
+    ...problems.map((p) => `  - ${formatProblem(p)}`),
+  ];
 }
 
 function usage(io: CliIo, reason?: string): number {
   io.err(reason ? `${reason}\n${USAGE}` : USAGE);
   return 2;
-}
-
-/** Write beside the target, then rename, so a crash never leaves half a lessons file. */
-function write(path: string, text: string): void {
-  mkdirSync(dirname(path), { recursive: true });
-  const temp = `${path}.${process.pid}.tmp`;
-  writeFileSync(temp, text);
-  renameSync(temp, path);
-}
-
-function localDay(now: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }

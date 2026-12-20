@@ -1,7 +1,9 @@
-import { Document, isMap, isSeq, parseDocument } from "yaml";
+import { Document, isAlias, isMap, isNode, isSeq, parseDocument, visit } from "yaml";
 import {
   ACCEPTED_DAYS,
   addDays,
+  idNumber,
+  isDay,
   type Lesson,
   type LessonStatus,
   lessonsFileSchema,
@@ -111,15 +113,19 @@ export function addLesson(text: string | null, input: AddInput, today: string): 
   const opened = open(text);
   if (!opened.ok) return opened;
   const { doc, lessons } = opened;
-  const highest = Math.max(0, ...lessons.map((l) => Number(l.id.slice(1))));
+  const next = Math.max(0, ...lessons.map((l) => idNumber(l.id))) + 1;
+  if (!Number.isSafeInteger(next))
+    return { ok: false, kind: "refused", message: "no ids left: the highest id is already used" };
+  const expires = expiryAfter(today, PENDING_DAYS);
+  if (!expires.ok) return expires;
   const lesson: Lesson = {
-    id: `L${highest + 1}`,
+    id: `L${next}`,
     status: "pending",
     cue,
     lesson: lessonText,
     evidence,
     added: today,
-    expires: addDays(today, PENDING_DAYS),
+    expires: expires.day,
     confirmed: [],
   };
   doc.addIn(["lessons"], doc.createNode(lesson));
@@ -127,8 +133,10 @@ export function addLesson(text: string | null, input: AddInput, today: string): 
 }
 
 /**
- * Sort a lesson. Accepted expires ACCEPTED_DAYS after today; rejected needs a reason; backlog keeps
- * its expiry. A reason given with any status is stored; without one, an old reason is dropped.
+ * Sort a lesson. The first acceptance records the day and sets expiry ACCEPTED_DAYS out; accepting
+ * a once-accepted lesson again keeps its expiry, because only `confirm`, with evidence, renews.
+ * An expired lesson cannot be accepted. Rejected needs a reason; backlog keeps its expiry. A reason
+ * given with any status is stored; without one, an old reason is dropped.
  */
 export function sortLesson(
   text: string | null,
@@ -156,11 +164,21 @@ export function sortLesson(
         kind: "refused",
         message: `already ${accepted} accepted lessons (the cap is ${MAX_ACCEPTED}); reject or backlog one first`,
       };
+    if (found.expires < today)
+      return {
+        ok: false,
+        kind: "refused",
+        message: `${id} expired on ${found.expires}; reject it, or add it again with fresh evidence`,
+      };
   }
   const lesson: Lesson = { ...found, status };
   doc.setIn(["lessons", index, "status"], status);
-  if (status === "accepted") {
-    lesson.expires = addDays(today, ACCEPTED_DAYS);
+  if (status === "accepted" && found.accepted === undefined) {
+    const expires = expiryAfter(today, ACCEPTED_DAYS);
+    if (!expires.ok) return expires;
+    lesson.accepted = today;
+    lesson.expires = expires.day;
+    doc.setIn(["lessons", index, "accepted"], today);
     doc.setIn(["lessons", index, "expires"], lesson.expires);
   }
   if (why) {
@@ -195,20 +213,36 @@ export function confirmLesson(
       kind: "refused",
       message: `${id} is ${found.status}; only accepted lessons are confirmed`,
     };
+  const expires = expiryAfter(today, ACCEPTED_DAYS);
+  if (!expires.ok) return expires;
   const confirmation = { on: today, evidence: line };
   const lesson: Lesson = {
     ...found,
     confirmed: [...found.confirmed, confirmation],
-    expires: addDays(today, ACCEPTED_DAYS),
+    expires: expires.day,
   };
-  // Append to a list that already has entries (keeping their comments); replace an empty `[]`,
-  // which would otherwise keep its flow style.
+  // Append to the list node itself so its comments survive; an empty `[]` becomes a block list.
   const existing = doc.getIn(["lessons", index, "confirmed"]);
-  if (isSeq(existing) && existing.items.length > 0)
-    doc.addIn(["lessons", index, "confirmed"], doc.createNode(confirmation));
-  else doc.setIn(["lessons", index, "confirmed"], doc.createNode(lesson.confirmed));
+  if (isSeq(existing)) {
+    if (existing.items.length === 0) existing.flow = false;
+    existing.items.push(doc.createNode(confirmation));
+  } else doc.setIn(["lessons", index, "confirmed"], doc.createNode(lesson.confirmed));
   doc.setIn(["lessons", index, "expires"], lesson.expires);
   return { ok: true, text: render(doc), lesson };
+}
+
+/** `today` plus `days`, refused when it would leave four-digit years. */
+function expiryAfter(
+  today: string,
+  days: number,
+): { ok: true; day: string } | { ok: false; kind: "input"; message: string } {
+  const day = addDays(today, days);
+  if (isDay(day)) return { ok: true, day };
+  return {
+    ok: false,
+    kind: "input",
+    message: "--today is too late: the expiry would fall after 9999-12-31",
+  };
 }
 
 // Edits go through the parsed document, so comments and key order in the owner's file survive.
@@ -240,7 +274,26 @@ function parseYaml(
   text: string,
 ): { ok: true; doc: Document } | { ok: false; problems: LessonProblem[] } {
   const doc = parseDocument(text, { prettyErrors: true });
-  if (doc.errors.length === 0) return { ok: true, doc };
+  if (doc.errors.length === 0) {
+    // One node reachable from two lessons would let one edit change both, so refuse them outright.
+    let shared = false;
+    visit(doc, (_key, node) => {
+      if (isAlias(node) || (isNode(node) && node.anchor)) {
+        shared = true;
+        return visit.BREAK;
+      }
+    });
+    if (!shared) return { ok: true, doc };
+    return {
+      ok: false,
+      problems: [
+        {
+          path: "",
+          message: "anchors and aliases (&name, *name) are not allowed in a lessons file",
+        },
+      ],
+    };
+  }
   return {
     ok: false,
     problems: doc.errors.map((e) => ({
@@ -251,7 +304,12 @@ function parseYaml(
 }
 
 function validate(doc: Document): ReadResult {
-  const raw = doc.toJS() ?? {};
+  let raw: { lessons?: unknown } & Record<string, unknown>;
+  try {
+    raw = doc.toJS() ?? {};
+  } catch (error) {
+    return { ok: false, problems: [{ path: "", message: (error as Error).message }] };
+  }
   // A bare `lessons:` key, as a person writes it before the first lesson, is an empty list.
   if (typeof raw === "object" && raw.lessons === null) raw.lessons = [];
   const problems: LessonProblem[] = [];
@@ -276,7 +334,13 @@ function validate(doc: Document): ReadResult {
   const seen = new Set<string>();
   items.forEach((item, index) => {
     const id = idAt(index);
-    const { status, reason } = (item ?? {}) as { status?: unknown; reason?: unknown };
+    const { status, reason, accepted } = (item ?? {}) as Record<string, unknown>;
+    if (status === "accepted" && accepted === undefined)
+      problems.push({
+        lesson: id,
+        path: `lessons.${index}.accepted`,
+        message: "an accepted lesson needs the day it was first accepted",
+      });
     if (status === "rejected" && !(typeof reason === "string" && reason.trim()))
       problems.push({
         lesson: id,
