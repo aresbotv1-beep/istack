@@ -105,7 +105,7 @@ it, or a wrong one pass?
   text plus notes citing transcript lines, or `KEEP_BASE`.
 - Validation: same frontmatter name, no line of any scenario copied (40 characters or more), and at
   most 25% growth. An invalid candidate is retried once with the error, then treated as `KEEP_BASE`.
-- Keep through climb's `runClimb` on the keep split, confirm run on; the held-back check per C1.
+- Keep through climb's `runClimb` on the keep split, confirm run on; then the held-back check: no loss past the noise against the base (C1, P2).
 - `decision.tsv`; one commit per kept win, `evolve: keep <skill> (median a -> b)`; `--budget` stops
   cleanly with no half-applied edit.
 
@@ -145,7 +145,7 @@ Codex gpt-6.2-sol. It checks in particular that no proposer input can contain a 
 - [x] Every section above is filled or marked "none" with a reason.
 - [x] Facts checked against the current repo, at commit 729aded.
 - [x] No open pull request touches the files this ticket owns.
-- [x] Challenges are listed as questions, not decided (C1).
+- [x] Challenges are listed as questions, not decided (C1, since decided at P2).
 - [x] No product code written.
 
 ---

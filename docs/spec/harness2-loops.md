@@ -55,7 +55,7 @@ validate  name unchanged · no scenario line copied (≥40 chars) · growth ≤2
 probe   = run each candidate on pick
 compose = one composer sees base + both candidates (text, diff, pick transcripts, scores, notes) → one skill text or KEEP_BASE
 keep    = climb's runClimb on the keep split (median of N runs, noise rule, confirm run)
-          then holdout: see open decision C1
+          then holdout: no loss past the noise against the base (C1)
 record  = decision.tsv · ledger R=4 rollouts, P=3 sessions (k=1), asserted · rejected.jsonl for the next run
           one commit per kept win: "evolve: keep <skill> (median a -> b)"
 ```
@@ -106,11 +106,9 @@ five skills: about $1.
 
 ## Open decisions
 
-- **C1 What the held-back set must show.** The launch post says the result "also wins on test
-  scenarios it never saw". With 3 held-back scenarios and a 5-point noise floor, a strict win will
-  rarely be measurable. Options: (a) strict, a win past noise on holdout too; (b) no loss past noise
-  on holdout, and the launch post line becomes "and doesn't get worse on scenarios it never saw".
-  Recommendation: (b). This rewords LOCKED L3, so it's the owner's call.
+None. **C1 decided (P2):** a kept result must win past the noise on the keep set and must not
+lose past the noise on the held-back set. The launch post line now reads "and doesn't get worse
+on test scenarios it never saw".
 
 ## Self-review: known flaws
 
