@@ -1,11 +1,19 @@
 {
   "skill": "plan",
-  "description": "plan without the rules the keep split tests: no spec section (the ask first, test seams agreed before slicing), no sorting of open choices into mechanical, taste and challenge, no spec-run shape, and no line keeping file names out of the ask. Keep-split scenarios must score lower than the real skill by more than the noise.",
+  "description": "plan without the rules the keep split tests: no spec section (the ask first, test seams agreed before slicing), no sorting of open choices into mechanical, taste and challenge, no spec-run shape, no line keeping file names out of the ask, no ask in the ticket template or at gate 1, and no rule that challenges go to the owner as questions with a recommendation. Keep-split scenarios must score lower than the real skill by more than the noise.",
   "removeFiles": [],
   "removeSections": [
     "## 2. The spec, in your own words",
     "## 4. Sort every open choice",
-    "## 5. Spec-run shape"
+    "## 5. Spec-run shape",
+    "## The ask"
   ],
-  "removeLines": ["file names", "plain sentences"]
+  "removeLines": [
+    "file names",
+    "plain sentences",
+    "opens with the ask",
+    "^1\\. the ask",
+    "open challenges, each with a recommendation",
+    "Challenges are listed as questions"
+  ]
 }
