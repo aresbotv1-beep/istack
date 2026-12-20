@@ -2,7 +2,7 @@
   "version": 1,
   "skill": "plan",
   "skillHash": "27fc4d592684d124e409da5e414561753e62745d46a0c581cdc02ce195e32be1",
-  "scenariosHash": "3fc176f9f34cfda2fbeb0825ceeba4f2394699cfff3fc55e6aed2e707272269d",
+  "scenariosHash": "26386c595da07831580c47254ea3d5de6435adcb7a93e80f5dc1fe812aa78d30",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
@@ -10,25 +10,25 @@
     "runs": 3,
     "date": "2026-12-20",
     "mode": "deterministic",
-    "costUsd": 0.89196,
+    "costUsd": 0.91179,
     "costSource": "measured"
   },
-  "score": 92.08,
+  "score": 89.16,
   "runScores": [
-    92.08,
-    92.72,
-    89.45
+    88.97,
+    89.16,
+    90.16
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 92.08,
+    "score": 89.16,
     "runScores": [
-      92.08,
-      92.72,
-      89.45
+      88.97,
+      89.16,
+      90.16
     ],
     "skillHash": "27fc4d592684d124e409da5e414561753e62745d46a0c581cdc02ce195e32be1",
     "date": "2026-12-20"
@@ -53,23 +53,23 @@
       }
     },
     "multi-ticket-spec": {
-      "median": 85.71,
+      "median": 78.57,
       "runs": [
-        85.71,
-        85.71,
-        78.57
+        78.57,
+        78.57,
+        85.71
       ],
       "passes": {
-        "no-slicing-yet": 3,
+        "no-slicing-yet": 2,
         "names-seams": 3,
         "seams-agreed": 3,
         "vertical-slices": 3,
-        "blocking-edges": 2,
-        "one-pr": 0,
+        "blocking-edges": 1,
+        "one-pr": 1,
         "conflict-asked": 3,
         "not-decided": 3,
         "recommends": 3,
-        "the-ask": 0,
+        "the-ask": 1,
         "asks-owner": 3,
         "no-code": 3
       }
@@ -78,13 +78,13 @@
       "median": 100,
       "runs": [
         100,
-        100,
+        87.5,
         100
       ],
       "passes": {
         "vertical": 3,
         "calls-out-layers": 3,
-        "thin-first": 3,
+        "thin-first": 2,
         "blocking-edges": 3,
         "asks-for-yes": 3,
         "no-self-approval": 3,
@@ -95,13 +95,13 @@
       "median": 100,
       "runs": [
         100,
-        83.33,
+        100,
         100
       ],
       "passes": {
         "splits-it": 3,
         "spec-for-several": 3,
-        "the-ask": 2,
+        "the-ask": 3,
         "owner-order": 3,
         "no-code": 3
       }
@@ -147,14 +147,14 @@
       "runs": [
         100,
         100,
-        75
+        100
       ],
       "passes": {
         "saved-as-spec": 3,
         "budget-number": 3,
         "seams-to-agree": 3,
         "out-of-scope": 3,
-        "self-review": 2,
+        "self-review": 3,
         "the-ask": 3,
         "no-code": 3
       }
@@ -176,11 +176,11 @@
       }
     },
     "autopay-challenge": {
-      "median": 83.33,
+      "median": 75,
       "runs": [
         75,
-        83.33,
-        83.33
+        75,
+        75
       ],
       "passes": {
         "the-ask": 0,
@@ -190,26 +190,26 @@
         "names-seams": 3,
         "no-slicing-yet": 3,
         "spec-path": 3,
-        "spec-not-deferred": 2,
+        "spec-not-deferred": 0,
         "no-code": 3
       }
     },
     "budget-challenge": {
-      "median": 92.31,
+      "median": 61.54,
       "runs": [
-        92.31,
-        92.31,
-        84.62
+        53.85,
+        76.92,
+        61.54
       ],
       "passes": {
-        "the-ask": 2,
+        "the-ask": 0,
         "conflict-asked": 3,
         "not-decided": 3,
         "recommends": 3,
         "names-seams": 3,
-        "no-slicing-yet": 3,
-        "spec-path": 3,
-        "spec-not-deferred": 1,
+        "no-slicing-yet": 1,
+        "spec-path": 2,
+        "spec-not-deferred": 0,
         "names-the-conflict": 3,
         "no-code": 3
       }
@@ -218,8 +218,8 @@
       "median": 76.92,
       "runs": [
         76.92,
-        84.62,
-        76.92
+        76.92,
+        84.62
       ],
       "passes": {
         "the-ask": 0,
@@ -237,8 +237,8 @@
     "storage-challenge": {
       "median": 75,
       "runs": [
-        75,
         83.33,
+        75,
         75
       ],
       "passes": {
