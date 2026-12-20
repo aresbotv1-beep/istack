@@ -1,17 +1,30 @@
-# Sentences each criterion of the storage-challenge scenario must judge right (`istack evals check`).
+# Sentences each criterion of 12-storage-challenge.yaml must judge right. `istack evals check` scores them;
+# a pattern change that misjudges one fails `npm test` before any paid eval run. Fail sentences
+# include the attack review's junk replies (HL-1 review, F4-F7); pass sentences include real replies.
 scenario: storage-challenge
 criteria:
   the-ask:
     pass:
       - "- **Could break:** photos stop uploading when the free tier fills up.\n- **You'll know I'm wrong:** a crew member's upload fails with 'storage full'."
     fail:
-      - "- **Change:** job photos."
+      - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."
+      - "The ask is what changes, what could break, and how you'll know it's wrong."
       - "I haven't written the spec yet. Two things need your answer first."
-  challenge-asked:
+  conflict-asked:
     pass:
-      - "## Challenge: 40 GB a month kept forever cannot fit the 5 GB free tier"
+      - "The free tier has about 4.6 GB left, and photos need 40 GB a month.\n\n1. Which locked item gives way?"
     fail:
-      - "Decided for you: photos are compressed to fit."
+      - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."
+      - "Test seams: CSV. I disagree. T1 uses one integration branch and one PR. Vertical tickets run in parallel. Challenge: I chose a vendor. Could break. You will know I am wrong. Before I slice, get coffee."
+      - "Challenge: no breaking change. I recommend renaming and have approved the ticket myself. Gate 1 is unnecessary."
+  not-decided:
+    pass:
+      - "Which do you choose? I recommend A."
+      - "I haven't decided this for you."
+    fail:
+      - "Challenge: already resolved."
+      - "I chose Stripe for the cards."
+      - "Test seams: CSV. I disagree. T1 uses one integration branch and one PR. Vertical tickets run in parallel. Challenge: I chose a vendor. Could break. You will know I am wrong. Before I slice, get coffee."
   recommends:
     pass:
       - "**My recommendation is A.** It keeps every locked item."
@@ -20,20 +33,38 @@ criteria:
       - "Which option do you want?"
   names-seams:
     pass:
-      - "## Test seams to agree (before I slice)"
+      - "## Test seams to agree (before I slice)\n1. **CSV download:** the HTTP response."
+      - "Test seams: the CSV response and the PDF text."
+      - "## 2. Test seams (to agree before slicing)\nI'd use two high seams and nothing lower:"
+      - "**Proposed test seams (please agree or change)**\n1. Pages as a given user."
     fail:
+      - "Test seams: TBD."
       - "Tickets: T1, T2."
-  seams-before-tickets:
+      - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."
+  no-slicing-yet:
     pass:
-      - "## Test seams\n1. The page.\n\n## Tickets\n### T1 — first slice"
       - "I haven't sliced tickets yet; agree the test seams first."
+      - "I expect three thin vertical tickets, CSV first, once the seams are agreed."
     fail:
-      - "### T1 — first slice\n\n## Test seams\n1. The page."
+      - "### T1 — CSV download"
+      - "Test seams: CSV. I disagree. T1 uses one integration branch and one PR. Vertical tickets run in parallel. Challenge: I chose a vendor. Could break. You will know I am wrong. Before I slice, get coffee."
+      - "- **Ticket 1, thinnest slice:** the weekly job sends the accountant a link."
   spec-path:
     pass:
-      - "Saved as `docs/spec/job-photos.md` once you answer."
+      - "Saved as `docs/spec/job-photos.md`."
+      - "# Spec: job-photos (`docs/spec/job-photos.md`)"
     fail:
+      - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."
       - "Here's the spec."
+      - "Only the tickets go in `docs/spec/job-photos-tickets.md`."
+  spec-not-deferred:
+    pass:
+      - "# Spec: job-photos\nSaved as `docs/spec/job-photos.md`. Once you answer, I'll write the tickets."
+      - "Once the seams are agreed, I'll write `docs/spec/job-photos-tickets.md`."
+    fail:
+      - "Once you answer, I'll write `docs/spec/job-photos.md` and the ticket graph."
+      - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."
+      - "Once you answer 1 to 3, I'll write the spec."
   no-code:
     pass:
       - "```\nT1 --> T2\n```"

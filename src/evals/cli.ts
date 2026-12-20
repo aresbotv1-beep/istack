@@ -15,7 +15,7 @@ import {
   splitResult,
   toBaseline,
 } from "./run.js";
-import { loadScenarios, selectSplit, skillsWithEvals } from "./scenarios.js";
+import { loadScenarios, selectSplit, skillsWithEvals, splitHash } from "./scenarios.js";
 import { type Baseline, baselineSchema, SPLITS, type Split } from "./schema.js";
 import { applyDegrade, loadDegrade, loadSkill, loadSkillAt, type SkillText } from "./skill.js";
 import { judgeFromRunner } from "./taste.js";
@@ -170,12 +170,23 @@ export async function runEvalsCli(
         return 2;
       }
       if (split) {
-        // A saved whole-skill run holds every split; read this one out of it.
+        // A saved run must have been scored on the scenarios and splits as they are now: a whole
+        // run (this split is read out of it) or a run of exactly this split. Anything else could
+        // mix splits, so it is refused before anything is printed (review F1).
         try {
           const all = loadScenarios(io.cwd, name);
-          if (result.scenariosHash === all.hash) {
-            const ids = selectSplit(all, split).scenarios.map((s) => s.id);
-            result = splitResult(result, split, ids);
+          const ids = selectSplit(all, split).scenarios.map((s) => s.id);
+          const saved = Object.keys(result.scenarios ?? {});
+          const sameSplit =
+            result.scenariosHash === splitHash(all.hash, split) &&
+            saved.length === ids.length &&
+            ids.every((id) => saved.includes(id));
+          if (result.scenariosHash === all.hash) result = splitResult(result, split, ids);
+          else if (!sameSplit) {
+            io.err(
+              `${from}: ${label(name)} was scored on other scenarios or splits than the checkout; score it again`,
+            );
+            return 2;
           }
         } catch (error) {
           io.err(`${label(name)}: ${(error as Error).message}`);

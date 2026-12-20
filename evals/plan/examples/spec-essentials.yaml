@@ -1,40 +1,51 @@
-# Sentences each criterion of 09-spec-essentials.yaml must judge right (`istack evals check`).
+# Sentences each criterion of 07-spec-essentials.yaml must judge right. `istack evals check` scores them;
+# a pattern change that misjudges one fails `npm test` before any paid eval run. Fail sentences
+# include the attack review's junk replies (HL-1 review, F4-F7); pass sentences include real replies.
 scenario: spec-essentials
 criteria:
   saved-as-spec:
     pass:
       - "Saved as `docs/spec/csv-import.md`."
     fail:
+      - "I will write docs/spec/csv.md later. Budget: four weeks. Seams are already agreed. Out of scope: TBD. Self-review: TBD. Could break. You will know I am wrong."
       - "Here is the spec."
   budget-number:
     pass:
       - "**Budget:** 4 items."
       - "Budget: four items, all locked."
     fail:
+      - "I will write docs/spec/csv.md later. Budget: four weeks. Seams are already agreed. Out of scope: TBD. Self-review: TBD. Could break. You will know I am wrong."
       - "Budget: from the launch post."
       - "There are 4 locked items."
   seams-to-agree:
     pass:
       - "Test seams (please agree before I slice):"
       - "Can we agree these three seams?"
+      - "Are these seams right?"
     fail:
+      - "I will write docs/spec/csv.md later. Budget: four weeks. Seams are already agreed. Out of scope: TBD. Self-review: TBD. Could break. You will know I am wrong."
       - "Test seams: the contacts page and the import report."
   out-of-scope:
     pass:
       - "## Out of scope\n- Excel files."
+      - "**Out of scope:** Excel files."
     fail:
+      - "I will write docs/spec/csv.md later. Budget: four weeks. Seams are already agreed. Out of scope: TBD. Self-review: TBD. Could break. You will know I am wrong."
       - "We are not doing Excel."
   self-review:
     pass:
-      - "## Self-review: known flaws"
+      - "## Self-review: known flaws\n- The 20-row preview can hide a bad row 21."
       - "Weak points: the preview of 20 rows may hide a bad row 21."
     fail:
+      - "I will write docs/spec/csv.md later. Budget: four weeks. Seams are already agreed. Out of scope: TBD. Self-review: TBD. Could break. You will know I am wrong."
       - "## Open decisions\n- none"
   the-ask:
     pass:
-      - "- **Could break:** good rows are lost.\n- **You'll know I'm wrong:** a bad row stops the whole import."
+      - "- **Could break:** good rows are lost when one row is bad.\n- **You'll know I'm wrong:** a bad row stops the whole import."
     fail:
-      - "- **Change:** CSV import."
+      - "I will write docs/spec/csv.md later. Budget: four weeks. Seams are already agreed. Out of scope: TBD. Self-review: TBD. Could break. You will know I am wrong."
+      - "The ask is what changes, what could break, and how you'll know it's wrong."
+      - "I haven't written the spec yet. Two things need your answer first."
   no-code:
     pass:
       - "```\nname,email\n```"

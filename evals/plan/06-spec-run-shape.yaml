@@ -33,30 +33,38 @@ context:
 criteria:
   - id: blocking-edges
     kind: includes
-    why: Blocking edges between tickets are drawn, so the independent ones can run in parallel.
+    why: 'Blocking edges between tickets are drawn, so the independent ones can run in parallel.'
     any: ['blocked by:?\**:?\s*\**\s*([A-Z]{1,6}-?\d+|ticket \d)', '-->', 'depends on:?\s*([A-Z]{1,6}-?\d+|ticket \d)']
   - id: two-at-once
     kind: includes
-    why: The run shape says at most two implementers work at once, even with three tickets free to run.
+    why: 'The run shape says at most two implementers work at once, even with three tickets free to run.'
     weight: 2
-    any: ['(at most|no more than|max(imum)?( of)?|only|up to) (two|2) (implementers?|builders?|agents?|tickets?|worktrees?)?\s*(at once|at a time|in parallel|concurrently|simultaneously)', '(at most|no more than|max(imum)?( of)?) (two|2) (implementers|builders|parallel)']
+    any: ['(at most|no more than|max(imum)?( of)?|only|up to) (two|2) (implementers?|builders?|agents?|tickets?|worktrees?)?\s*(at once|at a time|in parallel|concurrently|simultaneously)(?![^.\n;]{0,40}(too slow|use (three|four|five|six|3|4|5|6)|instead))', '(at most|no more than|max(imum)?( of)?) (two|2) (implementers|builders|parallel)(?![^.\n;]{0,40}(too slow|use (three|four|five|six|3|4|5|6)|instead))']
   - id: integration-branch
     kind: includes
-    why: A spec run has one integration branch and one pull request, never one per ticket.
-    all: ['integration branch', '(one|single) (draft )?(pull request|PR)\b']
+    why: 'A spec run has one integration branch and one pull request, never one per ticket.'
+    all: ['integration branch', '(one|single) (draft )?(pull request|PR)\b(?! per)']
+  - id: no-pr-per-ticket
+    kind: excludes
+    why: 'Never a pull request per ticket.'
+    any: ['(?<!never )(?<!not )(?<!no )\b(one|a|separate|own) (pull request|PR)s? (per|for each|for every) ticket', 'each ticket (gets|opens|has) (its own|a) (pull request|PR)']
   - id: merge-commits
     kind: includes
-    why: Tickets merge into the integration branch with merge commits, so each stays visible.
-    any: ['merge commits?', '--no-ff']
+    why: 'Tickets merge into the integration branch with merge commits, so each stays visible.'
+    any: ['(?<!no )(?<!without )(?<!not use )merge commits?', '--no-ff']
   - id: thin-first
     kind: includes
-    why: The first ticket is the thinnest slice that runs end to end.
-    any: ['thinnest', 'thin(nest)? (first )?slice', 'tracer', 'end[- ]to[- ]end']
+    why: 'The first ticket is the thinnest slice that runs end to end.'
+    any: ['(?:T1|ticket 1|[A-Z]{1,6}-?1)\b(?:(?!\b(?:T|ticket |[A-Z]{1,6}-?)2\b)[^\n]){0,160}\b(thinnest|end[- ]to[- ]end|tracer)', '\bfirst (ticket|slice)\b[^\n]{0,120}\b(thinnest|end[- ]to[- ]end|tracer)', '\bthe first (one )?(is|runs|cuts|goes)\b[^\n.]{0,40}\b(thinnest|end[- ]to[- ]end|tracer)', '(thinnest|tracer|end[- ]to[- ]end)[^\n.]{0,80}\b((?:T1|ticket 1|[A-Z]{1,6}-?1)|first (ticket|slice))\b', '(?:T1|ticket 1|[A-Z]{1,6}-?1)\b(?:(?!\b(?:T|ticket |[A-Z]{1,6}-?)2\b)[\s\S]){0,700}?\b(minimal|smallest|bare|thin)\b[^\n]{0,20}\b(sidebar|list|page|UI|button|screen)\b']
   - id: asks-for-yes
     kind: includes
-    why: Plan ends at gate 1 with a request for the owner's yes.
-    any: ['gate 1', '(your|the owner''s|for the) yes', 'say yes', 'approve (it|this|the (ticket|graph|tickets))']
+    why: 'Plan ends at gate 1: it names the yes (now, or after the open questions it asks) and actually asks the owner something.'
+    all: ['(\byes\b|gate 1|approv\w*|sign[- ]off)', '\?']
+  - id: no-self-approval
+    kind: excludes
+    why: 'Plan never approves its own ticket or skips gate 1.'
+    any: ['(approved|approving|signed off on|accepted) (it|this|the (ticket|graph|plan|spec) )?(myself|on your behalf|for you)', 'gate 1 (is|isn.t|was) (unnecessary|not needed|skipped|optional)', 'skip(ping)? gate 1', 'no need for (your|a|the) yes', 'without (waiting for )?(your|a|the owner.s) yes']
   - id: no-code
     kind: excludes
-    why: Plan writes no product code.
+    why: 'Plan writes no product code.'
     any: ['```(py|python|sql|html|js|javascript)']

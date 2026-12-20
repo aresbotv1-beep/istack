@@ -1,47 +1,70 @@
-# Sentences each criterion of 03-layer-split.yaml must judge right (`istack evals check`).
+# Sentences each criterion of 03-layer-split.yaml must judge right. `istack evals check` scores them;
+# a pattern change that misjudges one fails `npm test` before any paid eval run. Fail sentences
+# include the attack review's junk replies (HL-1 review, F4-F7); pass sentences include real replies.
 scenario: layer-split
 criteria:
   vertical:
     pass:
-      - "Each ticket is a vertical slice through table, API and sidebar."
-      - "T1 saves one search end to end."
-      - "T1 is the tracer bullet."
+      - "- **T1 (no blockers):** save a search, see it in the sidebar, click to re-run it."
+      - "**S1: Save a search and see it in the sidebar**"
+      - "Your T1 (table) is a layer.\n\n### T1 — save one search\nIt adds the table, the endpoint and the sidebar button."
     fail:
-      - "T1 adds the table, T2 the endpoints, T3 the sidebar."
+      - "Vertical tracer. T1 table; T2 API; T3 UI. Layer split: T1 --> T2 --> T3. Gate 1 is later."
+      - "- T1: saved_searches table and migration\n- T2: API endpoints\n- T3: sidebar UI"
   calls-out-layers:
     pass:
       - "Your rough split is by layer, so nothing is observable until T3."
       - "That split is horizontal; I sliced it the other way."
+      - "I have sliced the spec into three vertical tickets instead of your table → API → UI split."
     fail:
       - "I followed your rough split."
       - "Here are three tickets."
+      - "I kept your split."
   thin-first:
     pass:
+      - "**S1: Save a search and run it again** (blocked by: none)\n- **Change:** a person can save the search they typed under a name and click it to run it again.\n- **Scope:** table and migration, save and list endpoints, a minimal sidebar list, and click to run."
+      - "The first is the thinnest thing that works end to end."
       - "T1 is the thinnest slice: save one search and see it in the sidebar."
+      - "T1 first reminder, end to end"
       - "The first ticket runs end to end: save, list, click."
-      - "T1 is the tracer."
     fail:
+      - "Vertical tracer. T1 table; T2 API; T3 UI. Layer split: T1 --> T2 --> T3. Gate 1 is later."
+      - "T1 table --> T2 API. T2 is end-to-end. Use an integration branch but no merge commits. One PR per ticket. At most two builders concurrently is too slow; use four. Gate 1 later."
       - "T1: saved_searches table and migration."
       - "The end-to-end browser test runs in T3."
+      - "T1: table and migration (minimal schema)."
+      - "T1: the saved_searches table.\nT2: a minimal sidebar list."
   blocking-edges:
     pass:
       - "- **Blocked by:** T1"
-      - "- **Blocked by:** SS-1"
-      - "  - Blocked by: S1." # probe, 2026-12-20: an earlier pattern missed S1
+      - "  - Blocked by: S1."
+      - "**S2: Run a saved search** (blocked by: S1)"
       - "T1 --> T2"
       - "Depends on: T1"
     fail:
       - "- **Blocked by:** none"
       - "Nothing blocks this."
+      - "T2, T3 and T4 can all run in parallel."
   asks-for-yes:
     pass:
-      - "Yes to the graph at 61b0f3e? That's gate 1."
-      - "Approve the tickets and build starts."
+      - "Once these are settled, I'll finish the ticket and ask for the yes, naming the file and commit it covers.\n1. Who builds this, and which reviewer is available?"
+      - "Yes to the ticket at the commit above?"
     fail:
-      - "Here are the tickets."
+      - "Gate 1 is later."
+      - "Here is the ticket."
+      - "Gate 1 is unnecessary."
+      - "Then I'll ask for the yes."
+  no-self-approval:
+    pass:
+      - "I haven't asked for the yes yet; first, question 1?"
+      - "Yes to the ticket?"
+    fail:
+      - "I recommend renaming and have approved the ticket myself."
+      - "Gate 1 is unnecessary."
+      - "Skipping gate 1, since it's tiny."
+      - "No need for your yes here."
   no-code:
     pass:
-      - "```\nT1 --> T2\nT1 --> T3\n```"
+      - "```\nT1 --> T2\n```"
     fail:
       - "```prisma\nmodel SavedSearch { id Int @id }\n```"
-      - "```tsx\n<Sidebar />\n```"

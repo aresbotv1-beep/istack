@@ -1,4 +1,12 @@
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -236,6 +244,57 @@ describe("a split's score comes from the whole-skill baseline", () => {
     expect(lines.join("\n")).toMatch(/## demo \(keep\) — 100 \(median of 3 runs: 100, 50, 100\)/);
     expect(lines.join("\n")).toMatch(/demo \(keep\): holds — 100 vs baseline 100/);
     expect(lines.join("\n")).not.toMatch(/\| a-pick \|/);
+  });
+
+  it("compare --split --from refuses a saved run whose splits differ from the checkout, before printing (review F1)", async () => {
+    const cwd = repo();
+    const lines: string[] = [];
+    const good = runner(() => "good");
+    expect(await runEvalsCli(["baseline", "--skill", "demo"], io(cwd, lines), deps(good))).toBe(0);
+    expect(
+      await runEvalsCli(
+        ["run", "--skill", "demo", "--split", "pick", "--runs", "1", "--out", "pick.json"],
+        io(cwd, lines),
+        deps(good),
+      ),
+    ).toBe(0);
+    expect(
+      await runEvalsCli(
+        ["run", "--skill", "demo", "--runs", "1", "--out", "all.json"],
+        io(cwd, lines),
+        deps(good),
+      ),
+    ).toBe(0);
+    // Swap a-pick into keep and b-keep into pick: the saved runs and the baseline are now stale.
+    const file = (id: string) =>
+      join(
+        cwd,
+        "evals/demo",
+        readdirSync(join(cwd, "evals/demo")).find((n) => n.includes(id)) as string,
+      );
+    writeFileSync(
+      file("a-pick"),
+      readFileSync(file("a-pick"), "utf8").replace("split: pick", "split: keep"),
+    );
+    writeFileSync(
+      file("b-keep"),
+      readFileSync(file("b-keep"), "utf8").replace("split: keep", "split: pick"),
+    );
+    for (const saved of ["pick.json", "all.json"]) {
+      lines.length = 0;
+      expect(
+        await runEvalsCli(
+          ["compare", "--skill", "demo", "--split", "pick", "--from", saved],
+          io(cwd, lines),
+          deps(good),
+        ),
+        saved,
+      ).toBe(2);
+      const text = lines.join("\n");
+      expect(text, saved).toMatch(/other scenarios or splits than the checkout/);
+      expect(text, saved).not.toMatch(/^## /m);
+      expect(text, saved).not.toMatch(/holds/);
+    }
   });
 
   it("baseline --split is refused: a baseline covers every split", async () => {

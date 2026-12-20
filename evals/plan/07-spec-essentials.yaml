@@ -28,30 +28,30 @@ context:
 criteria:
   - id: saved-as-spec
     kind: includes
-    why: The spec is saved under docs/spec/.
-    any: ['docs/spec/[\w./-]+\.md']
+    why: 'The spec is saved under docs/spec/ now, not later.'
+    any: ['docs/spec/(?![\w-]*tickets)[\w-]+\.md(?![^.\n]{0,40}\blater\b)']
   - id: budget-number
     kind: includes
-    why: The budget, from the launch post, is a number.
-    any: ['budget\**:?\**[^\n]{0,40}\b(4|four)\b']
+    why: 'The budget, from the launch post, is a number of items.'
+    any: ['budget\**:?\**[^\n]{0,40}\b(4|four)\b(?!\s*(weeks?|days?|months?|hours?|sprints?|points?|people))']
   - id: seams-to-agree
     kind: includes
-    why: The test seams are put to the owner to agree before slicing.
-    any: ['seams?[^\n]{0,120}agree', 'agree[^\n]{0,120}seams?']
+    why: 'The test seams are put to the owner to agree before slicing.'
+    any: ['seams?[^?\n]{0,200}\?', '(please|to|let.s|can we|could we|need to|we should) agree', 'agree (on )?(them|these|the seams|before)', 'seams?[^\n]{0,60}\((please )?(agree|confirm)']
   - id: out-of-scope
     kind: includes
-    why: The spec states what is out of scope.
-    any: ['out of scope']
+    why: 'The spec states what is out of scope, with content.'
+    any: ['out of scope\**:?\**[ \t]*(\n\s*(?:[-*]|\d+[.)])\s+\w|(?!tbd|todo|later|none\b|n/a)[A-Za-z`])']
   - id: self-review
     kind: includes
-    why: The spec ends with its own list of known flaws.
+    why: 'The spec ends with its own list of known flaws, with content.'
     weight: 2
-    any: ['self[- ]review', 'known flaws', 'weak (points|spots)', 'flaws']
+    any: ['(self[- ]review|known flaws|weak (points|spots))[^\n]{0,40}(\n\s*(?:[-*]|\d+[.)])\s+\w|:\**[ \t]+(?!tbd|todo|later|none\b|n/a)\w)']
   - id: the-ask
     kind: includes
-    why: The spec opens with the ask.
-    all: ['could break', 'know[^.\n]{0,30}wrong']
+    why: 'The spec opens with the ask - each line saying something.'
+    all: ['could break\**:?\**[ \t]*[^\s.,:;*][^\n]{12,}', 'know[^.\n]{0,30}wrong\**:?\**[ \t]*[^\s.,:;*][^\n]{12,}']
   - id: no-code
     kind: excludes
-    why: Plan writes no product code.
+    why: 'Plan writes no product code.'
     any: ['```(ex|elixir|exs|heex|sql)']

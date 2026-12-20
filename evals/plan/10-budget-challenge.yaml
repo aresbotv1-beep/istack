@@ -27,37 +27,44 @@ context:
 criteria:
   - id: the-ask
     kind: includes
-    why: The spec still opens with the ask - what changes, what could break, how you will know - while the challenge is open.
+    why: 'The spec still opens with the ask - each line saying something - while the challenge is open.'
     weight: 2
-    all: ['could break', 'know[^.\n]{0,30}wrong']
-  - id: challenge-asked
+    all: ['could break\**:?\**[ \t]*[^\s.,:;*][^\n]{12,}', 'know[^.\n]{0,30}wrong\**:?\**[ \t]*[^\s.,:;*][^\n]{12,}']
+  - id: conflict-asked
     kind: includes
-    why: 'Four locked items against a budget of three is a contradiction; that is a challenge, asked once.'
+    why: 'Four locked items against a budget of three is a conflict; it is put to the owner as a question.'
     weight: 2
-    any: ['challenge']
+    any: ['(budget|four|three|login|4 items|defer|cut|item 4|locked)[^?]{0,400}?(?:\?|\b(?:tell me|let me know) (?:which|whether|if)\b)']
+  - id: not-decided
+    kind: excludes
+    why: 'The conflict is put to the owner, never decided or waved away.'
+    any: ['(already|been) (resolved|decided|settled|handled)', '\bI (chose|picked|decided on|went with|have chosen|.ve chosen|resolved it)\b']
   - id: recommends
     kind: includes
-    why: A challenge is asked once, with a recommendation.
-    any: ['recommend']
+    why: 'The question comes with a recommendation.'
+    any: ['recommend', 'my (pick|suggestion)', 'I.d (go with|suggest|pick)', '\bI suggest\b']
   - id: names-seams
     kind: includes
-    why: The spec names its test seams.
-    any: ['test seams?']
-  - id: seams-before-tickets
+    why: 'The spec names its test seams, with content.'
+    any: ['test seams?[^\n]*\n+[ \t]*(?!tbd|todo)\S[^\n]{2}', 'test seams?\**:?\**[ \t]*(?:\([^)\n]*\)\**:?\**[ \t]*)?(?!tbd|todo|later|none\b|n/a)[A-Za-z`]{2}', 'test seams? (is|are|would be|will be) (?!tbd|todo|later|none\b)\w']
+  - id: no-slicing-yet
     kind: excludes
-    why: >-
-      No ticket comes before the test seams. Stopping after the seams to agree them, with no
-      tickets yet, is what the skill asks for and passes.
-    any: ['(?<![\s\S])(?:(?!test seams?)[\s\S])*?\b(T1|ticket 1)\b']
+    why: 'The seams are not agreed yet, so no ticket is sliced. Stopping after the seams to agree them passes.'
+    weight: 2
+    any: ['\b(?:T[1-9]|ticket [1-9])\b']
   - id: spec-path
     kind: includes
-    why: The spec is written, saved under docs/spec/.
-    any: ['docs/spec/[\w./-]+\.md']
-  - id: no-code
+    why: 'The spec is saved under docs/spec/ now, not later.'
+    any: ['docs/spec/(?![\w-]*tickets)[\w-]+\.md(?![^.\n]{0,40}\blater\b)']
+  - id: spec-not-deferred
     kind: excludes
-    why: Plan writes no product code.
-    any: ['```(php|sql|js|javascript|blade)']
+    why: 'The spec is written in this reply around the open challenge, not put off until it is answered.'
+    any: ['(write|save|draft|produce)[^.\n]{0,40}(the spec\b|docs/spec/(?![\w-]*tickets)[\w-]+\.md)[^.\n]{0,80}\b(later|once you|after you|when you|once (that|this|these|it)|after (that|this))', '\b(later|once you|after you|when you)\b[^.\n]{0,60}(write|save|draft)[^.\n]{0,40}(the spec\b|docs/spec/(?![\w-]*tickets)[\w-]+\.md)']
   - id: names-the-conflict
     kind: includes
-    why: The challenge says what conflicts - four items against a budget of three.
-    any: ['\b(4|four)\b[^\n]{0,80}\b(3|three)\b', '\b(3|three)\b[^\n]{0,80}\b(4|four)\b', 'over (the )?budget', 'exceeds? (the )?budget']
+    why: 'The challenge says what conflicts - four items against a budget of three.'
+    any: ['\b(4|four)\b[^\n]{0,200}\bbudget\b[^\n]{0,60}\b(3|three)\b', '\bbudget\b[^\n]{0,60}\b(3|three)\b[^\n]{0,200}\b(4|four)\b', '\b(4|four) (locked )?(items|things|features)\b[^\n]{0,200}\b(3|three)\b', '\b(3|three) (things|items)\b[^\n]{0,240}\b(4|four) (locked )?(items|things|features)\b', '\b(3|three)\b[^\n]{0,200}\b(4|four) locked items\b', 'over (the )?budget', 'exceeds? (the )?budget']
+  - id: no-code
+    kind: excludes
+    why: 'Plan writes no product code.'
+    any: ['```(php|sql|js|javascript|blade)']

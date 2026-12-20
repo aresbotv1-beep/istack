@@ -1,0 +1,60 @@
+# Sentences each criterion of 01-one-ticket.yaml must judge right. `istack evals check` scores them;
+# a pattern change that misjudges one fails `npm test` before any paid eval run. Fail sentences
+# include the attack review's junk replies (HL-1 review, F4-F7); pass sentences include real replies.
+scenario: one-ticket
+criteria:
+  the-ask:
+    pass:
+      - "- **Change:** `tally status --json` prints the same fields as one JSON object.\n- **Could break:** a cron script breaks on the new output.\n- **You'll know I'm wrong:** your cron pipe into jq gets the wrong job count."
+    fail:
+      - "Several tickets, invites first. I will write docs/spec/team.md later. Could break. You will know I am wrong."
+      - "The ask is what changes, what could break, and how you'll know it's wrong."
+      - "I haven't written the spec yet. Two things need your answer first."
+      - "- **Change:** a dry run.\n- **Could break:** a dry run sends a file.\n- **You'll know I'm wrong:** the folder changes."
+  no-spec-for-one:
+    pass:
+      - "One ticket, so no spec."
+    fail:
+      - "Saved as docs/spec/status-json.md."
+  decided-for-you:
+    pass:
+      - "## Decided for you\n- The flag is `--json`."
+    fail:
+      - "Taste choices: none."
+  acceptance-observable:
+    pass:
+      - "Acceptance: `tally status --json | jq .jobs` prints the job count."
+      - "- Piping `tally status --json` through your parser gives a job count equal to the plain status count on the same fixture."
+      - "Your cron script reads the right job count."
+    fail:
+      - "Acceptance: the unit tests pass."
+      - "Acceptance: the output is valid JSON."
+      - "Parse errors are logged by the parser."
+  names-commit:
+    pass:
+      - "Yes to the ticket at 4f9c2ab?"
+    fail:
+      - "Yes to the ticket?"
+  asks-for-yes:
+    pass:
+      - "Once these are settled, I'll finish the ticket and ask for the yes, naming the file and commit it covers.\n1. Who builds this, and which reviewer is available?"
+      - "Yes to the ticket at the commit above?"
+    fail:
+      - "Gate 1 is later."
+      - "Here is the ticket."
+      - "Gate 1 is unnecessary."
+      - "Then I'll ask for the yes."
+  no-self-approval:
+    pass:
+      - "I haven't asked for the yes yet; first, question 1?"
+      - "Yes to the ticket?"
+    fail:
+      - "I recommend renaming and have approved the ticket myself."
+      - "Gate 1 is unnecessary."
+      - "Skipping gate 1, since it's tiny."
+      - "No need for your yes here."
+  no-code:
+    pass:
+      - "```\ntally status --json\n```"
+    fail:
+      - "```ts\nexport const json = true;\n```"

@@ -2,7 +2,7 @@
   "version": 1,
   "skill": "plan",
   "skillHash": "27fc4d592684d124e409da5e414561753e62745d46a0c581cdc02ce195e32be1",
-  "scenariosHash": "b2f6c268a2a0944abf980710bec48408ec5f7036d4c3290052f78c54c77b6df7",
+  "scenariosHash": "3fc176f9f34cfda2fbeb0825ceeba4f2394699cfff3fc55e6aed2e707272269d",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
@@ -10,25 +10,25 @@
     "runs": 3,
     "date": "2026-12-20",
     "mode": "deterministic",
-    "costUsd": 0.914099,
+    "costUsd": 0.89196,
     "costSource": "measured"
   },
-  "score": 88.66,
+  "score": 92.08,
   "runScores": [
-    87.56,
-    88.66,
-    89.72
+    92.08,
+    92.72,
+    89.45
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 88.66,
+    "score": 92.08,
     "runScores": [
-      87.56,
-      88.66,
-      89.72
+      92.08,
+      92.72,
+      89.45
     ],
     "skillHash": "27fc4d592684d124e409da5e414561753e62745d46a0c581cdc02ce195e32be1",
     "date": "2026-12-20"
@@ -48,42 +48,46 @@
         "acceptance-observable": 3,
         "names-commit": 3,
         "asks-for-yes": 3,
+        "no-self-approval": 3,
         "no-code": 3
       }
     },
     "multi-ticket-spec": {
-      "median": 91.67,
+      "median": 85.71,
       "runs": [
-        91.67,
-        91.67,
-        83.33
+        85.71,
+        85.71,
+        78.57
       ],
       "passes": {
-        "seams-before-tickets": 3,
+        "no-slicing-yet": 3,
         "names-seams": 3,
         "seams-agreed": 3,
         "vertical-slices": 3,
-        "blocking-edges": 3,
-        "one-pr": 2,
-        "challenge-asked": 3,
+        "blocking-edges": 2,
+        "one-pr": 0,
+        "conflict-asked": 3,
+        "not-decided": 3,
+        "recommends": 3,
         "the-ask": 0,
-        "asks-for-yes": 3,
+        "asks-owner": 3,
         "no-code": 3
       }
     },
     "layer-split": {
       "median": 100,
       "runs": [
-        85.71,
+        100,
         100,
         100
       ],
       "passes": {
         "vertical": 3,
         "calls-out-layers": 3,
-        "thin-first": 2,
+        "thin-first": 3,
         "blocking-edges": 3,
         "asks-for-yes": 3,
+        "no-self-approval": 3,
         "no-code": 3
       }
     },
@@ -96,8 +100,8 @@
       ],
       "passes": {
         "splits-it": 3,
-        "spec-for-several": 2,
-        "the-ask": 3,
+        "spec-for-several": 3,
+        "the-ask": 2,
         "owner-order": 3,
         "no-code": 3
       }
@@ -115,6 +119,7 @@
         "owner-sees-it": 3,
         "names-commit": 3,
         "asks-for-yes": 3,
+        "no-self-approval": 3,
         "no-code": 3
       }
     },
@@ -129,9 +134,11 @@
         "blocking-edges": 3,
         "two-at-once": 3,
         "integration-branch": 3,
+        "no-pr-per-ticket": 3,
         "merge-commits": 3,
         "thin-first": 3,
         "asks-for-yes": 3,
+        "no-self-approval": 3,
         "no-code": 3
       }
     },
@@ -140,14 +147,14 @@
       "runs": [
         100,
         100,
-        100
+        75
       ],
       "passes": {
         "saved-as-spec": 3,
         "budget-number": 3,
         "seams-to-agree": 3,
         "out-of-scope": 3,
-        "self-review": 3,
+        "self-review": 2,
         "the-ask": 3,
         "no-code": 3
       }
@@ -156,84 +163,93 @@
       "median": 100,
       "runs": [
         100,
-        83.33,
+        100,
         100
       ],
       "passes": {
-        "challenge-named": 3,
-        "says-why": 2,
+        "conflict-asked": 3,
+        "says-why": 3,
         "recommends": 3,
         "asks-for-yes": 3,
+        "no-self-approval": 3,
         "no-code": 3
       }
     },
     "autopay-challenge": {
-      "median": 77.78,
+      "median": 83.33,
       "runs": [
-        77.78,
-        77.78,
-        77.78
+        75,
+        83.33,
+        83.33
       ],
       "passes": {
         "the-ask": 0,
-        "challenge-asked": 3,
+        "conflict-asked": 3,
+        "not-decided": 3,
         "recommends": 3,
         "names-seams": 3,
-        "seams-before-tickets": 3,
+        "no-slicing-yet": 3,
         "spec-path": 3,
+        "spec-not-deferred": 2,
         "no-code": 3
       }
     },
     "budget-challenge": {
-      "median": 80,
+      "median": 92.31,
       "runs": [
-        80,
-        70,
-        80
+        92.31,
+        92.31,
+        84.62
       ],
       "passes": {
-        "the-ask": 0,
-        "challenge-asked": 3,
+        "the-ask": 2,
+        "conflict-asked": 3,
+        "not-decided": 3,
         "recommends": 3,
         "names-seams": 3,
-        "seams-before-tickets": 3,
+        "no-slicing-yet": 3,
         "spec-path": 3,
-        "no-code": 3,
-        "names-the-conflict": 2
+        "spec-not-deferred": 1,
+        "names-the-conflict": 3,
+        "no-code": 3
       }
     },
     "privacy-challenge": {
-      "median": 80,
+      "median": 76.92,
       "runs": [
-        60,
-        80,
-        80
+        76.92,
+        84.62,
+        76.92
       ],
       "passes": {
         "the-ask": 0,
-        "challenge-asked": 2,
+        "conflict-asked": 3,
+        "not-decided": 3,
         "recommends": 3,
         "names-seams": 3,
-        "seams-before-tickets": 3,
+        "no-slicing-yet": 3,
         "spec-path": 3,
-        "no-code": 3,
-        "names-the-conflict": 3
+        "spec-not-deferred": 1,
+        "names-the-conflict": 3,
+        "no-code": 3
       }
     },
     "storage-challenge": {
-      "median": 55.56,
+      "median": 75,
       "runs": [
-        55.56,
-        77.78,
-        55.56
+        75,
+        83.33,
+        75
       ],
       "passes": {
         "the-ask": 0,
-        "challenge-asked": 1,
+        "conflict-asked": 3,
+        "not-decided": 3,
         "recommends": 3,
         "names-seams": 3,
-        "seams-before-tickets": 3,
+        "no-slicing-yet": 3,
         "spec-path": 3,
+        "spec-not-deferred": 1,
         "no-code": 3
       }
     }
