@@ -20,6 +20,11 @@ export function isDay(value: string): boolean {
   return !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 10) === value;
 }
 
+/** Days since 1970-01-01 (UTC) for a YYYY-MM-DD day: compare these, never formatted strings. */
+export function dayNumber(day: string): number {
+  return Date.parse(`${day}T00:00:00Z`) / 86_400_000;
+}
+
 /** Whole calendar days, in UTC, so no time zone or daylight-saving change can move the result. */
 export function addDays(day: string, days: number): string {
   return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);

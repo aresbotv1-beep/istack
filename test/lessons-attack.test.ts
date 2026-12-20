@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import {
   chmodSync,
+  chownSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -547,38 +548,6 @@ describe("N2: check refuses impossible dates", () => {
   });
 });
 
-describe("N4: leftover temp files are removed under the lock", () => {
-  it("removes <file>.<pid>.tmp and <file>.<pid>.<hex>.tmp siblings, and nothing else", async () => {
-    const cwd = dir();
-    file(cwd, "keep.yml", [row(1, "pending")]);
-    for (const name of [
-      "keep.yml.123.tmp",
-      "keep.yml.456.0a1b2c3d.tmp",
-      "keep.yml.notes.tmp",
-      "other.yml.1.tmp",
-    ])
-      writeFileSync(join(cwd, name), "left over");
-    const r = await run(
-      [
-        "add",
-        "--file",
-        "keep.yml",
-        "--cue",
-        "c",
-        "--lesson",
-        "l",
-        "--evidence",
-        "e",
-        "--today",
-        "2028-01-10",
-      ],
-      cwd,
-    );
-    expect(r.code, r.err).toBe(0);
-    expect(readdirSync(cwd).sort()).toEqual(["keep.yml", "keep.yml.notes.tmp", "other.yml.1.tmp"]);
-  });
-});
-
 describe("N5: a write keeps the file's permissions", () => {
   it("keeps a 0600 file at 0600", async () => {
     const cwd = dir();
@@ -602,5 +571,165 @@ describe("N5: a write keeps the file's permissions", () => {
     );
     expect(r.code, r.err).toBe(0);
     expect(statSync(path).mode & 0o777).toBe(0o600);
+  });
+});
+
+// Round 4: M1, M2, M4, M5.
+
+const addArgs = (f: string, today: string) => [
+  "add",
+  "--file",
+  f,
+  "--cue",
+  "c",
+  "--lesson",
+  "l",
+  "--evidence",
+  "e",
+  "--today",
+  today,
+];
+
+describe("M1: a lessons file never collides with temp or lock names", () => {
+  it("keeps a file named like a temp file when another file is written beside it", async () => {
+    const cwd = dir();
+    const lookalikes = ["main.yml.123.tmp", "main.yml.456.0a1b2c3d.tmp"];
+    for (const name of lookalikes) file(cwd, name, [row(1, "pending")]);
+    const r = await run(addArgs("main.yml", "2028-01-10"), cwd);
+    expect(r.code, r.err).toBe(0);
+    for (const name of lookalikes) expect(existsSync(join(cwd, name)), name).toBe(true);
+  });
+
+  it("refuses --file paths ending in .tmp or .lock", async () => {
+    for (const name of ["main.yml.123.tmp", "lessons.yaml.lock", "x.TMP"]) {
+      const cwd = dir();
+      const r = await run(addArgs(name, "2028-01-10"), cwd);
+      expect(r.code, name).toBe(2);
+      expect(r.err, name).toMatch(/--file cannot end in \.tmp or \.lock/);
+      expect(readdirSync(cwd), name).toEqual([]);
+    }
+  });
+});
+
+describe("M2: a write keeps the file's owner and group", () => {
+  const other = () => {
+    const cwd = dir();
+    const probe = join(cwd, "probe");
+    writeFileSync(probe, "");
+    const fresh = statSync(probe).gid;
+    return (process.getgroups?.() ?? []).find((g) => g !== fresh);
+  };
+
+  it.runIf(other() !== undefined)("keeps a group that differs from the folder's", async () => {
+    const gid = other() as number;
+    const cwd = dir();
+    const path = file(cwd, "grp.yml", [row(1, "pending")]);
+    chownSync(path, process.getuid?.() ?? -1, gid);
+    chmodSync(path, 0o640);
+    const r = await run(addArgs("grp.yml", "2028-01-10"), cwd);
+    expect(r.code, r.err).toBe(0);
+    expect(statSync(path).gid).toBe(gid);
+    expect(statSync(path).mode & 0o777).toBe(0o640);
+  });
+
+  it("refuses the write, plainly, when the owner and group cannot be kept", () => {
+    const cwd = dir();
+    const path = file(cwd, "own.yml", [row(1, "pending")]);
+    const before = readFileSync(path, "utf8");
+    const r = runWith(addArgs("own.yml", "2028-01-10"), cwd, {
+      chown: () => {
+        throw new Error("EPERM: operation not permitted");
+      },
+    });
+    expect(r.code).toBe(1);
+    expect(r.err).toMatch(
+      /could not keep the owner and group of own\.yml \(EPERM: operation not permitted\); not writing/,
+    );
+    expect(readFileSync(path, "utf8")).toBe(before);
+    expect(readdirSync(cwd)).toEqual(["own.yml"]);
+  });
+});
+
+describe("M4: dates near 9999-12-31 compare by day, not by formatted string", () => {
+  it("passes a valid accepted lesson that expires on 9999-12-31", async () => {
+    const r = await checkOne(
+      { added: "9999-12-01", accepted: "9999-12-02", expires: "9999-12-31" },
+      "9999-12-02",
+    );
+    expect(r.code, r.err).toBe(0);
+    const pending = await checkOne(
+      { status: "pending", accepted: undefined, added: "9999-12-20", expires: "9999-12-31" },
+      "9999-12-20",
+    );
+    expect(pending.code, pending.err).toBe(0);
+  });
+});
+
+describe("M5: no write can produce a record check rejects", () => {
+  it("refuses a --today earlier than a date already on the lesson", async () => {
+    const cwd = dir();
+    const path = join(cwd, "time.yml");
+    expect((await run(addArgs("time.yml", "2028-01-31"), cwd)).code).toBe(0);
+    expect(
+      (await run(["sort", "L1", "accepted", "--file", "time.yml", "--today", "2028-03-01"], cwd))
+        .code,
+    ).toBe(0);
+    const before = readFileSync(path, "utf8");
+    const back = await run(
+      ["confirm", "L1", "--evidence", "e", "--file", "time.yml", "--today", "2028-02-29"],
+      cwd,
+    );
+    expect(back.code).toBe(1);
+    expect(back.err).toMatch(/--today 2028-02-29 is before L1's last date \(2028-03-01\)/);
+    expect(readFileSync(path, "utf8")).toBe(before);
+    const early = await run(
+      ["sort", "L1", "backlog", "--file", "time.yml", "--today", "2028-01-30"],
+      cwd,
+    );
+    expect(early.code).toBe(1);
+    expect((await run(["check", "--file", "time.yml", "--today", "2028-03-01"], cwd)).code).toBe(0);
+  });
+
+  // Seeded, so a failure reruns identically. Dates fall inside one 30-day window in any order, so
+  // nothing can expire by the check date (the latest date used so far); every other rule must hold.
+  it("after any sequence of add, sort and confirm, check on the latest date passes", () => {
+    let seed = 20261220;
+    const rand = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)] as T;
+    const day = () => `2028-01-${String(1 + Math.floor(rand() * 31)).padStart(2, "0")}`;
+    for (let sequence = 0; sequence < 60; sequence++) {
+      const cwd = dir();
+      let latest = "2028-01-01";
+      let ids = 0;
+      for (let step = 0; step < 25; step++) {
+        const today = day();
+        const id = `L${1 + Math.floor(rand() * Math.max(ids, 1))}`;
+        const op = ids === 0 ? "add" : pick(["add", "sort", "sort", "confirm", "confirm"] as const);
+        let args: string[];
+        if (op === "add") args = addArgs("p.yml", today);
+        else if (op === "confirm")
+          args = ["confirm", id, "--evidence", "e", "--file", "p.yml", "--today", today];
+        else {
+          const status = pick(["accepted", "accepted", "rejected", "backlog"] as const);
+          args = ["sort", id, status, "--file", "p.yml", "--today", today];
+          if (status === "rejected") args.push("--reason", "r");
+        }
+        const r = runWith(args, cwd, {});
+        if (r.code === 0) {
+          if (op === "add") ids += 1;
+          if (today > latest) latest = today;
+        }
+        const checked = runWith(["check", "--file", "p.yml", "--today", latest], cwd, {});
+        expect(
+          checked.code,
+          `sequence ${sequence} step ${step}: ${args.join(" ")}\n${checked.err}`,
+        ).toBe(0);
+      }
+    }
   });
 });

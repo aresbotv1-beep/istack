@@ -29,6 +29,8 @@ export interface LessonsDeps {
   lockWaitMs?: number;
   /** Replaces the final rename of a write; tests use it to make the write fail. */
   rename?: (from: string, to: string) => void;
+  /** Replaces the fchown that keeps the file's owner; tests use it to make that fail. */
+  chown?: (fd: number, uid: number, gid: number) => void;
 }
 
 const USAGE = [
@@ -78,6 +80,12 @@ export function runLessonsCli(args: string[], io: CliIo, deps: LessonsDeps = {})
   const today = str("today") ?? (deps.now?.() ?? new Date()).toISOString().slice(0, 10);
   if (!isDay(today)) return usage(io, "--today is a date like 2026-12-20");
   const shown = str("file") ?? LESSONS_PATH;
+  // Writes use <file>.lock and <file>.<pid>.<hex>.tmp; a lessons file must never be one of those.
+  if (/\.(tmp|lock)$/i.test(shown))
+    return usage(
+      io,
+      "--file cannot end in .tmp or .lock (istack lessons uses those names for its own files)",
+    );
   const path = resolve(io.cwd, shown);
 
   if (command === "check" || command === "list") {
@@ -148,7 +156,10 @@ export function runLessonsCli(args: string[], io: CliIo, deps: LessonsDeps = {})
         if (result.kind === "input") return { ok: false, code: 2, lines: [result.message, USAGE] };
         return { ok: false, code: 1, lines: [`${result.message} (${shown})`] };
       }
-      const written = writeLessonsFile(path, shown, result.text, { rename: deps.rename });
+      const written = writeLessonsFile(path, shown, result.text, {
+        rename: deps.rename,
+        chown: deps.chown,
+      });
       if (!written.ok) return { ok: false, code: 1, lines: [written.message] };
       return { ok: true, lesson: result.lesson };
     },

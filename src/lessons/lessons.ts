@@ -2,6 +2,7 @@ import { Document, isAlias, isMap, isNode, isSeq, parseDocument, visit } from "y
 import {
   ACCEPTED_DAYS,
   addDays,
+  dayNumber,
   idNumber,
   isDay,
   type Lesson,
@@ -115,12 +116,12 @@ function dateFailures(lesson: Lesson, today: string): string[] {
   });
   if (lesson.status === "accepted" && accepted !== undefined) {
     const latest = [accepted, ...lesson.confirmed.map((c) => c.on)].sort().at(-1) ?? accepted;
-    if (expires > addDays(latest, ACCEPTED_DAYS))
+    if (dayNumber(expires) > dayNumber(latest) + ACCEPTED_DAYS)
       failures.push(
         `${id}: expires ${expires}, more than ${ACCEPTED_DAYS} days after ${latest} (its acceptance or last confirmation)`,
       );
   }
-  if (lesson.status === "pending" && expires > addDays(added, PENDING_DAYS))
+  if (lesson.status === "pending" && dayNumber(expires) > dayNumber(added) + PENDING_DAYS)
     failures.push(
       `${id}: expires ${expires}, more than ${PENDING_DAYS} days after it was added on ${added}`,
     );
@@ -192,6 +193,8 @@ export function sortLesson(
   const index = lessons.findIndex((l) => l.id === id);
   const found = lessons[index];
   if (!found) return { ok: false, kind: "refused", message: `no lesson ${id}` };
+  const backwards = beforeHistory(found, today);
+  if (backwards) return backwards;
   if (found.status === status)
     return { ok: false, kind: "refused", message: `${id} is already ${status}` };
   if (status === "accepted") {
@@ -245,6 +248,8 @@ export function confirmLesson(
   const index = lessons.findIndex((l) => l.id === id);
   const found = lessons[index];
   if (!found) return { ok: false, kind: "refused", message: `no lesson ${id}` };
+  const backwards = beforeHistory(found, today);
+  if (backwards) return backwards;
   if (found.status !== "accepted")
     return {
       ok: false,
@@ -267,6 +272,28 @@ export function confirmLesson(
   } else doc.setIn(["lessons", index, "confirmed"], doc.createNode(lesson.confirmed));
   doc.setIn(["lessons", index, "expires"], lesson.expires);
   return { ok: true, text: render(doc), lesson };
+}
+
+/**
+ * A change dated before the lesson's own latest date (added, accepted or last confirmed) would
+ * write a record `check` rejects, so it is refused.
+ */
+function beforeHistory(
+  lesson: Lesson,
+  today: string,
+): { ok: false; kind: "refused"; message: string } | undefined {
+  const dates = [
+    lesson.added,
+    lesson.accepted ?? lesson.added,
+    ...lesson.confirmed.map((c) => c.on),
+  ];
+  const last = dates.sort().at(-1) ?? lesson.added;
+  if (today >= last) return undefined;
+  return {
+    ok: false,
+    kind: "refused",
+    message: `--today ${today} is before ${lesson.id}'s last date (${last}); a change cannot be dated earlier than the lesson's history`,
+  };
 }
 
 /** `today` plus `days`, refused when it would leave four-digit years. */

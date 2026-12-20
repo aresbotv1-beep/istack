@@ -2,17 +2,17 @@ import { randomBytes } from "node:crypto";
 import {
   closeSync,
   fchmodSync,
+  fchownSync,
   lstatSync,
   mkdirSync,
   openSync,
-  readdirSync,
   readFileSync,
   renameSync,
   statSync,
   unlinkSync,
   writeSync,
 } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { dirname } from "node:path";
 
 /**
  * Disk mechanics for the lessons file: read it strictly, lock it for one writer at a time, and
@@ -125,13 +125,15 @@ function sleep(ms: number): void {
 export interface WriteOptions {
   /** Defaults to fs.renameSync; tests replace it to make the final step fail. */
   rename?: (from: string, to: string) => void;
+  /** Defaults to fs.fchownSync; tests replace it to make keeping the owner fail. */
+  chown?: (fd: number, uid: number, gid: number) => void;
 }
 
 /**
  * Write beside the target, then rename over it, so a reader never sees half a file. Call it only
- * while holding the lock: it first removes temp files a killed writer left behind, which only the
- * lock holder may do. The temp file is created exclusively (so it is ours), takes the target's
- * permissions, and is removed on every failure.
+ * while holding the lock. The temp file has a name unique to this write, is created exclusively
+ * (so it is ours), takes the target's owner, group and mode (or the write is refused rather than
+ * change them), and is removed on every failure.
  */
 export function writeLessonsFile(
   path: string,
@@ -143,14 +145,23 @@ export function writeLessonsFile(
   if (!linked.ok) return linked;
   const temp = `${path}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
   let created = false;
+  let refusal: string | undefined;
   try {
     mkdirSync(dirname(path), { recursive: true });
-    removeLeftoverTemps(path);
-    const mode = existingMode(path);
+    const owner = existingOwner(path);
     const fd = openSync(temp, "wx");
     created = true;
     try {
-      if (mode !== undefined) fchmodSync(fd, mode);
+      if (owner) {
+        try {
+          (options.chown ?? fchownSync)(fd, owner.uid, owner.gid);
+        } catch (error) {
+          refusal = `could not keep the owner and group of ${shown} (${(error as Error).message}); not writing`;
+          throw error;
+        }
+        // After chown, which may clear set-id bits.
+        fchmodSync(fd, owner.mode);
+      }
       writeSync(fd, text);
     } finally {
       closeSync(fd);
@@ -165,27 +176,17 @@ export function writeLessonsFile(
         // Nothing left to remove.
       }
     }
-    return { ok: false, message: `could not write ${shown}: ${(error as Error).message}` };
+    return {
+      ok: false,
+      message: refusal ?? `could not write ${shown}: ${(error as Error).message}`,
+    };
   }
 }
 
-/** `<file>.<pid>.tmp` (earlier format) and `<file>.<pid>.<8 hex>.tmp`: only what writes create. */
-function removeLeftoverTemps(path: string): void {
-  const name = basename(path).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const ours = new RegExp(`^${name}\\.\\d+(\\.[0-9a-f]{8})?\\.tmp$`);
-  for (const entry of readdirSync(dirname(path))) {
-    if (!ours.test(entry)) continue;
-    try {
-      unlinkSync(join(dirname(path), entry));
-    } catch {
-      // Gone already.
-    }
-  }
-}
-
-function existingMode(path: string): number | undefined {
+function existingOwner(path: string): { mode: number; uid: number; gid: number } | undefined {
   try {
-    return statSync(path).mode & 0o7777;
+    const { mode, uid, gid } = statSync(path);
+    return { mode: mode & 0o7777, uid, gid };
   } catch {
     return undefined;
   }
