@@ -81,6 +81,21 @@ describe("istack lessons check", () => {
     expect(out).toMatch(/4 lessons: 1 accepted, 1 pending, 1 rejected, 1 backlog/);
   });
 
+  it("passes an empty file and a bare lessons key, and add writes into either", async () => {
+    for (const text of ["", "# nothing yet\nlessons:\n"]) {
+      const dir = repo(text);
+      const { code, out } = await run(["check", "--today", "2026-12-20"], dir);
+      expect(code, JSON.stringify(text)).toBe(0);
+      expect(out).toMatch(/0 lessons/);
+      const added = await run(
+        ["add", "--cue", "c", "--lesson", "l", "--evidence", "e", "--today", "2026-12-20"],
+        dir,
+      );
+      expect(added.code, JSON.stringify(text)).toBe(0);
+      expect(readLessons(dir).map((l) => l.id)).toEqual(["L1"]);
+    }
+  });
+
   it("fails on an expired pending lesson, naming it and the date", async () => {
     const dir = repo(lessonsFile([{ id: "L1", status: "pending", expires: "2026-12-19" }]));
     const { code, err } = await run(["check", "--today", "2026-12-20"], dir);

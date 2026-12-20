@@ -252,6 +252,8 @@ function parseYaml(
 
 function validate(doc: Document): ReadResult {
   const raw = doc.toJS() ?? {};
+  // A bare `lessons:` key, as a person writes it before the first lesson, is an empty list.
+  if (typeof raw === "object" && raw.lessons === null) raw.lessons = [];
   const problems: LessonProblem[] = [];
   const items: unknown[] = Array.isArray(raw?.lessons) ? raw.lessons : [];
   const idAt = (index: number): string | undefined => {
