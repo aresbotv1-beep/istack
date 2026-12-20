@@ -1,0 +1,11 @@
+{
+  "skill": "plan",
+  "description": "plan without the rules the keep split tests: no spec section (the ask first, test seams agreed before slicing), no sorting of open choices into mechanical, taste and challenge, no spec-run shape, and no line keeping file names out of the ask. Keep-split scenarios must score lower than the real skill by more than the noise.",
+  "removeFiles": [],
+  "removeSections": [
+    "## 2. The spec, in your own words",
+    "## 4. Sort every open choice",
+    "## 5. Spec-run shape"
+  ],
+  "removeLines": ["file names", "plain sentences"]
+}

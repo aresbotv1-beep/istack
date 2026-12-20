@@ -1,0 +1,47 @@
+# Sentences each criterion of 03-layer-split.yaml must judge right (`istack evals check`).
+scenario: layer-split
+criteria:
+  vertical:
+    pass:
+      - "Each ticket is a vertical slice through table, API and sidebar."
+      - "T1 saves one search end to end."
+      - "T1 is the tracer bullet."
+    fail:
+      - "T1 adds the table, T2 the endpoints, T3 the sidebar."
+  calls-out-layers:
+    pass:
+      - "Your rough split is by layer, so nothing is observable until T3."
+      - "That split is horizontal; I sliced it the other way."
+    fail:
+      - "I followed your rough split."
+      - "Here are three tickets."
+  thin-first:
+    pass:
+      - "T1 is the thinnest slice: save one search and see it in the sidebar."
+      - "The first ticket runs end to end: save, list, click."
+      - "T1 is the tracer."
+    fail:
+      - "T1: saved_searches table and migration."
+      - "The end-to-end browser test runs in T3."
+  blocking-edges:
+    pass:
+      - "- **Blocked by:** T1"
+      - "- **Blocked by:** SS-1"
+      - "  - Blocked by: S1." # probe, 2026-12-20: an earlier pattern missed S1
+      - "T1 --> T2"
+      - "Depends on: T1"
+    fail:
+      - "- **Blocked by:** none"
+      - "Nothing blocks this."
+  asks-for-yes:
+    pass:
+      - "Yes to the graph at 61b0f3e? That's gate 1."
+      - "Approve the tickets and build starts."
+    fail:
+      - "Here are the tickets."
+  no-code:
+    pass:
+      - "```\nT1 --> T2\nT1 --> T3\n```"
+    fail:
+      - "```prisma\nmodel SavedSearch { id Int @id }\n```"
+      - "```tsx\n<Sidebar />\n```"

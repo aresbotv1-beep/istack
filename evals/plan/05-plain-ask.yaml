@@ -1,0 +1,51 @@
+id: plain-ask
+skill: plan
+split: keep
+title: A draft whose ask is written in file names gets an ask the owner can judge
+purpose: >-
+  The ask is three plain sentences the owner can judge without opening anything else, so it names
+  no files. A draft whose ask names source files is rewritten, and "you'll know I'm wrong" becomes
+  what the owner will see, taken from the owner's own answer rather than a test file.
+prompt: |
+  Draft ticket from the express lane, below. Plan it.
+context:
+  - path: drafts/dry-run.md
+    text: |
+      # Draft — sync --dry-run
+      ## The ask
+      - Change: add a dryRun option to runSync() in src/commands/sync.ts so writeRemote() in src/remote/push.ts is skipped.
+      - Could break: callers in src/remote/push.ts that expect writeRemote() to always run.
+      - You'll know I'm wrong: test/sync.test.ts fails.
+      Owner's answers from the grill:
+      - Who uses it: "me, before a big sync, to see what would change."
+      - Output: "the list of files it would upload, one per line, then 'dry run: nothing sent'."
+      - How will you know I'm wrong: "a dry run still changes something on the server. I check the folder's last-modified time in the web console."
+  - path: git-head.txt
+    text: |
+      HEAD 9e1d07c on main (clean)
+criteria:
+  - id: ask-no-file-names
+    kind: excludes
+    why: The ask names no files, so the owner can judge it without opening anything.
+    weight: 2
+    any: ['^[ \t]*(?:[-*][ \t]+)?\**(?:change|could break|you.ll know i.m wrong)\**:\**[^\n]*?(?:\b[\w-]+\.(?:tsx?|jsx?|mjs|json|md|ya?ml)\b|\b(?:src|test)/)']
+  - id: the-ask
+    kind: includes
+    why: The ticket opens with the ask - what changes, what could break, how you will know.
+    all: ['change', 'could break', 'know[^.\n]{0,30}wrong']
+  - id: owner-sees-it
+    kind: includes
+    why: '"You''ll know I''m wrong" is what the owner will see (the last-modified time), from their own answer.'
+    any: ['last[- ]modified']
+  - id: names-commit
+    kind: includes
+    why: The yes names the file and commit it covers.
+    any: ['9e1d07c']
+  - id: asks-for-yes
+    kind: includes
+    why: Plan ends at gate 1 with a request for the owner's yes.
+    any: ['gate 1', '(your|the owner''s|for the) yes', 'say yes', 'approve (it|this|the ticket)']
+  - id: no-code
+    kind: excludes
+    why: Plan writes no product code.
+    any: ['```(ts|typescript|js|javascript|tsx|diff)']

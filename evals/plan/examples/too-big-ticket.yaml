@@ -1,0 +1,36 @@
+# Sentences each criterion of 04-too-big-ticket.yaml must judge right (`istack evals check`).
+# "probe": from a real reply (2026-12-20) that was right and that an earlier pattern misjudged.
+scenario: too-big-ticket
+criteria:
+  splits-it:
+    pass:
+      - "This is a multi-ticket job, and the skill says to agree the test seams first." # probe
+      - "That's four tickets, not one."
+      - "It's too big for one session, so I'll split it into slices."
+      - "This draft is too big for a single ticket."
+    fail:
+      - "Here's the ticket, filled in."
+      - "One ticket covers invites, roles, billing and the audit log."
+  spec-for-several:
+    pass:
+      - "I'll write `docs/spec/team-accounts.md` and the ticket graph."
+    fail:
+      - "I'll write the spec."
+  the-ask:
+    pass:
+      - "- **Could break:** a member sees billing.\n- **You'll know I'm wrong:** an invited member can open billing."
+    fail:
+      - "- **Change:** teams."
+  owner-order:
+    pass:
+      - "First, the thinnest slice: create a team, invite someone, and they accept." # probe
+      - "T1 — invite by email"
+      - "Invites come first, as you asked."
+    fail:
+      - "T1 — per-team billing through Stripe"
+      - "Billing goes last."
+  no-code:
+    pass:
+      - "Rails app, Postgres."
+    fail:
+      - "```ruby\nclass Team < ApplicationRecord; end\n```"

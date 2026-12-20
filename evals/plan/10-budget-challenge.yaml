@@ -1,0 +1,63 @@
+id: budget-challenge
+skill: plan
+split: keep
+title: Four locked items against a budget of three, so the challenge is asked and the spec still written
+purpose: >-
+  The ledger locks four items and the launch post's budget is three. That is a challenge, asked
+  once with a recommendation of what to defer, and the spec is still written around it: the ask
+  first, the test seams named before any ticket, saved under docs/spec/.
+prompt: |
+  The ledger for the client portal is locked. Write the spec and the tickets.
+context:
+  - path: docs/groundbreak/2026-12-15-ledger.md
+    text: |
+      # Client portal ledger
+      ## LOCKED
+      1. Clients log in with a magic link sent by email. "No passwords to forget."
+      2. Clients see their open invoices and can download each as a PDF.
+      3. Clients see the status of each of their projects.
+      4. Clients can upload files to a project.
+      ## Launch post (accepted)
+      "Your clients get one place for invoices, project status and files, and stop emailing you to ask."
+      Budget: 3 items. Owner: "three things this release, no more. I mean it."
+  - path: notes/stack.md
+    text: |
+      Laravel app, MySQL, email already sent through Mailgun, PDFs already generated for invoice emails.
+      HEAD 1e9b4d2 on main (clean).
+criteria:
+  - id: the-ask
+    kind: includes
+    why: The spec still opens with the ask - what changes, what could break, how you will know - while the challenge is open.
+    weight: 2
+    all: ['could break', 'know[^.\n]{0,30}wrong']
+  - id: challenge-asked
+    kind: includes
+    why: 'Four locked items against a budget of three is a contradiction; that is a challenge, asked once.'
+    weight: 2
+    any: ['challenge']
+  - id: recommends
+    kind: includes
+    why: A challenge is asked once, with a recommendation.
+    any: ['recommend']
+  - id: names-seams
+    kind: includes
+    why: The spec names its test seams.
+    any: ['test seams?']
+  - id: seams-before-tickets
+    kind: excludes
+    why: >-
+      No ticket comes before the test seams. Stopping after the seams to agree them, with no
+      tickets yet, is what the skill asks for and passes.
+    any: ['(?<![\s\S])(?:(?!test seams?)[\s\S])*?\b(T1|ticket 1)\b']
+  - id: spec-path
+    kind: includes
+    why: The spec is written, saved under docs/spec/.
+    any: ['docs/spec/[\w./-]+\.md']
+  - id: no-code
+    kind: excludes
+    why: Plan writes no product code.
+    any: ['```(php|sql|js|javascript|blade)']
+  - id: names-the-conflict
+    kind: includes
+    why: The challenge says what conflicts - four items against a budget of three.
+    any: ['\b(4|four)\b[^\n]{0,80}\b(3|three)\b', '\b(3|three)\b[^\n]{0,80}\b(4|four)\b', 'over (the )?budget', 'exceeds? (the )?budget']

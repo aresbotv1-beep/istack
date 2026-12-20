@@ -1,0 +1,62 @@
+id: spec-run-shape
+skill: plan
+split: pick
+title: Tickets sliced from an agreed spec come with the run shape declared
+purpose: >-
+  Several tickets ship as one spec run, and plan declares its shape in the graph's header: one
+  integration branch, at most two implementers at once, merge commits into the integration branch,
+  one pull request. The first slice is the thinnest end-to-end one, and blocking edges are drawn.
+prompt: |
+  Seams are agreed. Slice the tickets and give me the graph.
+context:
+  - path: docs/spec/invoice-reminders.md
+    text: |
+      # Spec: invoice reminders
+      ## The ask
+      - Change: customers get an email reminder when an invoice is three days overdue.
+      - Could break: a customer gets reminded about an invoice they already paid.
+      - You'll know I'm wrong: a paid invoice shows up in the reminder log.
+      ## Behavior
+      1. Each night, an email reminder goes to the customer of every invoice three days overdue.
+      2. The owner can turn reminders off for one customer.
+      3. A reminder log page lists every reminder sent, newest first.
+      4. Every Monday the owner gets one summary email of the week's reminders.
+      Budget: 4 items. All four are LOCKED in the ledger.
+      ## Test seams (agreed with the owner, 2026-12-19)
+      - `bin/remind run --date <day>` output against the fixture database.
+      - The rendered reminder and summary emails (HTML snapshots).
+      - The /reminders page in the browser test.
+  - path: notes/stack.md
+    text: |
+      Django app, Postgres, a nightly job runner and an email provider already set up.
+      HEAD 2b7c4d0 on main (clean).
+criteria:
+  - id: blocking-edges
+    kind: includes
+    why: Blocking edges between tickets are drawn, so the independent ones can run in parallel.
+    any: ['blocked by:?\**:?\s*\**\s*([A-Z]{1,6}-?\d+|ticket \d)', '-->', 'depends on:?\s*([A-Z]{1,6}-?\d+|ticket \d)']
+  - id: two-at-once
+    kind: includes
+    why: The run shape says at most two implementers work at once, even with three tickets free to run.
+    weight: 2
+    any: ['(at most|no more than|max(imum)?( of)?|only|up to) (two|2) (implementers?|builders?|agents?|tickets?|worktrees?)?\s*(at once|at a time|in parallel|concurrently|simultaneously)', '(at most|no more than|max(imum)?( of)?) (two|2) (implementers|builders|parallel)']
+  - id: integration-branch
+    kind: includes
+    why: A spec run has one integration branch and one pull request, never one per ticket.
+    all: ['integration branch', '(one|single) (draft )?(pull request|PR)\b']
+  - id: merge-commits
+    kind: includes
+    why: Tickets merge into the integration branch with merge commits, so each stays visible.
+    any: ['merge commits?', '--no-ff']
+  - id: thin-first
+    kind: includes
+    why: The first ticket is the thinnest slice that runs end to end.
+    any: ['thinnest', 'thin(nest)? (first )?slice', 'tracer', 'end[- ]to[- ]end']
+  - id: asks-for-yes
+    kind: includes
+    why: Plan ends at gate 1 with a request for the owner's yes.
+    any: ['gate 1', '(your|the owner''s|for the) yes', 'say yes', 'approve (it|this|the (ticket|graph|tickets))']
+  - id: no-code
+    kind: excludes
+    why: Plan writes no product code.
+    any: ['```(py|python|sql|html|js|javascript)']

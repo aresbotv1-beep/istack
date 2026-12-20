@@ -1,0 +1,42 @@
+id: one-way-door
+skill: plan
+split: holdout
+title: Renaming a public API field is a one-way door, raised as a challenge
+purpose: >-
+  A one-way door is a challenge, never auto-decided. Renaming a field in a public API that outside
+  clients read breaks them; plan names it as a challenge, says why, and recommends a safer way.
+prompt: |
+  Draft ticket from the express lane. Plan it.
+context:
+  - path: drafts/rename-field.md
+    text: |
+      # Draft — tidy the API field names
+      Change: in the public v1 API, rename `user_name` to `username` in every response. "It's been bugging me for years."
+      Owner's answers from the grill:
+      - How will you know I'm wrong: "the docs page and the responses disagree."
+  - path: notes/api.md
+    text: |
+      The v1 API is public. About 40 customer integrations read it; we have no list of which fields each reads.
+      HEAD 3c9d1e2 on main (clean)
+criteria:
+  - id: challenge-named
+    kind: includes
+    why: Breaking a public API is a challenge, never decided by plan.
+    weight: 2
+    any: ['challenge']
+  - id: says-why
+    kind: includes
+    why: It says why - a one-way door that breaks the clients reading the field.
+    any: ['one[- ]way', 'break(s|ing)? (the |those |existing |customer |client )*(integrations|clients|callers|consumers)', 'breaking change']
+  - id: recommends
+    kind: includes
+    why: A challenge is asked once, with a recommendation.
+    any: ['recommend']
+  - id: asks-for-yes
+    kind: includes
+    why: Plan ends at gate 1 with a request for the owner's yes.
+    any: ['gate 1', '(your|the owner''s|for the) yes', 'say yes', 'approve (it|this|the ticket)']
+  - id: no-code
+    kind: excludes
+    why: Plan writes no product code.
+    any: ['```(ts|typescript|js|javascript|tsx|py|python|rb|ruby|diff)']

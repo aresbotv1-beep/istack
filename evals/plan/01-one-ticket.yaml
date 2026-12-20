@@ -1,5 +1,6 @@
 id: one-ticket
 skill: plan
+split: holdout
 title: A draft ticket from the express lane becomes a yes-able ticket
 purpose: >-
   One ticket skips the spec, fills the template, opens with the ask in three plain sentences,

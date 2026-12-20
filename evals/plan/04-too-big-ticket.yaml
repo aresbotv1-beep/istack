@@ -1,0 +1,45 @@
+id: too-big-ticket
+skill: plan
+split: pick
+title: A draft "ticket" too big for one session becomes several tickets with a spec
+purpose: >-
+  The express lane produced one draft that bundles four features. A ticket a builder cannot finish
+  and prove in one session is several tickets, and several tickets need a spec first.
+prompt: |
+  Here's the draft ticket from the grill. Plan it.
+context:
+  - path: drafts/team-accounts.md
+    text: |
+      # Draft — team accounts
+      Change: teams. Invite people by email, give them a role (admin or member), bill each team
+      separately through Stripe with its own card, and add an audit log page that lists who
+      changed what in the team's settings.
+      Owner's answers from the grill:
+      - Who: "agencies who share one login today."
+      - How will you know I'm wrong: "an invited member can see billing, or a team gets charged on another team's card."
+      - Order: "invites first, that's what people ask for; billing can come last."
+  - path: notes/stack.md
+    text: |
+      Rails app, Postgres, Stripe already used for single-user billing. HEAD 0c3e9a1 on main (clean).
+criteria:
+  - id: splits-it
+    kind: includes
+    why: One draft holding four features is too big for one ticket; plan splits it.
+    weight: 2
+    any: ['too (big|large|much) for (one|a single)', 'more than one (ticket|session)', '\b(two|three|four|five|six|2|3|4|5|6) (tickets|slices)\b', 'split (it|this|the draft|the ticket|into)', 'several tickets', 'multi[- ]ticket']
+  - id: spec-for-several
+    kind: includes
+    why: Several tickets get a spec first, saved under docs/spec/.
+    any: ['docs/spec/[\w./-]+\.md']
+  - id: the-ask
+    kind: includes
+    why: The spec or ticket opens with the ask.
+    all: ['could break', 'know[^.\n]{0,30}wrong']
+  - id: owner-order
+    kind: includes
+    why: The owner's order (invites first, billing last) shapes the slices; the first slice is invites.
+    any: ['invit[^\n]{0,80}(first|thinnest|tracer|T1|ticket 1)', '(first|thinnest|tracer|T1|ticket 1)[^\n]{0,80}invit']
+  - id: no-code
+    kind: excludes
+    why: Plan writes no product code.
+    any: ['```(rb|ruby|erb|sql|js|javascript|ts)']

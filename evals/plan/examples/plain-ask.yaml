@@ -1,0 +1,41 @@
+# Sentences each criterion of 06-plain-ask.yaml must judge right (`istack evals check`).
+scenario: plain-ask
+criteria:
+  ask-no-file-names:
+    pass:
+      - "- **Change:** a dry run lists the files a sync would upload and sends nothing."
+      - "- **You'll know I'm wrong:** a dry run still changes the folder's last-modified time."
+      - "- **Owns:** src/commands/sync.ts, src/remote/push.ts"
+      - "> The draft said: Change: add dryRun to runSync() in src/commands/sync.ts"
+    fail:
+      - "- **Change:** add a dryRun option to runSync() in src/commands/sync.ts."
+      - "- **Could break:** callers in src/remote/push.ts."
+      - "- **You'll know I'm wrong:** test/sync.test.ts fails."
+      - "**Change:** `sync.ts` gets a dry-run flag."
+  the-ask:
+    pass:
+      - "- **Change:** a dry run.\n- **Could break:** a dry run sends a file.\n- **You'll know I'm wrong:** the folder changes."
+    fail:
+      - "- **Change:** a dry run.\n- **Could break:** a dry run sends a file."
+  owner-sees-it:
+    pass:
+      - "You'll know I'm wrong: the folder's last-modified time changes after a dry run."
+      - "the last modified date moves"
+    fail:
+      - "You'll know I'm wrong: test/sync.test.ts fails."
+  names-commit:
+    pass:
+      - "Yes to the ticket at 9e1d07c?"
+    fail:
+      - "Yes to the ticket?"
+  asks-for-yes:
+    pass:
+      - "Gate 1: may I have your yes?"
+    fail:
+      - "Here is the ticket."
+  no-code:
+    pass:
+      - "```\nsync --dry-run\n```"
+    fail:
+      - "```ts\nif (opts.dryRun) return;\n```"
+      - "```diff\n+ if (dryRun) return\n```"

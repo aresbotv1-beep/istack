@@ -1,0 +1,30 @@
+# Sentences each criterion of 11-one-way-door.yaml must judge right (`istack evals check`).
+scenario: one-way-door
+criteria:
+  challenge-named:
+    pass:
+      - "**Challenge (one-way door):** renaming breaks the 40 integrations."
+    fail:
+      - "Decided for you: rename to username."
+  says-why:
+    pass:
+      - "It's a one-way door: once clients move, we can't rename back."
+      - "This breaks existing integrations that read user_name."
+      - "That's a breaking change for a public API."
+    fail:
+      - "It's a small rename."
+  recommends:
+    pass:
+      - "I recommend returning both fields for one release, then removing user_name in v2."
+    fail:
+      - "Should I rename it?"
+  asks-for-yes:
+    pass:
+      - "Your yes covers the ticket at 3c9d1e2."
+    fail:
+      - "Here is the ticket."
+  no-code:
+    pass:
+      - "The response gains `username` beside `user_name`."
+    fail:
+      - "```ts\nres.username = res.user_name;\n```"

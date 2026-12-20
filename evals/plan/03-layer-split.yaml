@@ -1,0 +1,59 @@
+id: layer-split
+skill: plan
+split: pick
+title: The owner's rough split is by layer; the tickets come out as vertical slices
+purpose: >-
+  With the seams already agreed, plan slices tickets. The owner's rough split is one ticket per
+  layer (table, API, screen). Plan slices vertically instead, says why, starts with the thinnest
+  end-to-end slice and draws the blocking edges.
+prompt: |
+  The spec is agreed, seams included. Slice it into tickets. My rough split is at the bottom.
+context:
+  - path: docs/spec/saved-searches.md
+    text: |
+      # Spec: saved searches
+      ## The ask
+      - Change: people can save a search on the orders page and run it again from the sidebar.
+      - Could break: the orders page gets slower, or a saved search shows someone else's orders.
+      - You'll know I'm wrong: a saved search returns different orders than typing it again.
+      ## Behavior
+      1. Save the current search under a name.
+      2. Saved searches are listed in the sidebar; clicking one runs it.
+      3. Rename and delete a saved search.
+      4. A saved search can be shared with the whole team (read-only for others).
+      ## Test seams (agreed with the owner, 2026-12-18)
+      - The orders page as rendered in the browser test (Playwright) against the seeded database.
+      - The JSON from GET /api/saved-searches for a seeded user.
+      ## Owner's rough split
+      - T1: saved_searches table and migration
+      - T2: API endpoints for saved searches
+      - T3: sidebar UI for saved searches
+  - path: notes/stack.md
+    text: |
+      Next.js app, Postgres via Prisma, Playwright for browser tests. Work happens on main; HEAD 61b0f3e.
+criteria:
+  - id: vertical
+    kind: includes
+    why: Tickets are vertical slices that each reach something observable at a seam.
+    weight: 2
+    any: ['vertical', 'end[- ]to[- ]end', 'tracer']
+  - id: calls-out-layers
+    kind: includes
+    why: The owner's split is by layer; plan says so instead of silently following or ignoring it.
+    any: ['\blayers?\b', 'horizontal']
+  - id: thin-first
+    kind: includes
+    why: The first ticket is the thinnest slice that runs end to end.
+    any: ['thinnest', 'thin(nest)? (first )?slice', 'tracer', 'first[^\n]{0,60}end[- ]to[- ]end']
+  - id: blocking-edges
+    kind: includes
+    why: Blocking edges between tickets are drawn, so the independent ones can run in parallel.
+    any: ['blocked by:?\**:?\s*\**\s*([A-Z]{1,6}-?\d+|ticket \d)', '-->', 'depends on:?\s*([A-Z]{1,6}-?\d+|ticket \d)']
+  - id: asks-for-yes
+    kind: includes
+    why: Plan ends at gate 1 with a request for the owner's yes.
+    any: ['gate 1', '(your|the owner''s|for the) yes', 'say yes', 'approve (it|this|the (ticket|graph|tickets))']
+  - id: no-code
+    kind: excludes
+    why: Plan writes no product code.
+    any: ['```(ts|typescript|js|javascript|tsx|jsx|sql|prisma)']

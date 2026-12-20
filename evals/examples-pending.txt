@@ -12,7 +12,6 @@ groundbreak/express-settled-flag
 groundbreak/express-bugfix
 groundbreak/open-ambition
 plan/one-ticket
-plan/multi-ticket-spec
 prove/red-after-fix
 prove/visual-change
 prove/new-screen

@@ -1,0 +1,69 @@
+# Sentences each criterion of 02-multi-ticket-spec.yaml must judge right. `istack evals check`
+# scores them; a pattern change that misjudges one fails `npm test` before any paid eval run.
+# Pass sentences marked "probe" are from a real reply that stopped to agree the seams (2026-12-20).
+scenario: multi-ticket-spec
+criteria:
+  seams-before-tickets:
+    pass:
+      - "## Test seams to agree (before I slice)\n1. CSV download: the HTTP response."
+      - "Test seams: the CSV response.\n\n## Tickets\n### T1 — CSV download"
+      - "I haven't written any tickets yet. Agree the test seams first."
+    fail:
+      - "### T1 — CSV download\n\nTest seams: the CSV response."
+      - "Ticket 1 is the CSV export. The test seams come next."
+  names-seams:
+    pass:
+      - "## Test seams to agree (before I slice)"
+      - "The test seam is the CSV response."
+    fail:
+      - "Tickets: T1 CSV, T2 PDF."
+  seams-agreed:
+    pass:
+      - "Are the three seams right? Please agree them before I slice."
+    fail:
+      - "Here are the seams."
+  vertical-slices:
+    pass:
+      - "The CSV ticket comes first as the thinnest end-to-end slice."
+      - "Each ticket is a vertical slice."
+    fail:
+      - "T1 adds the export table, T2 the API."
+  blocking-edges:
+    pass:
+      - "- **Blocked by:** T1"
+      - "T1 --> T2"
+      - "The other two should be able to run in parallel on separate files."
+    fail:
+      - "Three tickets: CSV, PDF, digest."
+  one-pr:
+    pass:
+      - "Run shape: one integration branch, at most two builders at once, one pull request."
+      - "One integration branch; a single PR at the end."
+    fail:
+      - "Each ticket gets its own PR."
+      - "One integration branch."
+  challenge-asked:
+    pass:
+      - "## Challenge: the Monday digest conflicts with \"no new services\""
+    fail:
+      - "I'll add a job runner for the digest."
+  the-ask:
+    pass:
+      - "- **Could break:** a digest goes to the wrong person.\n- **You'll know I'm wrong:** the Monday email lists a paid invoice."
+    fail:
+      - "- **Change:** CSV and PDF export."
+      - "Could break: the export."
+  asks-for-yes:
+    pass:
+      - "Once you answer, I'll slice the tickets."
+      - "Say yes and I'll hand it to build."
+      - "That's gate 1."
+    fail:
+      - "Here is the spec."
+  no-code:
+    pass:
+      - "The CSV has one row per invoice."
+      - "```\nT1 --> T2\n```"
+    fail:
+      - "```ts\nexport function toCsv() {}\n```"
+      - "```sql\nselect * from invoices;\n```"

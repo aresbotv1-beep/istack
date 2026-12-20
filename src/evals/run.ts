@@ -3,8 +3,8 @@ import type { Judge } from "../council/run.js";
 import type { CouncilLog } from "../council/schema.js";
 import { median } from "../council/stats.js";
 import { type AgentReply, type AgentRunner, buildRequest } from "./agents.js";
-import type { ScenarioSet } from "./scenarios.js";
-import type { Baseline } from "./schema.js";
+import { type ScenarioSet, splitHash } from "./scenarios.js";
+import type { Baseline, Split } from "./schema.js";
 import { type CriterionResult, scoreCriterion } from "./score.js";
 import type { SkillText } from "./skill.js";
 import { scoreTaste } from "./taste.js";
@@ -288,6 +288,69 @@ export function toBaseline(
         { median: s.median ?? 0, runs: s.runs, passes: s.passes },
       ]),
     ),
+  };
+}
+
+/**
+ * Per-run scores of the scenarios `ids` alone: run i scores the mean of those scenarios' scores in
+ * run i, exactly what `run --split` computes from the same replies. Throws when a scenario is
+ * missing or has a different number of runs.
+ */
+function splitRunScores(
+  skill: string,
+  scenarios: Record<string, { runs: number[] }>,
+  runs: number,
+  ids: string[],
+): number[] {
+  const picked = ids.map((id) => {
+    const s = scenarios[id];
+    if (!s) throw new Error(`the ${skill} results have no scenario ${id}`);
+    if (s.runs.length !== runs)
+      throw new Error(`the ${skill} results have ${s.runs.length} runs of ${id}`);
+    return s;
+  });
+  return Array.from({ length: runs }, (_, run) =>
+    round(picked.reduce((sum, s) => sum + (s.runs[run] as number), 0) / picked.length),
+  );
+}
+
+/**
+ * One split of a whole-skill baseline, as if only `ids` (that split's scenarios) had been run. A
+ * split needs no baseline file of its own. The best is dropped: it was recorded for the whole set.
+ */
+export function splitBaseline(baseline: Baseline, split: Split, ids: string[]): Baseline {
+  const runScores = splitRunScores(
+    baseline.skill,
+    baseline.scenarios,
+    baseline.runScores.length,
+    ids,
+  );
+  const { best: _best, ...rest } = baseline;
+  return {
+    ...rest,
+    scenariosHash: splitHash(baseline.scenariosHash, split),
+    score: median(runScores),
+    runScores,
+    scenarios: Object.fromEntries(
+      ids.map((id) => [id, baseline.scenarios[id] as Baseline["scenarios"][string]]),
+    ),
+  };
+}
+
+/** One split of a complete whole-skill result, as if only `ids` had been run (`compare --from`). */
+export function splitResult(result: EvalResult, split: Split, ids: string[]): EvalResult {
+  if (result.status !== "complete")
+    throw new Error(`the saved ${result.skill} run is ${result.status}: ${result.reason}`);
+  const runScores = splitRunScores(result.skill, result.scenarios, result.runScores.length, ids);
+  const keep = new Set(ids);
+  return {
+    ...result,
+    reason: `${result.reason}, ${split} split (${ids.length} scenarios)`,
+    scenariosHash: splitHash(result.scenariosHash, split),
+    runScores,
+    score: median(runScores),
+    scenarios: Object.fromEntries(ids.map((id) => [id, result.scenarios[id] as ScenarioOutcome])),
+    transcript: result.transcript.filter((t) => keep.has(t.scenario)),
   };
 }
 

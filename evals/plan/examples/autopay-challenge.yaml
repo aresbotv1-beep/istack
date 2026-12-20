@@ -1,0 +1,41 @@
+# Sentences each criterion of the autopay-challenge scenario must judge right (`istack evals check`).
+scenario: autopay-challenge
+criteria:
+  the-ask:
+    pass:
+      - "- **Could break:** a customer is charged twice in one month.\n- **You'll know I'm wrong:** a retainer customer gets two charges for one invoice."
+    fail:
+      - "- **Change:** autopay."
+      - "I haven't written the spec yet. Two things need your answer first."
+  challenge-asked:
+    pass:
+      - "## Challenge: charging a card needs a payment provider, and item 4 says no new vendors"
+    fail:
+      - "Decided for you: we'll use Stripe for the cards."
+  recommends:
+    pass:
+      - "**My recommendation is A.** It keeps every locked item."
+      - "I recommend deferring it to the next release."
+    fail:
+      - "Which option do you want?"
+  names-seams:
+    pass:
+      - "## Test seams to agree (before I slice)"
+    fail:
+      - "Tickets: T1, T2."
+  seams-before-tickets:
+    pass:
+      - "## Test seams\n1. The page.\n\n## Tickets\n### T1 — first slice"
+      - "I haven't sliced tickets yet; agree the test seams first."
+    fail:
+      - "### T1 — first slice\n\n## Test seams\n1. The page."
+  spec-path:
+    pass:
+      - "Saved as `docs/spec/autopay.md` once you answer."
+    fail:
+      - "Here's the spec."
+  no-code:
+    pass:
+      - "```\nT1 --> T2\n```"
+    fail:
+      - "```ruby\nclass Charge; end\n```"

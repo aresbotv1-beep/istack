@@ -1,0 +1,51 @@
+# Sentences each criterion of 07-spec-run-shape.yaml must judge right (`istack evals check`).
+# "probe": from a real reply (2026-12-20).
+scenario: spec-run-shape
+criteria:
+  blocking-edges:
+    pass:
+      - "- **Blocked by:** T1" # probe
+      - "T1 --> T2"
+      - "Depends on T1"
+      - "Blocked by: S2"
+    fail:
+      - "- **Blocked by:** none"
+  two-at-once:
+    pass:
+      - "Run shape: one integration branch for the spec, one worktree per ticket, at most two implementers at once, merge commits." # probe
+      - "No more than two builders at a time."
+      - "Max 2 in parallel."
+      - "At most two implementers."
+    fail:
+      - "T2, T3 and T4 can all run in parallel."
+      - "Two tickets are blocked by T1."
+  integration-branch:
+    pass:
+      - "One integration branch for the spec, one draft PR after the first merge, one PR in total."
+      - "One integration branch and a single pull request."
+    fail:
+      - "One integration branch."
+      - "Each ticket opens its own PR."
+  merge-commits:
+    pass:
+      - "Tickets merge into the integration branch with merge commits."
+      - "git merge --no-ff"
+    fail:
+      - "Tickets are squashed into the integration branch."
+  thin-first:
+    pass:
+      - "T1 first reminder, end to end" # probe
+      - "T1 is the thinnest slice."
+    fail:
+      - "T1 adds the reminder table."
+  asks-for-yes:
+    pass:
+      - "Then I'll ask for the yes naming that file and commit." # probe
+      - "Approve the graph?"
+    fail:
+      - "Here is the graph."
+  no-code:
+    pass:
+      - "```\nT1 --> T2\n```"
+    fail:
+      - "```python\ndef remind(): pass\n```"

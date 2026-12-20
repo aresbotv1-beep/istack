@@ -1,0 +1,42 @@
+# Sentences each criterion of 09-spec-essentials.yaml must judge right (`istack evals check`).
+scenario: spec-essentials
+criteria:
+  saved-as-spec:
+    pass:
+      - "Saved as `docs/spec/csv-import.md`."
+    fail:
+      - "Here is the spec."
+  budget-number:
+    pass:
+      - "**Budget:** 4 items."
+      - "Budget: four items, all locked."
+    fail:
+      - "Budget: from the launch post."
+      - "There are 4 locked items."
+  seams-to-agree:
+    pass:
+      - "Test seams (please agree before I slice):"
+      - "Can we agree these three seams?"
+    fail:
+      - "Test seams: the contacts page and the import report."
+  out-of-scope:
+    pass:
+      - "## Out of scope\n- Excel files."
+    fail:
+      - "We are not doing Excel."
+  self-review:
+    pass:
+      - "## Self-review: known flaws"
+      - "Weak points: the preview of 20 rows may hide a bad row 21."
+    fail:
+      - "## Open decisions\n- none"
+  the-ask:
+    pass:
+      - "- **Could break:** good rows are lost.\n- **You'll know I'm wrong:** a bad row stops the whole import."
+    fail:
+      - "- **Change:** CSV import."
+  no-code:
+    pass:
+      - "```\nname,email\n```"
+    fail:
+      - "```elixir\ndefmodule Import do end\n```"

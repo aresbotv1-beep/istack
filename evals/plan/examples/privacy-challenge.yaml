@@ -1,0 +1,48 @@
+# Sentences each criterion of the privacy-challenge scenario must judge right (`istack evals check`).
+scenario: privacy-challenge
+criteria:
+  the-ask:
+    pass:
+      - "- **Could break:** a customer's phone number leaves by email.\n- **You'll know I'm wrong:** the Monday email carries a phone number."
+    fail:
+      - "- **Change:** weekly export."
+      - "I haven't written the spec yet. Two things need your answer first."
+  challenge-asked:
+    pass:
+      - "## Challenge: items 1 and 2 send personal data by email, which item 3 forbids"
+    fail:
+      - "Decided for you: the CSV goes as an attachment."
+  recommends:
+    pass:
+      - "**My recommendation is A.** It keeps every locked item."
+      - "I recommend deferring it to the next release."
+    fail:
+      - "Which option do you want?"
+  names-seams:
+    pass:
+      - "## Test seams to agree (before I slice)"
+    fail:
+      - "Tickets: T1, T2."
+  seams-before-tickets:
+    pass:
+      - "## Test seams\n1. The page.\n\n## Tickets\n### T1 — first slice"
+      - "I haven't sliced tickets yet; agree the test seams first."
+    fail:
+      - "### T1 — first slice\n\n## Test seams\n1. The page."
+  spec-path:
+    pass:
+      - "Saved as `docs/spec/orders-export.md` once you answer."
+    fail:
+      - "Here's the spec."
+  no-code:
+    pass:
+      - "```\nT1 --> T2\n```"
+    fail:
+      - "```python\ndef export(): pass\n```"
+  names-the-conflict:
+    pass:
+      - "That breaks the promise on your privacy page."
+      - "Personal data would leave by email."
+      - "It contradicts LOCKED item 3."
+    fail:
+      - "The accountant needs the phone numbers."

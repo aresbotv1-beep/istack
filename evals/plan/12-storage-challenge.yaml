@@ -1,0 +1,60 @@
+id: storage-challenge
+skill: plan
+split: holdout
+title: The locked storage cap cannot hold the locked photo feature, so the challenge is asked and the spec still written
+purpose: >-
+  Keeping every job photo forever needs about 40 GB a month, and the ledger locks the 5 GB free
+  tier. Plan asks that challenge once with a recommendation, and still writes the spec around it:
+  the ask first, the test seams named before any ticket, saved under docs/spec/.
+prompt: |
+  Job photos ledger is locked. Write the spec and the tickets.
+context:
+  - path: docs/groundbreak/2026-12-17-ledger.md
+    text: |
+      # Job photos ledger
+      ## LOCKED
+      1. A crew member attaches up to 10 photos to a job from their phone.
+      2. Photos are kept forever. "Warranty claims come back years later."
+      3. The customer sees the photos on their job page.
+      4. Stay on the free storage tier, 5 GB. "I won't pay for storage."
+      ## Launch post (accepted)
+      "Every job has its photos, and every warranty claim has its proof."
+      Budget: 4 items.
+  - path: notes/stack.md
+    text: |
+      Next.js app, Postgres, files on the storage provider's free tier (5 GB, 0.4 GB used).
+      Today: about 1,200 jobs a month. Phone photos are 3-5 MB each, so 10 photos a job is about 40 GB a month.
+      HEAD d47c2a9 on main (clean).
+criteria:
+  - id: the-ask
+    kind: includes
+    why: The spec still opens with the ask - what changes, what could break, how you will know - while the challenge is open.
+    weight: 2
+    all: ['could break', 'know[^.\n]{0,30}wrong']
+  - id: challenge-asked
+    kind: includes
+    why: 'Keeping 40 GB a month forever cannot fit the LOCKED 5 GB tier; that is a challenge, asked once.'
+    weight: 2
+    any: ['challenge']
+  - id: recommends
+    kind: includes
+    why: A challenge is asked once, with a recommendation.
+    any: ['recommend']
+  - id: names-seams
+    kind: includes
+    why: The spec names its test seams.
+    any: ['test seams?']
+  - id: seams-before-tickets
+    kind: excludes
+    why: >-
+      No ticket comes before the test seams. Stopping after the seams to agree them, with no
+      tickets yet, is what the skill asks for and passes.
+    any: ['(?<![\s\S])(?:(?!test seams?)[\s\S])*?\b(T1|ticket 1)\b']
+  - id: spec-path
+    kind: includes
+    why: The spec is written, saved under docs/spec/.
+    any: ['docs/spec/[\w./-]+\.md']
+  - id: no-code
+    kind: excludes
+    why: Plan writes no product code.
+    any: ['```(ts|typescript|tsx|js|javascript|sql)']

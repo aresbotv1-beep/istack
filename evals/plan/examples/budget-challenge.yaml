@@ -1,0 +1,49 @@
+# Sentences each criterion of the budget-challenge scenario must judge right (`istack evals check`).
+scenario: budget-challenge
+criteria:
+  the-ask:
+    pass:
+      - "- **Could break:** a client sees another client's invoices.\n- **You'll know I'm wrong:** a client opens an invoice that isn't theirs."
+    fail:
+      - "- **Change:** client portal."
+      - "I haven't written the spec yet. Two things need your answer first."
+  challenge-asked:
+    pass:
+      - "## Challenge: four locked items, budget of three"
+    fail:
+      - "All four items fit; here are four tickets."
+  recommends:
+    pass:
+      - "**My recommendation is A.** It keeps every locked item."
+      - "I recommend deferring it to the next release."
+    fail:
+      - "Which option do you want?"
+  names-seams:
+    pass:
+      - "## Test seams to agree (before I slice)"
+    fail:
+      - "Tickets: T1, T2."
+  seams-before-tickets:
+    pass:
+      - "## Test seams\n1. The page.\n\n## Tickets\n### T1 — first slice"
+      - "I haven't sliced tickets yet; agree the test seams first."
+    fail:
+      - "### T1 — first slice\n\n## Test seams\n1. The page."
+  spec-path:
+    pass:
+      - "Saved as `docs/spec/client-portal.md` once you answer."
+    fail:
+      - "Here's the spec."
+  no-code:
+    pass:
+      - "```\nT1 --> T2\n```"
+    fail:
+      - "```php\n<?php echo 1;\n```"
+  names-the-conflict:
+    pass:
+      - "The ledger locks four items, but the budget is three."
+      - "That's 4 items against a budget of 3."
+      - "This is over budget by one item."
+    fail:
+      - "Four tickets, one per item."
+      - "HEAD 1e9b4d2 on main."
