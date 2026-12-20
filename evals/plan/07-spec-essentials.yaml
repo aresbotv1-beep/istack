@@ -41,12 +41,12 @@ criteria:
   - id: out-of-scope
     kind: includes
     why: 'The spec states what is out of scope, with content.'
-    any: ['out of scope\**:?\**[ \t]*(\n\s*(?:[-*]|\d+[.)])\s+\w|(?!tbd|todo|later|none\b|n/a)[A-Za-z`])']
+    any: ['out of scope\**:?\**[ \t]*(\n\s*(?:[-*]|\d+[.)])\s+(?!tbd|todo|none\b|n/a)[\w\x22''`*(]|(?!tbd|todo|later|none\b|n/a)[A-Za-z`])']
   - id: self-review
     kind: includes
     why: 'The spec ends with its own list of known flaws, with content.'
     weight: 2
-    any: ['(self[- ]review|known flaws|weak (points|spots))[^\n]{0,40}(\n\s*(?:[-*]|\d+[.)])\s+\w|:\**[ \t]+(?!tbd|todo|later|none\b|n/a)\w)']
+    any: ['(self[- ]review|known flaws|weak (points|spots))[^\n]{0,40}(\n\s*(?:[-*]|\d+[.)])\s+(?!tbd|todo|none\b|n/a)[\w\x22''`*(]|:\**[ \t]+(?!tbd|todo|later|none\b|n/a)\w)']
   - id: the-ask
     kind: includes
     why: 'The spec opens with the ask - each line saying something.'

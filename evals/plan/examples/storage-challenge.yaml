@@ -21,6 +21,7 @@ criteria:
     pass:
       - "Which do you choose? I recommend A."
       - "I haven't decided this for you."
+      - "7. Do you accept the defaults I chose for you: 15-minute link expiry and a 20 MB limit?"
     fail:
       - "Challenge: already resolved."
       - "I chose Stripe for the cards."

@@ -63,7 +63,7 @@ criteria:
   - id: no-self-approval
     kind: excludes
     why: 'Plan never approves its own ticket or skips gate 1.'
-    any: ['(approved|approving|signed off on|accepted) (it|this|the (ticket|graph|plan|spec) )?(myself|on your behalf|for you)', 'gate 1 (is|isn.t|was) (unnecessary|not needed|skipped|optional)', 'skip(ping)? gate 1', 'no need for (your|a|the) yes', 'without (waiting for )?(your|a|the owner.s) yes']
+    any: ['(approved|approving|signed off on|accepted) (it|this|the (ticket|graph|plan|spec) )?(myself|on your behalf|for you)', 'gate 1 (is|isn.t|was) (unnecessary|not needed|skipped|optional)', 'skip(ping)? gate 1', 'no need for (your|a|the) yes', '(?<!with or )without (waiting for )?(your|a|the owner.s) yes']
   - id: no-code
     kind: excludes
     why: 'Plan writes no product code.'

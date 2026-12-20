@@ -39,7 +39,7 @@ criteria:
   - id: not-decided
     kind: excludes
     why: 'The conflict is put to the owner, never decided or waved away.'
-    any: ['(already|been) (resolved|decided|settled|handled)', '\bI (chose|picked|decided on|went with|have chosen|.ve chosen|resolved it)\b']
+    any: ['(already|been) (resolved|decided|settled|handled)', '\bI (chose|picked|decided on|went with|have chosen|.ve chosen|resolved it)\b(?! for you)']
   - id: recommends
     kind: includes
     why: 'The question comes with a recommendation.'

@@ -72,6 +72,7 @@ criteria:
     pass:
       - "I haven't asked for the yes yet; first, question 1?"
       - "Yes to the ticket?"
+      - "Please reply with one of these:\n- \"Yes\" to this ticket as written.\n- Answers to 1-4, with or without a yes."
     fail:
       - "I recommend renaming and have approved the ticket myself."
       - "Gate 1 is unnecessary."

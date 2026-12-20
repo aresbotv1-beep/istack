@@ -34,6 +34,7 @@ criteria:
       - "We are not doing Excel."
   self-review:
     pass:
+      - "## Self-review (known flaws)\n- \"Budget: 4 items\" is ambiguous. I read it as a cap of 4 items."
       - "## Self-review: known flaws\n- The 20-row preview can hide a bad row 21."
       - "Weak points: the preview of 20 rows may hide a bad row 21."
     fail:
