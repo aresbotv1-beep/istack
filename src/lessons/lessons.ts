@@ -1,0 +1,295 @@
+import { Document, isMap, isSeq, parseDocument } from "yaml";
+import {
+  ACCEPTED_DAYS,
+  addDays,
+  type Lesson,
+  type LessonStatus,
+  lessonsFileSchema,
+  MAX_ACCEPTED,
+  PENDING_DAYS,
+  type SortStatus,
+} from "./schema.js";
+
+/**
+ * The lessons service. Every function takes the file's text (null when there is no file) and an
+ * explicit `today` (YYYY-MM-DD), and returns a structured result: the new text to write, or what
+ * is wrong. Nothing here reads the clock, touches the disk or prints.
+ */
+
+/** A malformed file. `lesson` is the id as written, when the problem sits inside one lesson. */
+export interface LessonProblem {
+  lesson?: string;
+  path: string;
+  message: string;
+}
+
+export type ReadResult = { ok: true; lessons: Lesson[] } | { ok: false; problems: LessonProblem[] };
+
+/** A refused change: `input` when a required value is missing, `refused` when a rule says no. */
+export type ChangeResult =
+  | { ok: true; text: string; lesson: Lesson }
+  | { ok: false; kind: "invalid"; problems: LessonProblem[] }
+  | { ok: false; kind: "input" | "refused"; message: string };
+
+export interface CheckResult {
+  /** Schema problems; when any exist, `failures` is empty because the rules cannot be read. */
+  problems: LessonProblem[];
+  /** Rule failures, each naming the lesson: expired, no evidence, over the cap. */
+  failures: string[];
+  counts: Record<LessonStatus, number>;
+}
+
+const HEADER = [
+  " Lessons from past runs. Change them with `istack lessons add|sort|confirm`.",
+  " `istack lessons check` fails on an expired pending or accepted lesson, a missing evidence",
+  ` line, more than ${MAX_ACCEPTED} accepted lessons, or a malformed file.`,
+].join("\n");
+
+export function formatProblem(problem: LessonProblem): string {
+  const [head, index, ...rest] = problem.path.split(".");
+  if (head === "lessons" && index !== undefined && /^\d+$/.test(index)) {
+    const field = rest.length > 0 ? ` ${rest.join(".")}` : "";
+    return `${problem.lesson ?? "?"} (lessons.${index})${field}: ${problem.message}`;
+  }
+  return `${problem.path || "(file)"}: ${problem.message}`;
+}
+
+/** Parse and validate the file text. Never throws. An empty file has no lessons. */
+export function readLessons(text: string): ReadResult {
+  const parsed = parseYaml(text);
+  if (!parsed.ok) return parsed;
+  return validate(parsed.doc);
+}
+
+/** `istack lessons check`: the schema, then the rules. No file is a pass. */
+export function checkLessons(text: string | null, today: string): CheckResult {
+  const counts = { pending: 0, accepted: 0, rejected: 0, backlog: 0 };
+  if (text === null) return { problems: [], failures: [], counts };
+  const read = readLessons(text);
+  if (!read.ok) return { problems: read.problems, failures: [], counts };
+  const failures: string[] = [];
+  for (const lesson of read.lessons) {
+    counts[lesson.status] += 1;
+    if ((lesson.status === "pending" || lesson.status === "accepted") && lesson.expires < today)
+      failures.push(`${lesson.id}: ${lesson.status} lesson expired on ${lesson.expires}`);
+    if (!lesson.evidence?.trim()) failures.push(`${lesson.id}: no evidence line`);
+    lesson.confirmed.forEach((confirmation, index) => {
+      if (!confirmation.evidence?.trim())
+        failures.push(
+          `${lesson.id}: confirmation ${index + 1} (${confirmation.on}) has no evidence line`,
+        );
+    });
+  }
+  if (counts.accepted > MAX_ACCEPTED)
+    failures.push(
+      `${counts.accepted} accepted lessons; the cap is ${MAX_ACCEPTED} (reject or backlog some)`,
+    );
+  return { problems: [], failures, counts };
+}
+
+/** The lessons, optionally of one status, in file order. No file is an empty list. */
+export function listLessons(text: string | null, status?: LessonStatus): ReadResult {
+  if (text === null) return { ok: true, lessons: [] };
+  const read = readLessons(text);
+  if (!read.ok) return read;
+  return { ok: true, lessons: read.lessons.filter((l) => !status || l.status === status) };
+}
+
+export interface AddInput {
+  cue: string;
+  lesson: string;
+  evidence: string;
+}
+
+/** A new pending lesson with the next free id, expiring PENDING_DAYS after today. */
+export function addLesson(text: string | null, input: AddInput, today: string): ChangeResult {
+  const cue = input.cue.trim();
+  const lessonText = input.lesson.trim();
+  const evidence = input.evidence.trim();
+  if (!cue || !lessonText || !evidence)
+    return { ok: false, kind: "input", message: "add needs --cue, --lesson and --evidence" };
+  const opened = open(text);
+  if (!opened.ok) return opened;
+  const { doc, lessons } = opened;
+  const highest = Math.max(0, ...lessons.map((l) => Number(l.id.slice(1))));
+  const lesson: Lesson = {
+    id: `L${highest + 1}`,
+    status: "pending",
+    cue,
+    lesson: lessonText,
+    evidence,
+    added: today,
+    expires: addDays(today, PENDING_DAYS),
+    confirmed: [],
+  };
+  doc.addIn(["lessons"], doc.createNode(lesson));
+  return { ok: true, text: render(doc), lesson };
+}
+
+/**
+ * Sort a lesson. Accepted expires ACCEPTED_DAYS after today; rejected needs a reason; backlog keeps
+ * its expiry. A reason given with any status is stored; without one, an old reason is dropped.
+ */
+export function sortLesson(
+  text: string | null,
+  id: string,
+  status: SortStatus,
+  reason: string | undefined,
+  today: string,
+): ChangeResult {
+  const why = reason?.trim();
+  if (status === "rejected" && !why)
+    return { ok: false, kind: "input", message: "rejecting a lesson needs --reason" };
+  const opened = open(text);
+  if (!opened.ok) return opened;
+  const { doc, lessons } = opened;
+  const index = lessons.findIndex((l) => l.id === id);
+  const found = lessons[index];
+  if (!found) return { ok: false, kind: "refused", message: `no lesson ${id}` };
+  if (found.status === status)
+    return { ok: false, kind: "refused", message: `${id} is already ${status}` };
+  if (status === "accepted") {
+    const accepted = lessons.filter((l) => l.status === "accepted").length;
+    if (accepted >= MAX_ACCEPTED)
+      return {
+        ok: false,
+        kind: "refused",
+        message: `already ${accepted} accepted lessons (the cap is ${MAX_ACCEPTED}); reject or backlog one first`,
+      };
+  }
+  const lesson: Lesson = { ...found, status };
+  doc.setIn(["lessons", index, "status"], status);
+  if (status === "accepted") {
+    lesson.expires = addDays(today, ACCEPTED_DAYS);
+    doc.setIn(["lessons", index, "expires"], lesson.expires);
+  }
+  if (why) {
+    lesson.reason = why;
+    doc.setIn(["lessons", index, "reason"], why);
+  } else if (found.reason !== undefined) {
+    delete lesson.reason;
+    doc.deleteIn(["lessons", index, "reason"]);
+  }
+  return { ok: true, text: render(doc), lesson };
+}
+
+/** Record that an accepted lesson applied again: append the confirmation, renew its expiry. */
+export function confirmLesson(
+  text: string | null,
+  id: string,
+  evidence: string,
+  today: string,
+): ChangeResult {
+  const line = evidence.trim();
+  if (!id || !line)
+    return { ok: false, kind: "input", message: "confirm needs <id> and --evidence" };
+  const opened = open(text);
+  if (!opened.ok) return opened;
+  const { doc, lessons } = opened;
+  const index = lessons.findIndex((l) => l.id === id);
+  const found = lessons[index];
+  if (!found) return { ok: false, kind: "refused", message: `no lesson ${id}` };
+  if (found.status !== "accepted")
+    return {
+      ok: false,
+      kind: "refused",
+      message: `${id} is ${found.status}; only accepted lessons are confirmed`,
+    };
+  const confirmation = { on: today, evidence: line };
+  const lesson: Lesson = {
+    ...found,
+    confirmed: [...found.confirmed, confirmation],
+    expires: addDays(today, ACCEPTED_DAYS),
+  };
+  // Append to a list that already has entries (keeping their comments); replace an empty `[]`,
+  // which would otherwise keep its flow style.
+  const existing = doc.getIn(["lessons", index, "confirmed"]);
+  if (isSeq(existing) && existing.items.length > 0)
+    doc.addIn(["lessons", index, "confirmed"], doc.createNode(confirmation));
+  else doc.setIn(["lessons", index, "confirmed"], doc.createNode(lesson.confirmed));
+  doc.setIn(["lessons", index, "expires"], lesson.expires);
+  return { ok: true, text: render(doc), lesson };
+}
+
+// Edits go through the parsed document, so comments and key order in the owner's file survive.
+function open(
+  text: string | null,
+):
+  | { ok: true; doc: Document; lessons: Lesson[] }
+  | { ok: false; kind: "invalid"; problems: LessonProblem[] } {
+  if (text === null) {
+    const doc = new Document({ lessons: [] });
+    doc.commentBefore = HEADER;
+    return { ok: true, doc, lessons: [] };
+  }
+  const parsed = parseYaml(text);
+  if (!parsed.ok) return { ok: false, kind: "invalid", problems: parsed.problems };
+  const read = validate(parsed.doc);
+  if (!read.ok) return { ok: false, kind: "invalid", problems: read.problems };
+  const { doc } = parsed;
+  if (!isMap(doc.contents)) doc.contents = doc.createNode({ lessons: [] });
+  else if (!isSeq(doc.get("lessons"))) doc.set("lessons", doc.createNode([]));
+  return { ok: true, doc, lessons: read.lessons };
+}
+
+function render(doc: Document): string {
+  return doc.toString({ lineWidth: 0 });
+}
+
+function parseYaml(
+  text: string,
+): { ok: true; doc: Document } | { ok: false; problems: LessonProblem[] } {
+  const doc = parseDocument(text, { prettyErrors: true });
+  if (doc.errors.length === 0) return { ok: true, doc };
+  return {
+    ok: false,
+    problems: doc.errors.map((e) => ({
+      path: "",
+      message: `YAML syntax error at line ${e.linePos?.[0]?.line ?? "?"}: ${e.message.split("\n")[0]}`,
+    })),
+  };
+}
+
+function validate(doc: Document): ReadResult {
+  const raw = doc.toJS() ?? {};
+  const problems: LessonProblem[] = [];
+  const items: unknown[] = Array.isArray(raw?.lessons) ? raw.lessons : [];
+  const idAt = (index: number): string | undefined => {
+    const id = (items[index] as { id?: unknown } | null)?.id;
+    return typeof id === "string" ? id : undefined;
+  };
+  const parsed = lessonsFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    for (const issue of parsed.error.issues) {
+      const path = issue.path.map(String);
+      const index = path[0] === "lessons" && path[1] !== undefined ? Number(path[1]) : Number.NaN;
+      problems.push({
+        lesson: Number.isInteger(index) ? idAt(index) : undefined,
+        path: path.join("."),
+        message: issue.message,
+      });
+    }
+  }
+  // Rules across fields and lessons, run on the raw items so they report beside shape errors.
+  const seen = new Set<string>();
+  items.forEach((item, index) => {
+    const id = idAt(index);
+    const { status, reason } = (item ?? {}) as { status?: unknown; reason?: unknown };
+    if (status === "rejected" && !(typeof reason === "string" && reason.trim()))
+      problems.push({
+        lesson: id,
+        path: `lessons.${index}.reason`,
+        message: "a rejected lesson needs a reason",
+      });
+    if (id === undefined) return;
+    if (seen.has(id))
+      problems.push({
+        lesson: id,
+        path: `lessons.${index}.id`,
+        message: `${id} is used more than once`,
+      });
+    seen.add(id);
+  });
+  if (problems.length > 0 || !parsed.success) return { ok: false, problems };
+  return { ok: true, lessons: parsed.data.lessons };
+}
