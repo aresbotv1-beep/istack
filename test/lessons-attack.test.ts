@@ -1,11 +1,13 @@
 import { spawn } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -48,7 +50,9 @@ const dir = () => mkdtempSync(join(tmpdir(), "istack-lessons-attack-"));
 
 function row(id: string | number, status: string, extra = ""): string {
   const accepted = status === "accepted" ? ", accepted: 2028-01-01" : "";
-  return `  - {id: L${id}, status: ${status}, cue: c, lesson: l, evidence: e, added: 2028-01-01, expires: 2028-03-01, confirmed: []${accepted}${extra}}\n`;
+  // Pending lessons expire 30 days after they were added; accepted ones 60 after acceptance.
+  const expires = status === "pending" ? "2028-01-31" : "2028-03-01";
+  return `  - {id: L${id}, status: ${status}, cue: c, lesson: l, evidence: e, added: 2028-01-01, expires: ${expires}, confirmed: []${accepted}${extra}}\n`;
 }
 
 function file(cwd: string, name: string, rows: string[]): string {
@@ -110,58 +114,46 @@ describe("F1: concurrent writes never lose a lesson", () => {
     expect(existsSync(`${path}.lock`)).toBe(false);
   }, 20_000);
 
-  it("refuses cleanly while a live process holds the lock, and leaves the file alone", () => {
-    const cwd = dir();
-    const path = file(cwd, "held.yml", [row(1, "pending")]);
-    const before = readFileSync(path, "utf8");
-    writeFileSync(`${path}.lock`, `${process.pid}\n`);
-    const r = runWith(
-      [
-        "add",
-        "--file",
-        "held.yml",
-        "--today",
-        "2028-02-01",
-        "--cue",
-        "c",
-        "--lesson",
-        "l",
-        "--evidence",
-        "e",
-      ],
-      cwd,
-      { lockWaitMs: 50 },
-    );
-    expect(r.code).toBe(1);
-    expect(r.err).toMatch(/another istack lessons command is changing held\.yml/);
-    expect(readFileSync(path, "utf8")).toBe(before);
-    expect(existsSync(`${path}.lock`)).toBe(true);
-  });
-
-  it("takes over a lock left by a process that has exited", () => {
-    const cwd = dir();
-    const path = file(cwd, "stale.yml", [row(1, "pending")]);
-    writeFileSync(`${path}.lock`, "2147483646\n");
-    const r = runWith(
-      [
-        "add",
-        "--file",
-        "stale.yml",
-        "--today",
-        "2028-02-01",
-        "--cue",
-        "c",
-        "--lesson",
-        "l",
-        "--evidence",
-        "e",
-      ],
-      cwd,
-      { lockWaitMs: 50 },
-    );
-    expect(r.code, r.err).toBe(0);
-    expect(lessonsOf(path).map((l) => l.id)).toEqual(["L1", "L2"]);
-    expect(existsSync(`${path}.lock`)).toBe(false);
+  // N1: a lock is never taken over, whatever it holds. Writes are rare, so a leftover lock costs a
+  // person one delete; an automatic takeover let two writers both commit (one lesson lost).
+  it("waits on any existing lock, then refuses and leaves both the lock and the file alone", () => {
+    const kinds: Record<string, (lock: string) => void> = {
+      "live pid": (lock) => writeFileSync(lock, `${process.pid}\n`),
+      "dead pid": (lock) => writeFileSync(lock, "2147483646\n"),
+      garbage: (lock) => writeFileSync(lock, "not a pid"),
+      empty: (lock) => writeFileSync(lock, ""),
+      directory: (lock) => mkdirSync(lock),
+      "dangling symlink": (lock) => symlinkSync("/nonexistent/istack-lock", lock),
+    };
+    for (const [kind, make] of Object.entries(kinds)) {
+      const cwd = dir();
+      const path = file(cwd, "held.yml", [row(1, "pending")]);
+      const before = readFileSync(path, "utf8");
+      make(`${path}.lock`);
+      const r = runWith(
+        [
+          "add",
+          "--file",
+          "held.yml",
+          "--today",
+          "2028-01-10",
+          "--cue",
+          "c",
+          "--lesson",
+          "l",
+          "--evidence",
+          "e",
+        ],
+        cwd,
+        { lockWaitMs: 50 },
+      );
+      expect(r.code, kind).toBe(1);
+      expect(r.err, kind).toMatch(
+        /another istack lessons command may be running; if none is, delete held\.yml\.lock and retry/,
+      );
+      expect(readFileSync(path, "utf8"), kind).toBe(before);
+      expect(lstatSync(`${path}.lock`), kind).toBeTruthy();
+    }
   });
 });
 
@@ -225,17 +217,17 @@ describe("F3: only confirm renews an accepted lesson", () => {
     const cwd = dir();
     const path = file(cwd, "first.yml", [row(1, "pending"), row(2, "pending")]);
     const first = await run(
-      ["sort", "L1", "accepted", "--file", "first.yml", "--today", "2028-02-01"],
+      ["sort", "L1", "accepted", "--file", "first.yml", "--today", "2028-01-20"],
       cwd,
     );
     expect(first.code).toBe(0);
-    expect(lessonsOf(path)[0]).toMatchObject({ accepted: "2028-02-01", expires: "2028-04-01" });
+    expect(lessonsOf(path)[0]).toMatchObject({ accepted: "2028-01-20", expires: "2028-03-20" });
     const late = await run(
-      ["sort", "L2", "accepted", "--file", "first.yml", "--today", "2028-03-02"],
+      ["sort", "L2", "accepted", "--file", "first.yml", "--today", "2028-02-01"],
       cwd,
     );
     expect(late.code).toBe(1);
-    expect(late.err).toMatch(/L2 expired on 2028-03-01/);
+    expect(late.err).toMatch(/L2 expired on 2028-01-31/);
   });
 
   it("fails check on an accepted lesson with no acceptance date", async () => {
@@ -286,7 +278,7 @@ describe("F5: never write through a symlink", () => {
     const link = join(cwd, "docs/factory/lessons.yaml");
     symlinkSync(target, link);
     const r = await run(
-      ["add", "--cue", "c", "--lesson", "l", "--evidence", "e", "--today", "2028-02-01"],
+      ["add", "--cue", "c", "--lesson", "l", "--evidence", "e", "--today", "2028-01-10"],
       cwd,
     );
     expect(r.code).toBe(1);
@@ -295,7 +287,7 @@ describe("F5: never write through a symlink", () => {
     );
     expect(lstatSync(link).isSymbolicLink()).toBe(true);
     expect(readFileSync(target, "utf8")).toBe(before);
-    expect((await run(["check", "--today", "2028-02-01"], cwd)).code).toBe(0);
+    expect((await run(["check", "--today", "2028-01-10"], cwd)).code).toBe(0);
   });
 });
 
@@ -480,5 +472,135 @@ describe("F10: the first confirmation keeps a comment on the empty list", () => 
     expect(r.code, r.err).toBe(0);
     expect(readFileSync(path, "utf8")).toMatch(/# keep me/);
     expect(lessonsOf(path)[0]?.confirmed).toEqual([{ on: "2028-02-01", evidence: "again" }]);
+  });
+});
+
+// Re-check findings N2, N4 and N5.
+
+function lesson(fields: Record<string, unknown>): string {
+  const base = {
+    id: "L1",
+    status: "accepted",
+    cue: "c",
+    lesson: "l",
+    evidence: "e",
+    added: "2028-01-01",
+    accepted: "2028-01-01",
+    expires: "2028-03-01",
+    confirmed: [],
+  };
+  return JSON.stringify({ lessons: [{ ...base, ...fields }] });
+}
+
+async function checkOne(fields: Record<string, unknown>, today = "2028-02-01") {
+  const cwd = dir();
+  writeFileSync(join(cwd, "one.yml"), lesson(fields));
+  return run(["check", "--file", "one.yml", "--today", today], cwd);
+}
+
+describe("N2: check refuses impossible dates", () => {
+  it("refuses an acceptance after today or before the lesson was added", async () => {
+    const late = await checkOne({ accepted: "2028-04-01", expires: "2028-03-01" });
+    expect(late.code).toBe(1);
+    expect(late.err).toMatch(/L1: accepted on 2028-04-01, after today \(2028-02-01\)/);
+    const early = await checkOne({ added: "2028-01-15", accepted: "2028-01-10" });
+    expect(early.code).toBe(1);
+    expect(early.err).toMatch(/L1: accepted on 2028-01-10, before it was added on 2028-01-15/);
+  });
+
+  it("refuses an accepted expiry more than 60 days after acceptance or the last confirmation", async () => {
+    const far = await checkOne({ expires: "9999-12-31" });
+    expect(far.code).toBe(1);
+    expect(far.err).toMatch(
+      /L1: expires 9999-12-31, more than 60 days after 2028-01-01 \(its acceptance or last confirmation\)/,
+    );
+    const confirmed = [{ on: "2028-01-20", evidence: "again" }];
+    expect((await checkOne({ confirmed, expires: "2028-03-20" })).code).toBe(0);
+    expect((await checkOne({ confirmed, expires: "2028-03-21" })).code).toBe(1);
+  });
+
+  it("refuses a confirmation before acceptance or after today", async () => {
+    const r = await checkOne({
+      confirmed: [
+        { on: "2027-12-31", evidence: "too early" },
+        { on: "2028-03-01", evidence: "too late" },
+      ],
+    });
+    expect(r.code).toBe(1);
+    expect(r.err).toMatch(
+      /L1: confirmation 1 \(2027-12-31\) is before it was accepted on 2028-01-01/,
+    );
+    expect(r.err).toMatch(/L1: confirmation 2 \(2028-03-01\) is after today \(2028-02-01\)/);
+  });
+
+  it("refuses a pending expiry more than 30 days after it was added, and an added day after today", async () => {
+    const pending = { status: "pending", accepted: undefined };
+    expect((await checkOne({ ...pending, expires: "2028-01-31" }, "2028-01-10")).code).toBe(0);
+    const far = await checkOne({ ...pending, expires: "2028-02-01" }, "2028-01-10");
+    expect(far.code).toBe(1);
+    expect(far.err).toMatch(
+      /L1: expires 2028-02-01, more than 30 days after it was added on 2028-01-01/,
+    );
+    const future = await checkOne({ ...pending, added: "2028-03-01", expires: "2028-03-31" });
+    expect(future.code).toBe(1);
+    expect(future.err).toMatch(/L1: added on 2028-03-01, after today \(2028-02-01\)/);
+  });
+});
+
+describe("N4: leftover temp files are removed under the lock", () => {
+  it("removes <file>.<pid>.tmp and <file>.<pid>.<hex>.tmp siblings, and nothing else", async () => {
+    const cwd = dir();
+    file(cwd, "keep.yml", [row(1, "pending")]);
+    for (const name of [
+      "keep.yml.123.tmp",
+      "keep.yml.456.0a1b2c3d.tmp",
+      "keep.yml.notes.tmp",
+      "other.yml.1.tmp",
+    ])
+      writeFileSync(join(cwd, name), "left over");
+    const r = await run(
+      [
+        "add",
+        "--file",
+        "keep.yml",
+        "--cue",
+        "c",
+        "--lesson",
+        "l",
+        "--evidence",
+        "e",
+        "--today",
+        "2028-01-10",
+      ],
+      cwd,
+    );
+    expect(r.code, r.err).toBe(0);
+    expect(readdirSync(cwd).sort()).toEqual(["keep.yml", "keep.yml.notes.tmp", "other.yml.1.tmp"]);
+  });
+});
+
+describe("N5: a write keeps the file's permissions", () => {
+  it("keeps a 0600 file at 0600", async () => {
+    const cwd = dir();
+    const path = file(cwd, "private.yml", [row(1, "pending")]);
+    chmodSync(path, 0o600);
+    const r = await run(
+      [
+        "add",
+        "--file",
+        "private.yml",
+        "--cue",
+        "c",
+        "--lesson",
+        "l",
+        "--evidence",
+        "e",
+        "--today",
+        "2028-01-10",
+      ],
+      cwd,
+    );
+    expect(r.code, r.err).toBe(0);
+    expect(statSync(path).mode & 0o777).toBe(0o600);
   });
 });

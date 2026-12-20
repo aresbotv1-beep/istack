@@ -1,16 +1,18 @@
 import { randomBytes } from "node:crypto";
 import {
   closeSync,
+  fchmodSync,
   lstatSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
   renameSync,
   statSync,
   unlinkSync,
   writeSync,
 } from "node:fs";
-import { dirname } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 /**
  * Disk mechanics for the lessons file: read it strictly, lock it for one writer at a time, and
@@ -58,14 +60,15 @@ export function refuseSymlink(path: string, shown: string): Outcome {
 export interface LockOptions {
   /** How long to wait for another writer to finish. */
   waitMs?: number;
-  /** A lock whose holder cannot be identified is taken over after this long. */
-  staleMs?: number;
 }
 
 /**
  * Run `change` while holding `<path>.lock`, created with O_EXCL so only one writer reads, changes
- * and writes at a time. A lock whose process has exited is taken over; a live one is waited on,
- * then refused. The lock is removed afterwards only if it is still this run's.
+ * and writes at a time. An existing lock is waited on, then refused; it is never taken over,
+ * whatever it holds (a dead pid, nothing, a folder, a dangling link). Deciding a lock is stale and
+ * removing it cannot be made atomic, and a wrong guess lets two writers both commit; writes are
+ * rare, so a leftover lock costs a person one delete instead. The lock is removed afterwards only
+ * if it still holds this run's token: never a lock this run did not create.
  */
 export function withLock<T>(
   path: string,
@@ -97,18 +100,10 @@ export function withLock<T>(
       if ((error as NodeJS.ErrnoException).code !== "EEXIST")
         return { ok: false, message: `could not lock ${shown}: ${(error as Error).message}` };
     }
-    if (isStale(lock, options.staleMs ?? 30_000)) {
-      try {
-        unlinkSync(lock);
-      } catch {
-        // Another writer removed it first; try again.
-      }
-      continue;
-    }
     if (Date.now() >= deadline)
       return {
         ok: false,
-        message: `another istack lessons command is changing ${shown}; try again (if none is running, delete ${shown}.lock)`,
+        message: `another istack lessons command may be running; if none is, delete ${shown}.lock and retry`,
       };
     sleep(25);
   }
@@ -123,29 +118,6 @@ export function withLock<T>(
   }
 }
 
-function isStale(lock: string, staleMs: number): boolean {
-  let text: string;
-  try {
-    text = readFileSync(lock, "utf8");
-  } catch {
-    return false; // Gone already; the next create attempt decides.
-  }
-  const pid = Number(text.split(/\s/)[0]);
-  if (Number.isInteger(pid) && pid > 0) {
-    try {
-      process.kill(pid, 0);
-      return false;
-    } catch (error) {
-      return (error as NodeJS.ErrnoException).code === "ESRCH";
-    }
-  }
-  try {
-    return Date.now() - statSync(lock).mtimeMs > staleMs;
-  } catch {
-    return false;
-  }
-}
-
 function sleep(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
@@ -156,8 +128,10 @@ export interface WriteOptions {
 }
 
 /**
- * Write beside the target, then rename over it, so a reader never sees half a file. The temp file
- * is created exclusively (so it is ours) and removed on every failure.
+ * Write beside the target, then rename over it, so a reader never sees half a file. Call it only
+ * while holding the lock: it first removes temp files a killed writer left behind, which only the
+ * lock holder may do. The temp file is created exclusively (so it is ours), takes the target's
+ * permissions, and is removed on every failure.
  */
 export function writeLessonsFile(
   path: string,
@@ -171,9 +145,12 @@ export function writeLessonsFile(
   let created = false;
   try {
     mkdirSync(dirname(path), { recursive: true });
+    removeLeftoverTemps(path);
+    const mode = existingMode(path);
     const fd = openSync(temp, "wx");
     created = true;
     try {
+      if (mode !== undefined) fchmodSync(fd, mode);
       writeSync(fd, text);
     } finally {
       closeSync(fd);
@@ -189,5 +166,27 @@ export function writeLessonsFile(
       }
     }
     return { ok: false, message: `could not write ${shown}: ${(error as Error).message}` };
+  }
+}
+
+/** `<file>.<pid>.tmp` (earlier format) and `<file>.<pid>.<8 hex>.tmp`: only what writes create. */
+function removeLeftoverTemps(path: string): void {
+  const name = basename(path).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const ours = new RegExp(`^${name}\\.\\d+(\\.[0-9a-f]{8})?\\.tmp$`);
+  for (const entry of readdirSync(dirname(path))) {
+    if (!ours.test(entry)) continue;
+    try {
+      unlinkSync(join(dirname(path), entry));
+    } catch {
+      // Gone already.
+    }
+  }
+}
+
+function existingMode(path: string): number | undefined {
+  try {
+    return statSync(path).mode & 0o7777;
+  } catch {
+    return undefined;
   }
 }

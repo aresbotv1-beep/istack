@@ -81,12 +81,50 @@ export function checkLessons(text: string | null, today: string): CheckResult {
           `${lesson.id}: confirmation ${index + 1} (${confirmation.on}) has no evidence line`,
         );
     });
+    failures.push(...dateFailures(lesson, today));
   }
   if (counts.accepted > MAX_ACCEPTED)
     failures.push(
       `${counts.accepted} accepted lessons; the cap is ${MAX_ACCEPTED} (reject or backlog some)`,
     );
   return { problems: [], failures, counts };
+}
+
+/**
+ * Dates no command could have written: an addition, acceptance or confirmation after today, out of
+ * order, or an expiry further out than the last event allows. Without these a hand edit could
+ * keep a lesson alive with no evidence. All dates are UTC days, as every command writes them.
+ */
+function dateFailures(lesson: Lesson, today: string): string[] {
+  const { id, added, accepted, expires } = lesson;
+  const failures: string[] = [];
+  if (added > today) failures.push(`${id}: added on ${added}, after today (${today})`);
+  if (accepted !== undefined) {
+    if (accepted < added)
+      failures.push(`${id}: accepted on ${accepted}, before it was added on ${added}`);
+    if (accepted > today) failures.push(`${id}: accepted on ${accepted}, after today (${today})`);
+  }
+  const start = accepted ?? added;
+  lesson.confirmed.forEach(({ on }, index) => {
+    const n = index + 1;
+    if (on < start)
+      failures.push(
+        `${id}: confirmation ${n} (${on}) is before it was ${accepted ? "accepted" : "added"} on ${start}`,
+      );
+    if (on > today) failures.push(`${id}: confirmation ${n} (${on}) is after today (${today})`);
+  });
+  if (lesson.status === "accepted" && accepted !== undefined) {
+    const latest = [accepted, ...lesson.confirmed.map((c) => c.on)].sort().at(-1) ?? accepted;
+    if (expires > addDays(latest, ACCEPTED_DAYS))
+      failures.push(
+        `${id}: expires ${expires}, more than ${ACCEPTED_DAYS} days after ${latest} (its acceptance or last confirmation)`,
+      );
+  }
+  if (lesson.status === "pending" && expires > addDays(added, PENDING_DAYS))
+    failures.push(
+      `${id}: expires ${expires}, more than ${PENDING_DAYS} days after it was added on ${added}`,
+    );
+  return failures;
 }
 
 /** The lessons, optionally of one status, in file order. No file is an empty list. */

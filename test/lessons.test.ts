@@ -164,7 +164,7 @@ describe("istack lessons check", () => {
       Array.from({ length: n }, (_, i) => ({
         id: `L${i + 1}`,
         status: "accepted",
-        expires: "2027-02-01",
+        expires: "2027-01-30",
       }));
     expect(
       (await run(["check", "--today", "2026-12-20"], repo(lessonsFile(accepted(20))))).code,
