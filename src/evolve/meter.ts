@@ -61,12 +61,11 @@ export class Meter {
    */
   async propose(request: AgentRequest, expectedReplyChars: number): Promise<AgentReply> {
     const { usd, size: seen } = this.evals;
-    const scaled = seen > 0 ? (usd / seen) * size(request, expectedReplyChars) : 0;
-    const reserve = Math.max(
-      this.runner.costUsdPerCall,
-      scaled * PROPOSER_MARGIN,
-      this.lastProposerUsd,
-    );
+    const scaled =
+      seen > 0
+        ? (usd / seen) * size(request, expectedReplyChars) * PROPOSER_MARGIN
+        : this.runner.costUsdPerCall;
+    const reserve = Math.max(scaled, this.lastProposerUsd);
     const { reply, usd: cost } = await this.call(request, reserve);
     this.lastProposerUsd = cost;
     return reply;

@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { lstatSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { SkillText } from "../evals/skill.js";
 
 const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
@@ -50,6 +50,11 @@ export class SkillTree {
       if (!tracked.has(path)) throw new Error(`${path} is not a regular file tracked by git`);
       bytes.set(path, readFileSync(join(cwd, path)));
     }
+    for (const [path, old] of bytes)
+      if (must(cwd, ["show", `HEAD:./${path}`]) !== old.toString("utf8"))
+        throw new Error(
+          `git stores ${path} differently from the file on disk (line endings or a filter), so a commit would not be what was measured`,
+        );
     return new SkillTree(cwd, dir, head, bytes);
   }
 
@@ -62,7 +67,12 @@ export class SkillTree {
       if (!stat?.isFile() || !readFileSync(join(this.cwd, path)).equals(old))
         return `${path} changed while evolve was running`;
     }
-    return undefined;
+    // Staged edits to the skill, and any edit to its tests. Work elsewhere in the repo is fine.
+    const tests = [join("evals", basename(this.dir)), join("evals", "degraded")];
+    const edits = must(this.cwd, ["status", "--porcelain", "--", this.dir, ...tests]);
+    return edits === ""
+      ? undefined
+      : `${edits.split("\n")[0]?.slice(3)} changed while evolve was running`;
   }
 
   /**
@@ -85,7 +95,7 @@ export class SkillTree {
       this.checkCommit(files);
       return must(this.cwd, ["rev-parse", "HEAD"]).trim();
     } catch (error) {
-      this.putBack(paths);
+      this.putBack(paths, message);
       throw error;
     } finally {
       for (const signal of SIGNALS) process.off(signal, hold);
@@ -104,15 +114,27 @@ export class SkillTree {
       must(this.cwd, ["rev-parse", "HEAD^"]).trim() === this.head &&
       committed.join("\0") === wanted.join("\0") &&
       files.every((f) => readFileSync(join(this.cwd, f.path), "utf8") === f.text) &&
+      files.every((f) => must(this.cwd, ["show", `HEAD:./${f.path}`]) === f.text) &&
       must(this.cwd, ["status", "--porcelain", "--", this.dir]).trim() === "";
     if (!same)
       throw new Error("a commit hook changed the commit: it is not exactly the measured files");
   }
 
-  /** Only undoes our own commit, and never touches a file outside the skill. */
-  private putBack(paths: readonly string[]): void {
-    const parent = git(this.cwd, ["rev-parse", "HEAD^"]).stdout.trim();
-    if (parent === this.head) must(this.cwd, ["reset", "-q", "--mixed", this.head]);
+  /**
+   * Undoes our own commit and nobody else's: it sits right on the starting HEAD and carries our
+   * message, and git moves the branch only if it is still there. Only the files that commit held
+   * are unstaged, and only the skill's files are written.
+   */
+  private putBack(paths: readonly string[], message: string): void {
+    const [ours, parent, body] = git(this.cwd, ["log", "-1", "--format=%H%n%P%n%B"]).stdout.split(
+      "\n",
+    );
+    if (ours && parent === this.head && body === message) {
+      const held = must(this.cwd, ["diff", "--name-only", "-z", "--relative", this.head, ours]);
+      must(this.cwd, ["update-ref", "-m", "evolve: undo", "HEAD", this.head, ours]);
+      const files = held.split("\0").filter(Boolean);
+      if (files.length > 0) git(this.cwd, ["--literal-pathspecs", "reset", "-q", "--", ...files]);
+    }
     for (const path of paths) writeFileSync(join(this.cwd, path), this.bytes.get(path) as Buffer);
     git(this.cwd, ["--literal-pathspecs", "reset", "-q", "--", ...paths]);
   }

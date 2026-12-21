@@ -1,4 +1,13 @@
-import { appendFileSync, chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runCli } from "../src/cli.js";
@@ -11,6 +20,7 @@ import {
   evolveRepo,
   git,
   NARROW,
+  NOTES_MD,
   PATTERNS,
   promptLine,
   proposal,
@@ -173,6 +183,13 @@ describe("istack evolve --budget", () => {
     const r = await evolve(evolveRepo(), { propose: [better] }, ["--budget", "0.62"]);
     expect(r.code, r.text).toBe(0);
   });
+
+  it("reserves the proposer from measured prices too", async () => {
+    // $0.058 in all; the flat $0.06 for the proposer alone would stop it at $0.021.
+    const script = { propose: [better], evalCost: 0.001, proposerCost: 0.001 };
+    const r = await evolve(evolveRepo(), script, ["--budget", "0.07"]);
+    expect(r.code, r.text).toBe(0);
+  });
 });
 
 describe("istack evolve checks the proposal", () => {
@@ -234,7 +251,7 @@ describe("istack evolve writes only at the keep", () => {
     chmodSync(hook, 0o755);
     const before = treeState(dir);
     const r = await evolve(dir, { propose: [better] });
-    expect(r.code).toBe(1);
+    expect(r.code).toBe(2);
     expect(r.last).toMatch(/hook says no/);
     expect(treeState(dir)).toEqual(before);
     expect(decisions(dir).map((d) => d.decision)).toEqual(["revert", "revert"]);
@@ -247,7 +264,7 @@ describe("istack evolve writes only at the keep", () => {
     chmodSync(hook, 0o755);
     const before = treeState(dir);
     const r = await evolve(dir, { propose: [better] });
-    expect(r.code).toBe(1);
+    expect(r.code).toBe(2);
     expect(r.last).toMatch(/not exactly the measured files/);
     const after = treeState(dir);
     expect(after.head).toBe(before.head);
@@ -261,7 +278,7 @@ describe("istack evolve writes only at the keep", () => {
     chmodSync(hook, 0o755);
     const before = treeState(dir);
     const r = await evolve(dir, { propose: [better] });
-    expect(r.code).toBe(1);
+    expect(r.code).toBe(2);
     expect(treeState(dir)).toEqual(before);
   });
 
@@ -276,6 +293,20 @@ describe("istack evolve writes only at the keep", () => {
       (dir: string) => appendFileSync(join(dir, "skills/demo/notes.md"), "- a new rule\n"),
       /notes\.md changed/,
     ],
+    [
+      "a rule was staged",
+      (dir: string) => {
+        appendFileSync(join(dir, "skills/demo/notes.md"), "- a staged rule\n");
+        git(dir, "add", "skills/demo/notes.md");
+        writeFileSync(join(dir, "skills/demo/notes.md"), NOTES_MD);
+      },
+      /notes\.md changed/,
+    ],
+    [
+      "a test was edited",
+      (dir: string) => appendFileSync(join(dir, "evals/demo/keep-1.yaml"), "# edited\n"),
+      /keep-1\.yaml changed/,
+    ],
   ])("refuses to write when %s during the run", async (_name, meddle, reason) => {
     const dir = evolveRepo();
     const r = await evolve(dir, {
@@ -285,10 +316,91 @@ describe("istack evolve writes only at the keep", () => {
         return undefined;
       },
     });
-    expect(r.code).toBe(1);
+    expect(r.code).toBe(2);
     expect(r.last).toMatch(reason);
     expect(readFileSync(join(dir, "skills/demo/SKILL.md"), "utf8")).toBe(SKILL_MD);
     expect(git(dir, "log", "--format=%s")).not.toMatch(/evolve:/);
+  });
+
+  it("stops when a test is edited during the very first measurement", async () => {
+    const dir = evolveRepo();
+    const r = await evolve(dir, {
+      propose: [better],
+      onCall: (_request, n) => {
+        if (n === 1) appendFileSync(join(dir, "evals/demo/keep-1.yaml"), "# edited\n");
+        return undefined;
+      },
+    });
+    expect(r.code).toBe(2);
+    expect(r.last).toMatch(/keep-1\.yaml changed/);
+    expect(git(dir, "log", "--format=%s")).not.toMatch(/evolve:/);
+    expect(readFileSync(join(dir, "evals/demo/keep-1.yaml"), "utf8")).toMatch(/# edited/);
+  });
+
+  it("keeps through someone's staged edit elsewhere, and leaves that edit staged", async () => {
+    const dir = evolveRepo();
+    const r = await evolve(dir, {
+      propose: [better],
+      onCall: (_request, n) => {
+        if (n === 58) {
+          appendFileSync(join(dir, "README.md"), "mine\n");
+          git(dir, "add", "README.md");
+        }
+        return undefined;
+      },
+    });
+    expect(r.code, r.text).toBe(0);
+    expect(git(dir, "show", "--name-only", "--format=", "HEAD").trim()).toBe(
+      "skills/demo/SKILL.md",
+    );
+    expect(git(dir, "diff", "--cached", "--name-only").trim()).toBe("README.md");
+  });
+
+  it("never undoes a commit someone else made while ours failed", async () => {
+    const dir = evolveRepo();
+    const hook = join(dir, ".git/hooks/pre-commit");
+    writeFileSync(
+      hook,
+      `#!/bin/sh
+git update-ref HEAD "$(git commit-tree 'HEAD^{tree}' -p HEAD -m theirs)"
+exit 1
+`,
+    );
+    chmodSync(hook, 0o755);
+    const r = await evolve(dir, { propose: [better] });
+    expect(r.code).toBe(2);
+    expect(git(dir, "log", "-1", "--format=%s").trim()).toBe("theirs");
+    expect(treeState(dir)).toMatchObject({ status: "", files: { "SKILL.md": SKILL_MD } });
+  });
+
+  it("undoes a commit whose stored text is not what was measured", async () => {
+    const dir = evolveRepo((files) => {
+      files[".gitattributes"] = "skills/demo/SKILL.md filter=swap\n";
+    });
+    git(dir, "config", "filter.swap.clean", "sed 's/add the date/add the calendar/'");
+    git(dir, "config", "filter.swap.smudge", "sed 's/add the calendar/add the date/'");
+    const before = treeState(dir);
+    const r = await evolve(dir, { propose: [better] });
+    expect(r.code).toBe(2);
+    expect(r.last).toMatch(/not exactly the measured files/);
+    expect(treeState(dir)).toEqual(before);
+  });
+
+  it("says the win was kept when only the log can't be written", async () => {
+    const dir = evolveRepo();
+    const log = join(dir, ".artifacts/evolve/demo/decision.tsv");
+    const r = await evolve(dir, {
+      propose: [better],
+      onCall: (_request, n) => {
+        if (n === 58) {
+          renameSync(log, `${log}.old`);
+          mkdirSync(log);
+        }
+        return undefined;
+      },
+    });
+    expect(r.code).toBe(0);
+    expect(r.last).toMatch(/kept in .*median 50 -> 100.*row in the log could not be written/);
   });
 });
 
@@ -311,6 +423,20 @@ describe("istack evolve arguments", () => {
     expect(await runEvolveCli(args, io, { runner })).toBe(2);
     expect(lines.join("\n")).toMatch(message);
     expect(existsSync(join(dir, "decision.tsv"))).toBe(false);
+  });
+
+  it.each([
+    ["a link to a tracked file", "README.md", ".artifacts/link.tsv"],
+    ["a folder that is a link into the repo", "skills", ".artifacts/link.tsv/decision.tsv"],
+  ])("refuses to log through %s", async (_name, target, log) => {
+    const dir = evolveRepo();
+    mkdirSync(join(dir, ".artifacts"));
+    symlinkSync(join(dir, target), join(dir, ".artifacts/link.tsv"));
+    const before = treeState(dir);
+    const r = await evolve(dir, { propose: [better] }, ["--log", log]);
+    expect(r.code).toBe(2);
+    expect(r.calls).toHaveLength(0);
+    expect(treeState(dir)).toEqual(before);
   });
 
   it("needs a clean tree", async () => {

@@ -156,7 +156,9 @@ export function readProposal(
   if (changed.length === 0)
     return { kind: "keep-base", reason: "the proposed files are the same as the current ones" };
 
-  if (nameOf(skill) !== nameOf(base)) return invalid("the frontmatter name changed or is missing");
+  const name = nameOf(skill);
+  if (name === undefined || name !== nameOf(base))
+    return invalid("the frontmatter name changed or is missing");
   for (const f of skill.files) {
     const before = new Set((old.get(f.path) ?? "").split("\n").map((l) => l.trim()));
     if (f.text.split("\n").some((l) => ELIDED.test(l) && !before.has(l.trim())))
@@ -174,9 +176,12 @@ export function readProposal(
   return { kind: "candidate", skill, changed, notes: parsed.notes };
 }
 
-/** "[... rest unchanged ...]" and its like: a reply that is short on purpose. */
+/**
+ * "[... rest unchanged ...]" and its like: a reply that is short on purpose. "Omitted" only counts
+ * after leading dots, since a rule may talk about what was omitted.
+ */
 const ELIDED =
-  /^\W*(?:\.{3}|…)?\s*(?:the )?(?:rest|remainder|remaining|other sections?)\b.{0,40}\b(?:unchanged|same|as before|as is)\W*$/i;
+  /^\W*(?:(?:the )?(?:rest|remainder|remaining|other sections?)\b.{0,40}\b(?:unchanged|same|as before|as is)|(?<=(?:\.{3}|…)\s*)\w.{0,60}\b(?:omitted|unchanged))\W*$/i;
 
 function parseReply(
   reply: string,
@@ -251,8 +256,8 @@ function copiedLine(
     [s.prompt, ...s.context.map((f) => f.text)]
       .flatMap((text) => text.split("\n"))
       .map(flat)
-      .filter((line) => line.length >= COPY_CHARS)
       .map((line) => line.replace(/^(?:[-*>#+]+|\d+[.)])\s+/, ""))
+      .filter((line) => line.length >= COPY_CHARS)
       .some((line) => now.some((t) => t.includes(line)) && !before.some((t) => t.includes(line))),
   );
 }

@@ -1,12 +1,14 @@
 import {
   appendFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { CliIo } from "../cli.js";
 import {
@@ -99,8 +101,12 @@ export async function runEvolveCli(
   const log = resolve(io.cwd, flags.log ?? join(".artifacts", "evolve", name, "decision.tsv"));
   // The raw proposals are paid for, and a rejected one is nowhere else.
   const proposals = `${log}.proposals.md`;
-  for (const path of [log, proposals]) {
-    const inside = relative(io.cwd, path);
+  for (const given of [log, proposals]) {
+    if (lstatSync(given, { throwIfNoEntry: false })?.isSymbolicLink())
+      return fail(`${given} is a link; give the log a path of its own`);
+    // Judge the folder the file would really land in, not a link to it.
+    const path = realPath(given);
+    const inside = relative(realpathSync(io.cwd), path);
     const ignored = git(io.cwd, ["check-ignore", "-q", path]).code;
     // Exit 1 is "in the repo, not ignored"; a path outside the repo is another error.
     if (ignored === 1 || (ignored !== 0 && !inside.startsWith("..") && !isAbsolute(inside)))
@@ -192,6 +198,8 @@ async function evolve(run: {
     const r = await runSkillEvals({ skill, scenarios: sets[split], runner: agent, runs: times });
     if (spend.stop) throw halt("budget", spend.stop.message);
     if (r.status !== "complete") throw halt("agent", `an agent call failed: ${r.reason}`);
+    const drift = tree.drift();
+    if (drift) throw halt("agent", drift);
     io.out(`${label} on ${split}: ${r.score} (${r.runScores.join(", ")})`);
     return r;
   };
@@ -316,12 +324,24 @@ async function evolve(run: {
   });
 
   if (result instanceof Error)
-    return end(1, `nothing kept: the proposal won, but was not committed: ${result.message}`);
+    return end(
+      2,
+      `could not finish, nothing kept: the proposal won, but was not committed: ${result.message}`,
+    );
   if (won && commit) {
-    write(won);
     const to = result.finalMedian;
+    let unlogged = "";
+    try {
+      write(won);
+    } catch (error) {
+      // The commit stands, so the outcome is still a keep; only its row is missing.
+      unlogged = `, but its row in the log could not be written: ${(error as Error).message}`;
+    }
     io.out(`the ${name} baseline is now stale: run \`istack evals baseline --skill ${name}\``);
-    return end(0, `kept in ${commit.slice(0, 7)} (median ${won.baselineMedian} -> ${to})`);
+    return end(
+      0,
+      `kept in ${commit.slice(0, 7)} (median ${won.baselineMedian} -> ${to})${unlogged}`,
+    );
   }
   if (stop) return stopped(stop);
   if (result.status === "insensitive") return end(1, `refused: ${result.reason}`);
@@ -375,6 +395,13 @@ function buildRunner(name: string, runner: string, io: CliIo, deps: EvolveDeps):
   if (spec.model) io.out(`model ${spec.model} (from the ${name} baseline)`);
   if (deps.runner) return deps.runner(spec);
   return runner === "codex" ? codexRunner(spec) : claudeRunner(spec);
+}
+
+/** `path` with the links in its existing folders followed. */
+function realPath(path: string): string {
+  const folder = dirname(path);
+  if (folder === path) return path;
+  return join(existsSync(folder) ? realpathSync(folder) : realPath(folder), basename(path));
 }
 
 function oneLine(text: string): string {

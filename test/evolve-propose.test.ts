@@ -46,6 +46,27 @@ describe("reading a proposal", () => {
     expect(read(proposal({ "notes.md": `${NOTES_MD}Be kind.\n` })).kind).toBe("candidate");
   });
 
+  it("allows a rule that talks about what was left out", () => {
+    const text = `${BETTER}- Name the parts you omitted.\n`;
+    expect(read(proposal({ "SKILL.md": text })).kind).toBe("candidate");
+  });
+
+  it("counts a scenario line's characters without its list mark", () => {
+    const short = "The owner wants a clear and prompt note";
+    const listed = parseScenario(
+      `{id: s, skill: demo, split: keep, title: t, purpose: p, prompt: "1. ${short}", criteria: [{ id: c, kind: includes, why: w, any: [x] }]}`,
+      "s.yaml",
+    );
+    const reply = proposal({ "SKILL.md": `${BETTER}${short}\n` });
+    expect(readProposal(reply, base, [listed]).kind).toBe("candidate");
+  });
+
+  it("needs a frontmatter name even when the current skill has none", () => {
+    const bare = skillFromFiles("demo", [{ path: "SKILL.md", text: "# Demo\n\nOld.\n" }]);
+    const r = readProposal(proposal({ "SKILL.md": "# Demo\n\nNew.\n" }), bare, []);
+    expect(r).toMatchObject({ kind: "invalid", error: expect.stringMatching(/name/) });
+  });
+
   it.each([
     ["no files", "I would add a date.", /no file/],
     ["a cut-off reply", proposal({ "SKILL.md": BETTER }).split("<<<EVOLVE NOTES")[0], /cut off/],
@@ -53,6 +74,11 @@ describe("reading a proposal", () => {
     [
       "an elided file",
       proposal({ "SKILL.md": `${BETTER}[... rest unchanged ...]\n` }),
+      /leaves part of a file out/,
+    ],
+    [
+      "another way to leave text out",
+      proposal({ "SKILL.md": `${BETTER}[... original instructions omitted ...]\n` }),
       /leaves part of a file out/,
     ],
     ["an empty file", proposal({ "notes.md": "\n" }), /empty/],
