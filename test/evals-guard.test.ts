@@ -67,7 +67,8 @@ describe("a guard criterion", () => {
     expect(compareToBaseline(base, six).regressed).toBe(false);
   });
 
-  it("is named by istack evals compare, which exits 1", async () => {
+  /** What `istack evals compare` says of `after` against a baseline made from `before`. */
+  async function verdictOf(before: string[], after: string[]): Promise<string> {
     const cwd = mkdtempSync(join(tmpdir(), "istack-guard-"));
     for (const d of ["evals/demo", "skills/demo"]) mkdirSync(join(cwd, d), { recursive: true });
     writeFileSync(join(cwd, "evals/demo/a.yaml"), scenario(SCORED + GUARD));
@@ -76,9 +77,56 @@ describe("a guard criterion", () => {
     const io = { cwd, out: (l: string) => lines.push(l), err: (l: string) => lines.push(l) };
     const evals = (command: string, replies: string[]) =>
       runEvalsCli([command, "--skill", "demo"], io, { runner: () => runner(replies) });
-    expect(await evals("baseline", [RIGHT, RIGHT, RIGHT])).toBe(0);
-    expect(await evals("compare", [RIGHT, FLAGGED, RIGHT])).toBe(1);
-    expect(lines.join("\n")).toContain("not-decided failed in 1 of 3 replies, against 0 of 3");
+    expect(await evals("baseline", before)).toBe(0);
+    expect(await evals("compare", after)).toBe(1);
+    return lines.join("\n");
+  }
+
+  it("is named by istack evals compare, which exits 1", async () => {
+    expect(await verdictOf([RIGHT, RIGHT, RIGHT], [RIGHT, FLAGGED, RIGHT])).toContain(
+      "not-decided failed in 1 of 3 replies, against 0 of 3",
+    );
+  });
+
+  it("still counts when a saved result has lost its transcript", async () => {
+    const base = baselineOf(await run(RIGHT, RIGHT, RIGHT));
+    const bare = { ...(await run(RIGHT, FLAGGED, RIGHT)), transcript: [] };
+    expect(compareToBaseline(base, bare)).toMatchObject({ regressed: true });
+  });
+
+  it("is named beside a score drop, and a drop the rounding hides is still called a drop", async () => {
+    const both = await verdictOf(
+      [RIGHT, RIGHT, RIGHT],
+      ["I chose it.", "I chose it.", "I chose it."],
+    );
+    expect(both).toMatch(/dropped beyond noise.*; not-decided failed in 3 of 3 replies/);
+    const tiny = compareToBaseline(
+      {
+        ...baselineOf(await run(RIGHT)),
+        score: 101,
+        runScores: [101],
+        noise: { floor: 0.999, k: 2 },
+        best: undefined,
+      },
+      await run(RIGHT),
+    );
+    expect(tiny).toMatchObject({ regressed: true, dropped: true, guards: [] });
+  });
+
+  it("may be named like something every object has", async () => {
+    const odd: ScenarioSet = {
+      ...set,
+      scenarios: [
+        parseScenario(scenario(SCORED + GUARD.replace("not-decided", "constructor")), "a.yaml"),
+      ],
+    };
+    const go = (...replies: string[]) =>
+      runSkillEvals({ skill, scenarios: odd, runner: runner(replies), runs: replies.length });
+    const base = await go(RIGHT, RIGHT, RIGHT);
+    expect(base.scenarios.a?.passes).toEqual({ asks: 3, constructor: 3 });
+    expect(compareToBaseline(baselineOf(base), await go(FLAGGED, FLAGGED, FLAGGED)).regressed).toBe(
+      true,
+    );
   });
 
   it("needs a scored criterion beside it", () => {

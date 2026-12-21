@@ -321,6 +321,13 @@ async function evolve(run: {
   let heldBack = "";
   /** The composed version's first keep measurement; the second is the confirm run. */
   let onKeep: EvalResult | undefined;
+  let guardFailed = false;
+  /** The guards the composed version fails more often, for the log and the owner. */
+  const slips = (was: EvalResult, now: EvalResult): string[] => {
+    const worse = worseGuards(was, now);
+    guardFailed ||= worse.length > 0;
+    return worse;
+  };
   const verdict: Verdict = { kept: false, judged: false, reason: "", scores: {} };
   let won: DecisionRow | undefined;
   const swap = (id: string, apply: () => Promise<SkillText>): ClimbChange => ({
@@ -373,7 +380,7 @@ async function evolve(run: {
         const r = await measure(label, current, "keep", times);
         if (current !== degraded.skill) {
           // The engine asks for the held-back checks only once, before the confirm run.
-          const worse = onKeep ? worseGuards(atStart, r) : [];
+          const worse = onKeep ? slips(atStart, r) : [];
           if (worse.length > 0) throw new Error(`guard: ${worse.join("; ")}`);
           onKeep = r;
         }
@@ -381,7 +388,7 @@ async function evolve(run: {
       },
       regressions: async () => {
         // Free, so before the held-back tests are paid for.
-        const worse = worseGuards(atStart, onKeep as EvalResult);
+        const worse = slips(atStart, onKeep as EvalResult);
         if (worse.length > 0) return { green: false, detail: worse.join("; ") };
         const held = await measure("current skill", base, "holdout", runs);
         const edit = await measure("composed version", current, "holdout", runs);
@@ -390,9 +397,9 @@ async function evolve(run: {
         verdict.scores.holdout = { base: median(was), edit: median(now) };
         const green = median(now) - median(was) >= -n;
         heldBack = `held-back score ${median(now)} against the base's ${median(was)} (noise ${n})`;
-        const slips = worseGuards(held, edit);
-        return slips.length > 0
-          ? { green: false, detail: `held-back tests: ${slips.join("; ")}` }
+        const worseHeld = slips(held, edit);
+        return worseHeld.length > 0
+          ? { green: false, detail: `held-back tests: ${worseHeld.join("; ")}` }
           : { green, detail: heldBack };
       },
       // The skill, its tests and the degrade spec were read once, from a clean tree, and nothing
@@ -425,7 +432,10 @@ async function evolve(run: {
         verdict.reason = "not judged: the run could not finish";
       else {
         verdict.judged = true;
-        verdict.reason = row.reason;
+        // Which guard, and how often, is about hidden tests: the next run's proposers read this.
+        verdict.reason = guardFailed
+          ? "fails a check that can only refuse an edit more often than the current skill does"
+          : row.reason;
       }
     },
   }).catch((error: Error) => {

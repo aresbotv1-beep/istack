@@ -52,7 +52,7 @@ export interface TranscriptEntry {
   model?: string;
   costUsd: number;
   costSource: "measured" | "estimated";
-  criteria: (CriterionResult & { weight: number; points?: number; guard?: true })[];
+  criteria: (CriterionResult & { weight: number; points?: number })[];
   score?: number;
 }
 
@@ -61,6 +61,8 @@ export interface ScenarioOutcome {
   runs: number[];
   median?: number;
   passes: Record<string, number>;
+  /** The ids that are guards, when there are any. */
+  guards?: string[];
 }
 
 export interface EvalResult {
@@ -88,7 +90,13 @@ export async function runSkillEvals(input: EvalInput): Promise<EvalResult> {
   const { skill, scenarios, runner } = input;
   const transcript: TranscriptEntry[] = [];
   const outcomes: Record<string, ScenarioOutcome> = Object.fromEntries(
-    scenarios.scenarios.map((s) => [s.id, { runs: [], passes: {} }]),
+    scenarios.scenarios.map((s) => {
+      const checks = s.criteria.filter((c) => c.kind !== "taste");
+      const guards = checks.filter(isGuard).map((c) => c.id);
+      // Every id starts at 0, so none can be read off the object's own prototype ("constructor").
+      const passes = Object.fromEntries(checks.map((c) => [c.id, 0]));
+      return [s.id, { runs: [], passes, ...(guards.length > 0 ? { guards } : {}) }];
+    }),
   );
   const runScores: number[] = [];
   const models = new Set<string>();
@@ -180,10 +188,12 @@ export async function runSkillEvals(input: EvalInput): Promise<EvalResult> {
         }
         const result = scoreCriterion(criterion, reply.text);
         const weight = isGuard(criterion) ? 0 : criterion.weight;
-        entry.criteria.push({ ...result, weight, ...(isGuard(criterion) ? { guard: true } : {}) });
-        const outcome = outcomes[scenario.id] as ScenarioOutcome;
-        outcome.passes[criterion.id] = (outcome.passes[criterion.id] ?? 0) + (result.pass ? 1 : 0);
-        if (result.pass) total += weight;
+        entry.criteria.push({ ...result, weight });
+        if (result.pass) {
+          const { passes } = outcomes[scenario.id] as ScenarioOutcome;
+          passes[criterion.id] = (passes[criterion.id] as number) + 1;
+          total += weight;
+        }
         weights += weight;
       }
       if (stop) {
@@ -358,13 +368,12 @@ export function splitResult(result: EvalResult, split: Split, ids: string[]): Ev
  */
 export function worseGuards(
   was: { scenarios: Record<string, ScenarioOutcome> },
-  now: EvalResult,
+  now: { scenarios: Record<string, ScenarioOutcome> },
 ): string[] {
   /** Guard id to the scenarios that have it. */
   const guards = new Map<string, Set<string>>();
-  for (const t of now.transcript)
-    for (const c of t.criteria)
-      if (c.guard) guards.set(c.id, (guards.get(c.id) ?? new Set()).add(t.scenario));
+  for (const [scenario, s] of Object.entries(now.scenarios))
+    for (const id of s.guards ?? []) guards.set(id, (guards.get(id) ?? new Set()).add(scenario));
   return [...guards].flatMap(([id, where]) => {
     const count = (scenarios: Record<string, ScenarioOutcome>) => {
       const of = [...where].map((s) => scenarios[s]).filter((s) => s !== undefined);
@@ -393,6 +402,8 @@ export interface Comparison {
   belowBest?: boolean;
   /** The guards the run fails more often than the baseline did (see `worseGuards`). */
   guards: string[];
+  /** Below the baseline by more than the noise. */
+  dropped?: boolean;
   regressed: boolean;
 }
 
@@ -442,6 +453,7 @@ export function compareToBaseline(baseline: Baseline, result: EvalResult): Compa
     : 0;
   const belowBest = best ? result.score - best.score < -bestNoise : false;
   const guards = worseGuards(baseline, result);
+  const dropped = delta < -noise;
   return {
     comparable: true,
     reasons,
@@ -451,7 +463,8 @@ export function compareToBaseline(baseline: Baseline, result: EvalResult): Compa
     noise: round(noise),
     ...(best ? { best: best.score, belowBest } : {}),
     guards,
-    regressed: delta < -noise || belowBest || guards.length > 0,
+    dropped,
+    regressed: dropped || belowBest || guards.length > 0,
   };
 }
 

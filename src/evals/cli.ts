@@ -329,13 +329,12 @@ export async function runEvalsCli(
         exit = Math.max(exit, 2);
         continue;
       }
-      const verdict = c.belowBest
+      const drop = c.belowBest
         ? `dropped beyond noise from its best (${c.best})`
-        : (c.delta ?? 0) < -c.noise
+        : c.dropped
           ? "dropped beyond noise"
-          : c.regressed
-            ? `refused, ${c.guards.join("; ")}`
-            : "holds";
+          : undefined;
+      const verdict = [...(drop ? [drop] : []), ...c.guards].join("; ") || "holds";
       // compare --split ends with its verdict line, so the cost goes before it.
       if (split) printCost();
       io.out(

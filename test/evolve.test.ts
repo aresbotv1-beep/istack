@@ -33,6 +33,7 @@ import {
   PATTERNS,
   promptLine,
   proposal,
+  rejected,
   type Script,
   SKILL_MD,
   scripted,
@@ -276,6 +277,23 @@ describe("istack evolve and guards, the checks that can only refuse", () => {
     expect(r.code).toBe(1);
     expect(keptBranch(dir)).toBe("");
     expect(r.last).toMatch(/no-boast failed in 1 of 9/);
+  });
+
+  it.each([
+    ["keep", 1],
+    ["holdout", 9],
+    ["keep", 10],
+  ])("never tells the next run's proposers which one failed (%s, reply %i)", async (split, nth) => {
+    const dir = guarded();
+    await evolve(dir, {
+      propose: [better],
+      onCall: boasting((s, n) => s === split && n === nth),
+    });
+    expect(decisions(dir).at(-1)?.reason).toContain("no-boast failed");
+    const logged = rejected(dir);
+    expect(logged.length).toBeGreaterThan(0);
+    expect(JSON.stringify(logged)).not.toMatch(/no-boast|of 9 replies/);
+    expect(JSON.stringify(logged)).toContain("a check that can only refuse");
   });
 
   it("gives an edit no points for a guard only the current skill fails", async () => {
