@@ -15,6 +15,7 @@ it("runs every repo check on the PR head without skipping or masking failures", 
   expect(commands).toEqual([
     "npm run build",
     "node dist/bin/istack.js config check",
+    "node dist/bin/istack.js lessons check",
     "npm test",
     "npm run typecheck",
     "npm run lint",

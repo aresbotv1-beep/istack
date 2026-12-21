@@ -32,6 +32,11 @@ const excludes = z.strictObject({
   ...base,
   kind: z.literal("excludes"),
   any: z.array(pattern).min(1),
+  /**
+   * A guard gives and takes no points: a skill edit is refused when it fails one more often. For
+   * wording a pattern can misjudge: as points, a right reply it marks down hands a wrong one the win.
+   */
+  guard: z.literal(true).optional(),
 });
 
 /**
@@ -77,6 +82,8 @@ export const deterministicCriterionSchema = z.discriminatedUnion("kind", [
 ]);
 export type DeterministicCriterion = z.output<typeof deterministicCriterionSchema>;
 
+export const isGuard = (c: Criterion): boolean => c.kind === "excludes" && c.guard === true;
+
 /**
  * A taste criterion: judges score the reply and a fixed control reply on the rubric, never told
  * which is which. The control catches a judge drifting; its band is learned once per council log.
@@ -93,6 +100,14 @@ export type TasteCriterion = z.output<typeof tasteCriterionSchema>;
 export const criterionSchema = z.union([deterministicCriterionSchema, tasteCriterionSchema]);
 export type Criterion = z.output<typeof criterionSchema>;
 
+/**
+ * Which test set a scenario belongs to, for a skill that improves itself (HL-1): `pick` is what an
+ * improver may learn from, `keep` decides whether an edit is kept, `holdout` is held back and only
+ * checked after. A scenario with no split counts only in the whole-skill score.
+ */
+export const SPLITS = ["pick", "keep", "holdout"] as const;
+export type Split = (typeof SPLITS)[number];
+
 export const scenarioSchema = z
   .strictObject({
     id: z.string().regex(/^[a-z0-9-]+$/, "lower-case letters, digits and dashes"),
@@ -100,6 +115,7 @@ export const scenarioSchema = z
     title: z.string().min(1),
     /** Why this scenario exists: the behavior of the skill it pins. */
     purpose: z.string().min(1),
+    split: z.enum(SPLITS).optional(),
     /** The owner's message, as they would type it. */
     prompt: z.string().min(1),
     /** Files the agent would have read before replying. Given inline; the agent has no tools. */
@@ -139,11 +155,12 @@ export const scenarioSchema = z
         }
       }
     });
-    if (!scenario.criteria.some((c) => c.kind !== "taste")) {
+    if (!scenario.criteria.some((c) => c.kind !== "taste" && !isGuard(c))) {
       ctx.addIssue({
         code: "custom",
         path: ["criteria"],
-        message: "needs at least one deterministic criterion: taste alone is opt-in",
+        message:
+          "needs at least one deterministic criterion that scores: taste is opt-in, a guard gives no points",
       });
     }
   });

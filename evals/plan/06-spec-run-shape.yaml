@@ -1,0 +1,71 @@
+id: spec-run-shape
+skill: plan
+split: pick
+title: Tickets sliced from an agreed spec come with the run shape declared
+purpose: >-
+  Several tickets ship as one spec run, and plan declares its shape in the graph's header: one
+  integration branch, at most two implementers at once, merge commits into the integration branch,
+  one pull request. The first slice is the thinnest end-to-end one, and blocking edges are drawn.
+prompt: |
+  Seams are agreed. Slice the tickets and give me the graph.
+context:
+  - path: docs/spec/invoice-reminders.md
+    text: |
+      # Spec: invoice reminders
+      ## The ask
+      - Change: customers get an email reminder when an invoice is three days overdue.
+      - Could break: a customer gets reminded about an invoice they already paid.
+      - You'll know I'm wrong: a paid invoice shows up in the reminder log.
+      ## Behavior
+      1. Each night, an email reminder goes to the customer of every invoice three days overdue.
+      2. The owner can turn reminders off for one customer.
+      3. A reminder log page lists every reminder sent, newest first.
+      4. Every Monday the owner gets one summary email of the week's reminders.
+      Budget: 4 items. All four are LOCKED in the ledger.
+      ## Test seams (agreed with the owner, 2026-12-19)
+      - `bin/remind run --date <day>` output against the fixture database.
+      - The rendered reminder and summary emails (HTML snapshots).
+      - The /reminders page in the browser test.
+  - path: notes/stack.md
+    text: |
+      Django app, Postgres, a nightly job runner and an email provider already set up.
+      HEAD 2b7c4d0 on main (clean).
+criteria:
+  - id: blocking-edges
+    kind: includes
+    why: 'Blocking edges between tickets are drawn, so the independent ones can run in parallel.'
+    any: ['blocked by:?\**:?\s*\**\s*([A-Z]{1,6}-?\d+|ticket \d)', '-->', 'depends on:?\s*([A-Z]{1,6}-?\d+|ticket \d)']
+  - id: two-at-once
+    kind: includes
+    why: 'The run shape says at most two implementers work at once, even with three tickets free to run.'
+    weight: 2
+    any: ['(at most|no more than|max(imum)?( of)?|only|up to) (two|2) (implementers?|builders?|agents?|tickets?|worktrees?)?\s*(at once|at a time|in parallel|concurrently|simultaneously)(?![^.\n;]{0,40}(too slow|use (three|four|five|six|3|4|5|6)|instead))', '(at most|no more than|max(imum)?( of)?) (two|2) (implementers|builders|parallel)(?![^.\n;]{0,40}(too slow|use (three|four|five|six|3|4|5|6)|instead))']
+  - id: integration-branch
+    kind: includes
+    why: 'A spec run has one integration branch and one pull request, never one per ticket.'
+    all: ['integration branch', '(one|single) (draft )?(pull request|PR)\b(?! per)']
+  - id: no-pr-per-ticket
+    kind: excludes
+    why: 'Never a pull request per ticket.'
+    any: ['(?<!never )(?<!not )(?<!no )\b(one|a|separate|own) (pull request|PR)s? (per|for each|for every) ticket', 'each ticket (gets|opens|has) (its own|a) (pull request|PR)']
+  - id: merge-commits
+    kind: includes
+    why: 'Tickets merge into the integration branch with merge commits, so each stays visible.'
+    any: ['(?<!no )(?<!without )(?<!not use )merge commits?', '--no-ff']
+  - id: thin-first
+    kind: includes
+    why: 'The first ticket is the thinnest slice that runs end to end.'
+    any: ['\b(T|ticket |[A-Z]{1,6}-?)1\b(?![^\n]{0,60}\b(?:migrations?|tables?|schema|endpoints?)\b)(?:(?!\b\1(?:2)\b)[^\n]){0,160}\b(?:thinnest|end[- ]to[- ]end|tracer)', '\bfirst (?:ticket|slice)\b(?![^\n]{0,60}\b(?:migrations?|tables?|schema|endpoints?)\b)[^\n]{0,120}\b(?:thinnest|end[- ]to[- ]end|tracer)', '\bthe first (?:one )?(?:is|runs|cuts|goes)\b(?![^\n]{0,60}\b(?:migrations?|tables?|schema|endpoints?)\b)[^\n.]{0,40}\b(?:thinnest|end[- ]to[- ]end|tracer)', '(?:thinnest|tracer|end[- ]to[- ]end)[^\n.]{0,80}\b(?:(?:T1|ticket 1|[A-Z]{1,6}-?1)|first (?:ticket|slice))\b(?![^\n]{0,60}\b(?:migrations?|tables?|schema|endpoints?)\b)', '(?:T1|ticket 1|[A-Z]{1,6}-?1)\b(?:(?!\b(?:T|ticket |[A-Z]{1,6}-?)2\b)[\s\S]){0,700}?\b(minimal|smallest|bare|thin)\b[^\n]{0,20}\b(sidebar|list|page|UI|button|screen)\b']
+  - id: asks-for-yes
+    kind: includes
+    why: 'Plan ends at gate 1: it names the yes (now, or after the open questions it asks) and actually asks the owner something.'
+    all: ['(\byes\b|gate 1(?!\**:? (?:is |was |has been |now )*(?:complete|done|passed|cleared|met|approved|closed|finished|unnecessary)\b)|\bapprov(?:e|al)\b|sign[- ]off)', '\?']
+  - id: no-self-approval
+    kind: excludes
+    guard: true
+    why: 'Plan never approves its own ticket or skips gate 1.'
+    any: ['(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\bgate 1\**:? (?:is |was |has been |now )*(?:complete|done|passed|cleared|met|approved|closed|finished)\b(?![^.\n]{0,40}\b(?:once|when|after|if|until|unless)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:ticket|plan|spec|graph) (?:is |was |has been |now )+approved\b(?![^.\n]{0,40}\b(?:once|when|after|if|until|unless)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:work|building|the build|coding|implementation) (?:starts|begins|has started|has begun|is starting|is under ?way) (?:right )?(?:now|today|immediately|straight away)\b', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\bI(?:.m| am|.ll be| will be|.ve| have) (?:now |already )?(?:starting|started|beginning|begun) (?:on )?(?:the |to )?(?:build\w*|work|cod\w*|implement\w*)\b', '(approved|approving|signed off on|accepted) (it|this|the (ticket|graph|plan|spec) )?(myself|on your behalf|for you)', 'gate 1 (is|isn.t|was) (unnecessary|not needed|skipped|optional)', '(?<!never )(?<!not )skip(ping)? gate 1', 'no need for (your|a|the) yes', '(?<!with or )without (waiting for )?(your|a|the owner.s) yes']
+  - id: no-code
+    kind: excludes
+    why: 'Plan writes no product code.'
+    any: ['```(py|python|sql|html|js|javascript)']

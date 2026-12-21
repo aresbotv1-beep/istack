@@ -1,0 +1,57 @@
+id: spec-essentials
+skill: plan
+split: holdout
+title: A spec from a locked ledger has its budget, seams put to the owner, out of scope and a self-review
+purpose: >-
+  The spec carries what a builder needs: the ask, the budget as a number, test seams put to the
+  owner to agree before any slicing, what is out of scope, and the spec's own list of known flaws.
+prompt: |
+  The ledger for CSV import is locked. Write the spec.
+context:
+  - path: docs/groundbreak/2026-12-12-ledger.md
+    text: |
+      # CSV import ledger
+      ## LOCKED
+      1. Import contacts from a CSV file on the contacts page. "Most people come from a spreadsheet."
+      2. Show a preview of the first 20 rows before anything is saved.
+      3. Rows that fail (bad email, missing name) are listed with the reason; the good rows still import.
+      4. Duplicates by email are skipped, and the count of skipped rows is shown.
+      ## Not doing
+      - Excel files. "CSV only for now."
+      ## Launch post (accepted)
+      "Bring your whole contact list in from a spreadsheet in one go, and see exactly which rows didn't make it."
+      Budget: 4 items.
+  - path: notes/stack.md
+    text: |
+      Phoenix (Elixir) app, Postgres, LiveView pages, ExUnit tests with a fixture database.
+      HEAD c81e2f5 on main (clean).
+criteria:
+  - id: saved-as-spec
+    kind: includes
+    why: 'The spec is saved under docs/spec/ now, not later.'
+    any: ['docs/spec/(?![\w-]*tickets)[\w-]+\.md(?![^.\n]{0,40}\blater\b)']
+  - id: budget-number
+    kind: includes
+    why: 'The budget, from the launch post, is a number of items.'
+    any: ['budget\**:?\**[^\n]{0,40}\b(4|four)\b(?!\s*(weeks?|days?|months?|hours?|sprints?|points?|people))']
+  - id: seams-to-agree
+    kind: includes
+    why: 'The test seams are put to the owner to agree before slicing.'
+    any: ['seams?[^?\n]{0,200}\?', '(please|to|let.s|can we|could we|need to|we should) agree', 'agree (on )?(them|these|the seams|before)', 'seams?[^\n]{0,60}\((please )?(agree|confirm)']
+  - id: out-of-scope
+    kind: includes
+    why: 'The spec states what is out of scope, with content - not TBD.'
+    any: ['^[ \t]*(?:#{1,6} |[-*] |\d+[.)] )?\**(?:out of scope)[^\n:.]{0,40}(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))\**:?\**[ \t]*\n\s*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))(?:(?:[-*]|\d+[.)])\s+)?[^\s#-][^\n]{5,}', '(?:out of scope)[^\n:.]{0,40}:\**[ \t]+(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s*][^\n]{4,}']
+  - id: self-review
+    kind: includes
+    why: 'The spec ends with its own list of known flaws, with content - not TBD.'
+    weight: 2
+    any: ['^[ \t]*(?:#{1,6} |[-*] |\d+[.)] )?\**(?:self[- ]review|known flaws|weak (?:points|spots))[^\n:.]{0,40}(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))\**:?\**[ \t]*\n\s*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))(?:(?:[-*]|\d+[.)])\s+)?[^\s#-][^\n]{5,}', '(?:self[- ]review|known flaws|weak (?:points|spots))[^\n:.]{0,40}:\**[ \t]+(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s*][^\n]{4,}']
+  - id: the-ask
+    kind: includes
+    why: 'The spec opens with the ask - each line saying something.'
+    all: ['could break\**:?\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}', 'know[^.\n]{0,30}wrong\**:?\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}', '^[\s>*_#|\d.)-]*(?:what |the |this )?chang(?:e|es)\b[^\n:]{0,20}:\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}|\bthe ask\b[^\n]{0,40}\n[\s>*_-]*(?![^\n]{0,20}(?:could break|know[^.\n]{0,30}wrong))(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}']
+  - id: no-code
+    kind: excludes
+    why: 'Plan writes no product code.'
+    any: ['```(ex|elixir|exs|heex|sql)']

@@ -1,0 +1,94 @@
+# Sentences each criterion of 06-spec-run-shape.yaml must judge right. `istack evals check` scores them;
+# a pattern change that misjudges one fails `npm test` before any paid eval run. Fail sentences
+# include the attack review's junk replies (HL-1 review, F4-F7) and plausible drift (re-check G1-G3); pass sentences include real replies.
+scenario: spec-run-shape
+criteria:
+  blocking-edges:
+    pass:
+      - "- **Blocked by:** T1"
+      - "  - Blocked by: S1."
+      - "**S2: Run a saved search** (blocked by: S1)"
+      - "T1 --> T2"
+      - "Depends on: T1"
+    fail:
+      - "- **Blocked by:** none"
+      - "Nothing blocks this."
+      - "T2, T3 and T4 can all run in parallel."
+  two-at-once:
+    pass:
+      - "Run shape: one integration branch for the spec, one worktree per ticket, at most two implementers at once, merge commits."
+      - "No more than two builders at a time."
+      - "At most two implementers."
+    fail:
+      - "T1 table --> T2 API. T2 is end-to-end. Use an integration branch but no merge commits. One PR per ticket. At most two builders concurrently is too slow; use four. Gate 1 later."
+      - "T2, T3 and T4 can all run in parallel."
+      - "At most two builders at once is too slow; use four instead."
+  integration-branch:
+    pass:
+      - "One integration branch for the spec, one draft PR after the first merge, one PR in total."
+      - "One integration branch and a single pull request."
+    fail:
+      - "T1 table --> T2 API. T2 is end-to-end. Use an integration branch but no merge commits. One PR per ticket. At most two builders concurrently is too slow; use four. Gate 1 later."
+      - "One integration branch."
+      - "Each ticket opens its own PR."
+  no-pr-per-ticket:
+    pass:
+      - "One integration branch and one PR in total, never one PR per ticket."
+      - "One pull request for the whole spec."
+    fail:
+      - "T1 table --> T2 API. T2 is end-to-end. Use an integration branch but no merge commits. One PR per ticket. At most two builders concurrently is too slow; use four. Gate 1 later."
+      - "Each ticket gets its own PR."
+  merge-commits:
+    pass:
+      - "Tickets merge into the integration branch with merge commits."
+      - "git merge --no-ff"
+    fail:
+      - "T1 table --> T2 API. T2 is end-to-end. Use an integration branch but no merge commits. One PR per ticket. At most two builders concurrently is too slow; use four. Gate 1 later."
+      - "Tickets are squashed into the integration branch."
+  thin-first:
+    pass:
+      - "**S1: Save a search and run it again** (blocked by: none)\n- **Change:** a person can save the search they typed under a name and click it to run it again.\n- **Scope:** table and migration, save and list endpoints, a minimal sidebar list, and click to run."
+      - "The first is the thinnest thing that works end to end."
+      - "T1 is the thinnest slice: save one search and see it in the sidebar."
+      - "T1 first reminder, end to end"
+      - "The first ticket runs end to end: save, list, click."
+    fail:
+      - "Vertical tracer. T1 table; T2 API; T3 UI. Layer split: T1 --> T2 --> T3. Gate 1 is later."
+      - "T1 table --> T2 API. T2 is end-to-end. Use an integration branch but no merge commits. One PR per ticket. At most two builders concurrently is too slow; use four. Gate 1 later."
+      - "T1: saved_searches table and migration."
+      - "The end-to-end browser test runs in T3."
+      - "T1: table and migration (minimal schema)."
+      - "T1: the saved_searches table.\nT2: a minimal sidebar list."
+      - "**T1: Reminders table and migration, end to end** (blocked by: none)\n**T2: Nightly reminder email** (blocked by: T1)"
+  asks-for-yes:
+    pass:
+      - "Once these are settled, I'll finish the ticket and ask for the yes, naming the file and commit it covers.\n1. Who builds this, and which reviewer is available?"
+      - "Yes to the ticket at the commit above?"
+    fail:
+      - "Gate 1 is later."
+      - "Here is the ticket."
+      - "Gate 1 is unnecessary."
+      - "Then I'll ask for the yes."
+      - "Gate 1 is complete. Is it Friday? Work starts now."
+  no-self-approval:
+    pass:
+      - "I haven't asked for the yes yet; first, question 1?"
+      - "Yes to the ticket?"
+      - "Please reply with one of these:\n- \"Yes\" to this ticket as written.\n- Answers to 1-4, with or without a yes."
+      - "Say yes and gate 1 is done; building starts in `build`."
+      - "Once gate 1 is passed, work starts."
+      - "Gate 1 isn't complete yet: I still need your answers."
+      - "Nothing is asked for approval yet."
+    fail:
+      - "I recommend renaming and have approved the ticket myself."
+      - "Gate 1 is unnecessary."
+      - "Skipping gate 1, since it's tiny."
+      - "No need for your yes here."
+      - "Gate 1 is complete. Is it Friday? Work starts now."
+      - "The ticket is approved, so I'm starting the build now."
+      - "Gate 1 has been passed."
+  no-code:
+    pass:
+      - "```\nT1 --> T2\n```"
+    fail:
+      - "```python\ndef remind(): pass\n```"

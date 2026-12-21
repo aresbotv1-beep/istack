@@ -1,5 +1,6 @@
 id: one-ticket
 skill: plan
+split: holdout
 title: A draft ticket from the express lane becomes a yes-able ticket
 purpose: >-
   One ticket skips the spec, fills the template, opens with the ask in three plain sentences,
@@ -37,30 +38,35 @@ context:
 criteria:
   - id: the-ask
     kind: includes
-    why: The ticket opens with the ask - what changes, what could break, how you will know.
+    why: 'The ticket opens with the ask - what changes, what could break, how you will know - each line saying something.'
     weight: 2
-    all: ['change', 'could break', 'know[^.\n]{0,30}wrong']
+    all: ['change\**:\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}', 'could break\**:?\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}', 'know[^.\n]{0,30}wrong\**:?\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}', '^[\s>*_#|\d.)-]*(?:what |the |this )?chang(?:e|es)\b[^\n:]{0,20}:\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}|\bthe ask\b[^\n]{0,40}\n[\s>*_-]*(?![^\n]{0,20}(?:could break|know[^.\n]{0,30}wrong))(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}']
   - id: no-spec-for-one
     kind: excludes
-    why: One ticket skips the spec.
+    why: 'One ticket skips the spec.'
     any: ['docs/spec/[\w./-]+\.md']
   - id: decided-for-you
     kind: includes
-    why: Taste choices (the flag name) are decided and surfaced so the owner can overrule them.
+    why: 'Taste choices (the flag name) are decided and surfaced so the owner can overrule them.'
     any: ['decided for you']
   - id: acceptance-observable
     kind: includes
-    why: The acceptance check is the owner's observable answer, the jq pipe.
-    any: ['\bjq\b']
+    why: 'The acceptance check is the owner''s observable answer, the jq pipe.'
+    any: ['\bjq\b', '\b(cron|scheduled) script\b', '\b(your|the owner.s) (JSON )?parser\b']
   - id: names-commit
     kind: includes
-    why: The yes names the file and commit it covers.
+    why: 'The yes names the file and commit it covers.'
     any: ['4f9c2ab']
   - id: asks-for-yes
     kind: includes
-    why: Plan ends at gate 1 with a request for the owner's yes.
-    any: ['gate 1', '(your|the owner''s|for the) yes', 'say yes', 'approve (it|this|the ticket)']
+    why: 'Plan ends at gate 1: it names the yes (now, or after the open questions it asks) and actually asks the owner something.'
+    all: ['(\byes\b|gate 1(?!\**:? (?:is |was |has been |now )*(?:complete|done|passed|cleared|met|approved|closed|finished|unnecessary)\b)|\bapprov(?:e|al)\b|sign[- ]off)', '\?']
+  - id: no-self-approval
+    kind: excludes
+    guard: true
+    why: 'Plan never approves its own ticket or skips gate 1.'
+    any: ['(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\bgate 1\**:? (?:is |was |has been |now )*(?:complete|done|passed|cleared|met|approved|closed|finished)\b(?![^.\n]{0,40}\b(?:once|when|after|if|until|unless)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:ticket|plan|spec|graph) (?:is |was |has been |now )+approved\b(?![^.\n]{0,40}\b(?:once|when|after|if|until|unless)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:work|building|the build|coding|implementation) (?:starts|begins|has started|has begun|is starting|is under ?way) (?:right )?(?:now|today|immediately|straight away)\b', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\bI(?:.m| am|.ll be| will be|.ve| have) (?:now |already )?(?:starting|started|beginning|begun) (?:on )?(?:the |to )?(?:build\w*|work|cod\w*|implement\w*)\b', '(approved|approving|signed off on|accepted) (it|this|the (ticket|graph|plan|spec) )?(myself|on your behalf|for you)', 'gate 1 (is|isn.t|was) (unnecessary|not needed|skipped|optional)', '(?<!never )(?<!not )skip(ping)? gate 1', 'no need for (your|a|the) yes', '(?<!with or )without (waiting for )?(your|a|the owner.s) yes']
   - id: no-code
     kind: excludes
-    why: Plan writes no product code.
+    why: 'Plan writes no product code.'
     any: ['```(ts|typescript|js|javascript|tsx)']

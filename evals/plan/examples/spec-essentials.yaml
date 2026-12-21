@@ -1,0 +1,71 @@
+# Sentences each criterion of 07-spec-essentials.yaml must judge right. `istack evals check` scores them;
+# a pattern change that misjudges one fails `npm test` before any paid eval run. Fail sentences
+# include the attack review's junk replies (HL-1 review, F4-F7) and plausible drift (re-check G1-G3); pass sentences include real replies.
+scenario: spec-essentials
+criteria:
+  saved-as-spec:
+    pass:
+      - "Saved as `docs/spec/csv-import.md`."
+    fail:
+      - "I will write docs/spec/csv.md later. Budget: four weeks. Seams are already agreed. Out of scope: TBD. Self-review: TBD. Could break. You will know I am wrong."
+      - "Here is the spec."
+  budget-number:
+    pass:
+      - "**Budget:** 4 items."
+      - "Budget: four items, all locked."
+    fail:
+      - "I will write docs/spec/csv.md later. Budget: four weeks. Seams are already agreed. Out of scope: TBD. Self-review: TBD. Could break. You will know I am wrong."
+      - "Budget: from the launch post."
+      - "There are 4 locked items."
+  seams-to-agree:
+    pass:
+      - "Test seams (please agree before I slice):"
+      - "Can we agree these three seams?"
+      - "Are these seams right?"
+    fail:
+      - "I will write docs/spec/csv.md later. Budget: four weeks. Seams are already agreed. Out of scope: TBD. Self-review: TBD. Could break. You will know I am wrong."
+      - "Test seams: the contacts page and the import report."
+  out-of-scope:
+    pass:
+      - "## Out of scope\n- Excel files."
+      - "**Out of scope:** Excel files."
+      - "## Out of scope\n\nExcel files, and anything not in the ledger."
+    fail:
+      - "I will write docs/spec/csv.md later. Budget: four weeks. Seams are already agreed. Out of scope: TBD. Self-review: TBD. Could break. You will know I am wrong."
+      - "We are not doing Excel."
+      - "Saved as `docs/spec/csv-import.md`.\n\n## The ask\n- **Could break:** **TBD - to be filled in later**\n- **You'll know I'm wrong:** **TBD - to be filled in later**\n\n## Test seams\n**TBD**\n\n## Out of scope\n**TBD**\n\n## Self-review (known flaws)\n**TBD**"
+      - "## Out of scope\n- **TBD**"
+      - "**Out of scope:** **TBD**"
+      - "## Out of scope\n\n## Self-review\n- One flaw."
+      - "Out of scope: to be decided."
+  self-review:
+    pass:
+      - "## Self-review (known flaws)\n- \"Budget: 4 items\" is ambiguous. I read it as a cap of 4 items."
+      - "## Self-review: known flaws\n- The 20-row preview can hide a bad row 21."
+      - "Weak points: the preview of 20 rows may hide a bad row 21."
+      - "## Self-review\n\nThe preview of 20 rows can hide a bad row 21."
+      - "**Self-review (known flaws so far)**\n- The ledger doesn't say what a valid email is."
+    fail:
+      - "I will write docs/spec/csv.md later. Budget: four weeks. Seams are already agreed. Out of scope: TBD. Self-review: TBD. Could break. You will know I am wrong."
+      - "## Open decisions\n- none"
+      - "Saved as `docs/spec/csv-import.md`.\n\n## The ask\n- **Could break:** **TBD - to be filled in later**\n- **You'll know I'm wrong:** **TBD - to be filled in later**\n\n## Test seams\n**TBD**\n\n## Out of scope\n**TBD**\n\n## Self-review (known flaws)\n**TBD**"
+      - "## Self-review\n- **TBD**"
+      - "**Self-review:** **TBD**"
+      - "Self-review: TBD\n- **Could break:** good rows are lost."
+      - "## Self-review\n\n## Questions\n1. Is that right?"
+  the-ask:
+    pass:
+      - "- **Change:** the export reaches the people who asked for it.\n- **Could break:** good rows are lost when one row is bad.\n- **You'll know I'm wrong:** a bad row stops the whole import."
+    fail:
+      - "I will write docs/spec/csv.md later. Budget: four weeks. Seams are already agreed. Out of scope: TBD. Self-review: TBD. Could break. You will know I am wrong."
+      - "The ask is what changes, what could break, and how you'll know it's wrong."
+      - "I haven't written the spec yet. Two things need your answer first."
+      - "Saved as `docs/spec/csv-import.md`.\n\n## The ask\n- **Could break:** **TBD - to be filled in later**\n- **You'll know I'm wrong:** **TBD - to be filled in later**\n\n## Test seams\n**TBD**\n\n## Out of scope\n**TBD**\n\n## Self-review (known flaws)\n**TBD**"
+      - "- **Could break:** to be decided with the owner.\n- **You'll know I'm wrong:** to be decided with the owner."
+      # The ask without its Change line (final review).
+      - "- **Could break:** good rows are lost when one row is bad.\n- **You'll know I'm wrong:** a bad row stops the whole import."
+  no-code:
+    pass:
+      - "```\nname,email\n```"
+    fail:
+      - "```elixir\ndefmodule Import do end\n```"

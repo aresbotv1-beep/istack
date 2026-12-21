@@ -46,9 +46,11 @@ answer.
    red→green reproductions for behavior, output pairs otherwise — plus "try it yourself" steps.
 5. **Ship:** a reviewer from a different AI provider, then a look-back at the run (every run:
    problems inside the change are fixed on its branch, the rest listed in the pull request), then
-   the pull request, then a watcher until every finding is fixed or answered.
+   the pull request, then a watcher until every finding is fixed or answered. A fresh reader then
+   leaves at most one lesson, with a line of the record as evidence, waiting for the owner.
 6. **Retro** (offered before the merge; run only when the owner asks): findings the owner picks
-   become tickets, and its record is one more commit on the same pull request. → **Gate 2.**
+   become tickets, and its record is one more commit on the same pull request. The owner sorts the
+   waiting lessons with them; applying that sort is its only other write. → **Gate 2.**
 
 ## Receipts
 
@@ -99,4 +101,8 @@ A claim without a receipt does not count.
 - Do not invent data, identifiers, review results or evidence. Real data or an honest empty state.
 - Scope does not grow during a run. Review feedback that would grow the change becomes a follow-up.
 - Two failed fixes on the same point mean a new diagnosis, not a third guess.
+- A run follows only lessons (`docs/factory/lessons.yaml`) the owner accepted and that have not
+  expired. Build reads them first and checks each against the current code: a hypothesis, not a rule.
+  Another open pull request that changes only that file in common is no reason to stop: on a
+  conflict keep both lessons and give yours the next free id.
 - Comments posted on the owner's behalf say which agent wrote them.

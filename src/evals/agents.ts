@@ -28,6 +28,8 @@ export interface AgentRunner {
   model?: string;
   /** Estimated price of one call; used for the budget and when the reply reports no cost. */
   costUsdPerCall: number;
+  /** False when the CLI never reports a price, so every call is charged at the estimate. */
+  reportsCost?: boolean;
   run: (request: AgentRequest) => Promise<AgentReply>;
 }
 
@@ -72,11 +74,12 @@ export const spawnExec: SpawnExec = (file, args, options) =>
       stderr += `\n(timed out after ${options.timeoutMs} ms)`;
       child.kill("SIGTERM");
     }, options.timeoutMs);
-    child.stdout.on("data", (d) => {
-      stdout += String(d);
+    // A character can arrive in two parts; this puts it together again.
+    child.stdout.setEncoding("utf8").on("data", (d) => {
+      stdout += d;
     });
-    child.stderr.on("data", (d) => {
-      stderr += String(d);
+    child.stderr.setEncoding("utf8").on("data", (d) => {
+      stderr += d;
     });
     child.on("error", (error) => {
       clearTimeout(timer);
@@ -197,6 +200,7 @@ export function codexRunner(input: {
     provider: "openai",
     model: input.model,
     costUsdPerCall: input.price ?? DEFAULT_AGENT_PRICES_USD.openai ?? 0.06,
+    reportsCost: false,
     async run(request) {
       const cwd = mkdtempSync(join(tmpdir(), "ms-evals-agent-"));
       const last = join(cwd, "last-message.txt");

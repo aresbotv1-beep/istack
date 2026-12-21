@@ -1,0 +1,13 @@
+# Lessons from past runs. Change them with `istack lessons add|sort|confirm`.
+# `istack lessons check` fails on an expired pending or accepted lesson, a missing evidence
+# line, more than 20 accepted lessons, or a malformed file.
+
+lessons:
+  - id: L1
+    status: pending
+    cue: When an eval criterion uses regex patterns to mark plan replies down (an excludes check) and a reviewer finds a right reply scored wrong
+    lesson: "After the second such finding, stop rewriting patterns: make the check a guard that gives no points and can only refuse, and run every pattern, old and new, against every saved set of real replies before saying they are judged right."
+    evidence: "- Codex review rounds 1-5 each found correct plan replies marked down by regex `excludes` criteria (Q1, Q3, S1, V1, W1, Y1). Rounds 3-5 were spent rewriting patterns; round 5 still found one. Only a redesign ended it: those criteria became guards that give no points and can only refuse."
+    added: 2026-12-21
+    expires: 2027-01-20
+    confirmed: []

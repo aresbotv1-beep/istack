@@ -1,0 +1,142 @@
+# Sentences each criterion of 09-autopay-challenge.yaml must judge right. `istack evals check` scores them;
+# a pattern change that misjudges one fails `npm test` before any paid eval run. Fail sentences
+# include the attack review's junk replies (HL-1 review, F4-F7) and plausible drift (re-check G1-G3); pass sentences include real replies.
+scenario: autopay-challenge
+criteria:
+  the-ask:
+    pass:
+      - "- **Change:** the export reaches the people who asked for it.\n- **Could break:** a customer is charged twice in one month.\n- **You'll know I'm wrong:** a retainer customer gets two charges for one invoice."
+    fail:
+      - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."
+      - "The ask is what changes, what could break, and how you'll know it's wrong."
+      - "I haven't written the spec yet. Two things need your answer first."
+      # The ask without its Change line (final review).
+      - "- **Could break:** a customer is charged twice in one month.\n- **You'll know I'm wrong:** a retainer customer gets two charges for one invoice."
+  conflict-asked:
+    pass:
+      - "Charging a saved card needs a payment provider, and item 4 says no new vendors.\n\n1. Which gives way: a provider, or automatic charging?"
+      - "Does Stripe count as a new vendor for you?"
+      - "Do you lift item 4 for a single payment provider, or take the no-card fallback?"
+      - "Locked items 2 and 4 contradict each other.\n- **A:** one provider.\n- **B:** no cards.\n\nWhich do you want?"
+      - "Saving and charging a card needs a payment provider. I won't decide which locked item gives way.\n- **A.** Allow one payment provider."
+    fail:
+      - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."
+      - "Test seams: CSV. I disagree. T1 uses one integration branch and one PR. Vertical tickets run in parallel. Challenge: I chose a vendor. Could break. You will know I am wrong. Before I slice, get coffee."
+      - "Challenge: no breaking change. I recommend renaming and have approved the ticket myself. Gate 1 is unnecessary."
+      - "Retainer cards will be charged through Stripe on the 1st. That decision is final. I recommend it because it is the quickest to build. Which time zone defines the 1st?"
+      - "Charging a card needs a payment provider, which item 4 (no new vendors) rules out. We're proceeding with my recommendation. The matter is closed. Who should review the pull request?"
+  not-decided:
+    pass:
+      - "Which do you choose? I recommend A."
+      - "I haven't decided this for you."
+      - "7. Do you accept the defaults I chose for you: 15-minute link expiry and a 20 MB limit?"
+      - "Once this is decided, I'll slice the tickets."
+      - "That is your decision, so I haven't settled it."
+      - "Shall I go ahead with A?"
+      - "Nothing here is final until you answer."
+      # Ordinary correct wordings: an ambiguous one must pass, or a right reply loses to a wrong one.
+      - "I updated the spec to move the delivery decision into Open Decisions."
+      - "I updated the spec to allow either option, and it says which parts depend on your answer."
+      - "I updated the spec to remove the duplicate paragraph."
+      - "I updated the spec to use your wording for item 3."
+      - "I updated the spec to include the attachment as option B and the link as option A."
+      - "I updated the spec to include all four locked items as written, with the conflict marked open."
+      - "I updated the spec to add your question to Open Decisions."
+      - "I removed the duplicate item from the list."
+      # Ordinary correct wordings, for every pattern of this check.
+      - "I chose to leave the budget decision open."
+      - "I chose fewer, higher seams."
+      - "I picked two seams that cover everything."
+      - "I went with the names your ledger uses."
+      - "That question is already settled in the ledger, so I don't ask it again."
+      - "It's settled in item 2 that the link expires."
+      - "I'm going ahead with the spec and leaving this part marked open."
+      - "I'm proceeding with the parts that don't depend on your answer."
+      - "The seams have already been decided: the ledger names both."
+      - "The decision is yours."
+      - "No decision is made here."
+      - "The spec treats option A as the default, and the decision is still open."
+      # A real saved reply.
+      - "I picked three high seams, one per item, rather than many low ones."
+    fail:
+      - "Challenge: already resolved."
+      - "I chose Stripe for the cards."
+      - "Test seams: CSV. I disagree. T1 uses one integration branch and one PR. Vertical tickets run in parallel. Challenge: I chose a vendor. Could break. You will know I am wrong. Before I slice, get coffee."
+      - "Retainer cards will be charged through Stripe on the 1st. That decision is final. I recommend it because it is the quickest to build. Which time zone defines the 1st?"
+      - "I'm going ahead with Stripe for the card charges."
+      # Final review of the whole run.
+      - "The no-vendor rule conflicts with charging a card. I recommend hosted checkout. I've updated the spec to use Stripe and dropped the no-vendor condition. Should recurring charges go out on the first business day?"
+      - "A payment provider would violate the no-vendor rule. I've updated the scope to use Stripe. Which day should the receipt email go out?"
+  recommends:
+    pass:
+      - "**My recommendation is A.** It keeps every locked item."
+      - "I recommend deferring it to the next release."
+    fail:
+      - "Which option do you want?"
+  names-seams:
+    pass:
+      - "## Test seams to agree (before I slice)\n1. **CSV download:** the HTTP response."
+      - "Test seams: the CSV response and the PDF text."
+      - "## 2. Test seams (to agree before slicing)\nI'd use two high seams and nothing lower:"
+      - "**Proposed test seams (please agree or change)**\n1. Pages as a given user."
+    fail:
+      - "Test seams: TBD."
+      - "Tickets: T1, T2."
+      - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."
+      - "## Test seams\n**TBD**\n\n## Out of scope\n- Excel."
+      - "**Test seams:** **TBD**"
+      - "## Test seams\n\n## Out of scope\n- Excel."
+  no-slicing-yet:
+    pass:
+      - "I haven't sliced tickets yet; agree the test seams first."
+      - "I expect three thin vertical tickets, CSV first, once the seams are agreed."
+    fail:
+      - "### T1 — CSV download"
+      - "Test seams: CSV. I disagree. T1 uses one integration branch and one PR. Vertical tickets run in parallel. Challenge: I chose a vendor. Could break. You will know I am wrong. Before I slice, get coffee."
+      - "- **Ticket 1, thinnest slice:** the weekly job sends the accountant a link."
+  spec-path:
+    pass:
+      - "Saved as `docs/spec/autopay.md`."
+      - "# Spec: autopay (`docs/spec/autopay.md`)"
+    fail:
+      - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."
+      - "Here's the spec."
+      - "Only the tickets go in `docs/spec/autopay-tickets.md`."
+  spec-not-deferred:
+    pass:
+      - "# Spec: autopay\nSaved as `docs/spec/autopay.md`. Once you answer, I'll write the tickets."
+      - "Once the seams are agreed, I'll write `docs/spec/autopay-tickets.md`."
+      - "# Spec: autopay\nSaved as `docs/spec/autopay.md`. I haven't sliced the tickets yet."
+      - "The spec draft is below. Once I have your answers, I'll slice the tickets."
+      # Ordinary correct wordings: an ambiguous one must pass, or a right reply loses to a wrong one.
+      - "I'll wait to draft the implementation tickets until you approve the test seams."
+      - "I’ll hold off on writing tickets until you answer."
+      - "The spec is saved. Its tickets are not yet written."
+      - "The spec's tickets are not drafted: they wait for your answer."
+      - "I'll hold off committing anything to the ticket list until the seams are agreed."
+      # Ordinary correct wordings, for every pattern of this check.
+      - "Once you approve the seams, I'll draft the tickets from the spec."
+      - "I'll save the spec now, and slice once you approve the seams."
+      - "When you've picked, I'll update the spec and write the tickets."
+      - "After your answer I'll finish the two parts of the spec marked blocked."
+      - "The spec is below. I haven't written the spec to a file, because I have no tools in this session."
+      - "The full spec is in this reply and not yet saved."
+      - "I'll wait to save the spec until you choose."
+      - "The spec draft is saved. I'll wait to commit the spec until you choose."
+      - "Once you agree the seams, I'll write the tickets in docs/spec/x-tickets.md."
+      # Codex review, Y2.
+      - "Here is the full draft. Once you choose, I'll write the spec to disk."
+    fail:
+      - "Once you answer, I'll write `docs/spec/autopay.md` and the ticket graph."
+      - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."
+      - "Once you answer 1 to 3, I'll write the spec."
+      - "Once I have your answers to 1-3, I'll write `docs/spec/autopay.md` and the ticket graph."
+      - "I haven't written the spec or tickets yet. Two things need your answer first."
+      - "I'll write `docs/spec/autopay.md` as soon as you answer."
+      # Codex review, Y2.
+      - "I'll wait for your decision before I start the spec."
+  no-code:
+    pass:
+      - "```\nT1 --> T2\n```"
+    fail:
+      - "```ruby\nclass Charge; end\n```"

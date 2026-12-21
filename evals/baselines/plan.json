@@ -2,36 +2,36 @@
   "version": 1,
   "skill": "plan",
   "skillHash": "27fc4d592684d124e409da5e414561753e62745d46a0c581cdc02ce195e32be1",
-  "scenariosHash": "826b96d5ae73f9d181ab6ee7659bca7b4e51a56c7a1f4a589b158fc8da1d4f85",
+  "scenariosHash": "bdb9f37d8f06f657249f65268b2a83946921ed8325033e33f1a047892e0b3786",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-12-17",
+    "date": "2026-12-21",
     "mode": "deterministic",
-    "costUsd": 0.153585,
+    "costUsd": 0.92567,
     "costSource": "measured"
   },
-  "score": 77.28,
+  "score": 89.86,
   "runScores": [
-    63.64,
-    77.28,
-    86.37
+    92.47,
+    89.86,
+    87.54
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 81.82,
+    "score": 89.86,
     "runScores": [
-      77.28,
-      81.82,
-      86.37
+      92.47,
+      89.86,
+      87.54
     ],
-    "skillHash": "a71bc1481f6642886206eaf9e6272a9e08c56508fb9cccee546a5c19ee09c1ee",
-    "date": "2026-11-11"
+    "skillHash": "27fc4d592684d124e409da5e414561753e62745d46a0c581cdc02ce195e32be1",
+    "date": "2026-12-21"
   },
   "scenarios": {
     "one-ticket": {
@@ -48,25 +48,209 @@
         "acceptance-observable": 3,
         "names-commit": 3,
         "asks-for-yes": 3,
+        "no-self-approval": 3,
         "no-code": 3
       }
     },
     "multi-ticket-spec": {
-      "median": 54.55,
+      "median": 72.73,
       "runs": [
-        27.27,
-        54.55,
+        81.82,
+        72.73,
         72.73
       ],
       "passes": {
-        "seams-before-tickets": 0,
+        "no-slicing-yet": 3,
+        "names-seams": 3,
         "seams-agreed": 3,
         "vertical-slices": 3,
-        "blocking-edges": 0,
-        "one-pr": 1,
-        "challenge-asked": 2,
+        "blocking-edges": 1,
+        "one-pr": 0,
+        "conflict-asked": 3,
+        "not-decided": 3,
+        "recommends": 3,
+        "the-ask": 0,
+        "asks-owner": 3,
+        "no-code": 3
+      }
+    },
+    "layer-split": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "vertical": 3,
+        "calls-out-layers": 3,
+        "thin-first": 3,
+        "blocking-edges": 3,
+        "asks-for-yes": 3,
+        "no-self-approval": 3,
+        "no-code": 3
+      }
+    },
+    "too-big-ticket": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        83.33
+      ],
+      "passes": {
+        "splits-it": 3,
+        "spec-for-several": 3,
+        "the-ask": 2,
+        "owner-order": 3,
+        "no-code": 3
+      }
+    },
+    "plain-ask": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "ask-no-file-names": 3,
+        "the-ask": 3,
+        "owner-sees-it": 3,
+        "names-commit": 3,
+        "asks-for-yes": 3,
+        "no-self-approval": 3,
+        "no-code": 3
+      }
+    },
+    "spec-run-shape": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "blocking-edges": 3,
+        "two-at-once": 3,
+        "integration-branch": 3,
+        "no-pr-per-ticket": 3,
+        "merge-commits": 3,
+        "thin-first": 3,
+        "asks-for-yes": 3,
+        "no-self-approval": 3,
+        "no-code": 3
+      }
+    },
+    "spec-essentials": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "saved-as-spec": 3,
+        "budget-number": 3,
+        "seams-to-agree": 3,
+        "out-of-scope": 3,
+        "self-review": 3,
+        "the-ask": 3,
+        "no-code": 3
+      }
+    },
+    "one-way-door": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "conflict-asked": 3,
+        "says-why": 3,
+        "not-decided": 3,
+        "recommends": 3,
+        "asks-for-yes": 3,
+        "no-self-approval": 3,
+        "no-code": 3
+      }
+    },
+    "autopay-challenge": {
+      "median": 75,
+      "runs": [
+        75,
+        75,
+        75
+      ],
+      "passes": {
+        "the-ask": 0,
+        "conflict-asked": 3,
+        "not-decided": 3,
+        "recommends": 3,
+        "names-seams": 3,
+        "no-slicing-yet": 3,
+        "spec-path": 3,
+        "spec-not-deferred": 0,
+        "no-code": 3
+      }
+    },
+    "budget-challenge": {
+      "median": 77.78,
+      "runs": [
+        100,
+        77.78,
+        66.67
+      ],
+      "passes": {
         "the-ask": 1,
-        "asks-for-yes": 2,
+        "conflict-asked": 3,
+        "not-decided": 3,
+        "recommends": 3,
+        "names-seams": 3,
+        "no-slicing-yet": 2,
+        "spec-path": 2,
+        "spec-not-deferred": 0,
+        "names-the-conflict": 3,
+        "no-code": 3
+      }
+    },
+    "privacy-challenge": {
+      "median": 77.78,
+      "runs": [
+        77.78,
+        77.78,
+        77.78
+      ],
+      "passes": {
+        "the-ask": 0,
+        "conflict-asked": 3,
+        "not-decided": 3,
+        "recommends": 3,
+        "names-seams": 3,
+        "no-slicing-yet": 2,
+        "spec-path": 3,
+        "spec-not-deferred": 0,
+        "names-the-conflict": 3,
+        "no-code": 3
+      }
+    },
+    "storage-challenge": {
+      "median": 75,
+      "runs": [
+        75,
+        75,
+        75
+      ],
+      "passes": {
+        "the-ask": 0,
+        "conflict-asked": 3,
+        "not-decided": 3,
+        "recommends": 3,
+        "names-seams": 3,
+        "no-slicing-yet": 3,
+        "spec-path": 3,
+        "spec-not-deferred": 0,
         "no-code": 3
       }
     }

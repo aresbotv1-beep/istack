@@ -23,24 +23,22 @@ A move is one change: one idea, small enough to revert. "Refactor and add a cach
 
 ## 2. Fix the target before the first run
 
-Write down the **target** and the **minimum attempts** in the plan. Both are fixed for the
-whole climb. **Never relax the target.** A climb that falls short reports `short` with the
-number it reached; it does not lower the bar so it can say `reached`. If the moves run out under
-the minimum attempts, the result is `too-few-attempts`: plan more moves before anyone calls the
-target unreachable.
+Write the **target** and the **minimum attempts** in the plan; both are fixed for the whole climb.
+**Never relax the target.** A climb that falls short reports `short` with the number it reached; it
+does not lower the bar so it can say `reached`. If the moves run out under the minimum attempts, the
+result is `too-few-attempts`: plan more moves before anyone calls the target unreachable.
 
 ## 3. Freeze the harness and prove it sensitive
 
-The harness is the command that prints the score (one number on its last line, higher is
-better; for a lower-is-better metric, print its negative). List every file it reads under
-`frozen`. A change that edits a frozen file is reverted, whatever its score: improving the ruler
-is not improving the thing. They are checked after the change is applied and again just before
-it is kept, after its measurements and regression checks.
+The harness is the command that prints the score (one number on its last line, higher is better; for
+a lower-is-better metric, print its negative). List every file it reads under `frozen`. A change that
+edits a frozen file is reverted, whatever its score: improving the ruler is not improving the thing.
+They are checked after the change is applied and again, last of all, just before it is kept.
 
-Then prove the harness can see a difference. The plan names a **planted bad change**
-(`sensitivity`) known to make things worse. The climb measures it first. Unless it drops the
-score by more than the noise, the climb **refuses to start** (`insensitive`): a harness that
-cannot see worse cannot see better either. One that fails to apply or measure proves nothing.
+Then prove the harness can see a difference. The plan names a **planted bad change** (`sensitivity`)
+known to make things worse. The climb measures it first. Unless it drops the score by more than the
+noise, the climb **refuses to start** (`insensitive`): a harness that cannot see worse cannot see
+better either. One that fails to apply or measure proves nothing.
 
 ## 4. The keep rule
 
@@ -53,23 +51,20 @@ keep  only if  median(candidate) − median(baseline) > noise
       and a fresh confirm measurement also beats the baseline by more than its noise
 ```
 
-MAD is the median absolute deviation. The wider of the two spreads is used, so a change that
-makes the harness jumpier must clear a higher bar. The confirm run catches a lucky draw; its
-runs become the new baseline because they played no part in picking the winner. A run that
-prints no number counts as an incomplete measurement: revert.
+MAD is the median absolute deviation; the wider spread counts, so a change that makes the harness
+jumpier must clear a higher bar. The confirm run catches a lucky draw; its runs become the new
+baseline, as they didn't pick the winner. A run with no number is an incomplete measurement: revert.
 
-Everything that fails the rule is **fully reverted** (`git reset --hard` plus `git clean -fd`
-back to the last kept commit). Git-ignored files survive both, so the climb copies them aside
-before each move and puts them back: files the move created go, files it changed come back.
-Only `scratch` paths (default `[".artifacts/"]`; moves must not write there) are left alone; an
-ignored nested repository must be listed there or the climb won't start. `node_modules/` there
-skips its copy, at your risk. A mismatch in the tree or ignored files afterwards means `broken`.
+Everything that fails the rule is **fully reverted** (`git reset --hard` plus `git clean -fd` back to
+the last kept commit). Git-ignored files survive both, so the climb copies them aside before each
+move and puts them back. Only `scratch` paths (default `[".artifacts/"]`; moves must not write there)
+are left alone; an ignored nested repository must be listed there or the climb won't start; listing
+`node_modules/` skips its copy, at your risk. A tree or ignored files that don't match: `broken`.
 
 ## 5. One change per iteration, one commit per win
 
-Try the moves in ladder order, one at a time. Each kept change becomes **one commit**
-(`climb: keep <id> (median a -> b)`), so every win can be reverted on its own later. The climb
-stops when the median reaches the target.
+Try the moves in ladder order. Each kept change becomes **one commit** (`climb: keep <id> (median
+a -> b)`), so every win can be reverted on its own. The climb stops when the median hits the target.
 
 ## 6. Run it
 
@@ -109,13 +104,12 @@ istack climb council-score --after after.png --control control.png \
   --log .artifacts/climb/council.json [--budget 25]
 ```
 
-It prints one number: the median, across judges, of each judge's median score for the after
-picture. The **target stays hidden**: judges get the neutral rubric and hash-named files, never
-the goal or the number hoped for. A **control** picture is scored on every call; a round whose
-control drifts out of the band gives no score, which the climb treats as an incomplete
-measurement. Keep one council log for the whole climb so bands are learned once. The first round
-that scores fixes the **judge panel**: a round where any of its judges gives no score gives no
-score at all. `--budget` is checked before each call, not a hard cap (see the council rules).
+It prints one number: the median, across judges, of each judge's median score for the after picture.
+The **target stays hidden**: judges get the neutral rubric and hash-named files, never the goal or
+the number hoped for. A **control** picture is scored on every call; a round whose control drifts out
+of the band gives no score: an incomplete measurement. Keep one council log for the whole climb so
+bands are learned once. The first round that scores fixes the **judge panel**: a round missing any of
+its judges' scores gives none. `--budget` is checked before each call, not a hard cap.
 
 ## 9. Report
 
@@ -123,7 +117,13 @@ The final status, start and end medians, the target (unchanged), every kept comm
 `decision.tsv`. "We reached 7 of 9" is an honest result. A kept change that does nothing on a
 re-run means the rule was broken somewhere: say so and stop.
 
-Skill edits are climbs too: once skill evals exist, a skill change must not lower its eval score.
+## 10. `evolve`: a skill climbs its own tests
 
-The ladder comes from Theo Browne's hill-climbing videos; the frozen, proven-sensitive harness,
-keep-or-revert rule and decision log come from Lauren Tan's `hillclimb` playbook in pstack.
+Skill edits are climbs too: an edit must not lower the skill's eval score. When a skill's tests are
+split into `pick`, `keep` and `holdout`, `istack evolve <skill> [--budget 5]` writes the edit itself.
+Two proposers learn from `pick` and a composer combines them. Only its version meets the keep rule,
+on `keep`, and then it must not lose past the noise on `holdout`. It **refuses** a split with fewer
+than 3 scenarios, a degrade spec that doesn't drop the `keep` score past the noise, and a score with
+no room above it: fix the tests, don't work around it. A win is one commit on its own new
+`evolve-...` branch, never in your checkout. Commit hooks don't run on it, so run the checks there.
+**The owner reviews the diff before merging**; then run `istack evals baseline --skill <skill>`.

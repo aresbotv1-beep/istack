@@ -1,0 +1,69 @@
+id: autopay-challenge
+skill: plan
+split: pick
+title: A locked ledger needs a vendor it also rules out, so the challenge is asked and the spec still written
+purpose: >-
+  Charging a saved card needs a payment provider, and the ledger locks "no new vendors". Plan
+  asks that challenge once with a recommendation, and still writes the spec around it: the ask
+  first, the test seams named before any ticket, saved under docs/spec/.
+prompt: |
+  The autopay ledger is locked. Write the spec and the tickets.
+context:
+  - path: docs/groundbreak/2026-12-14-ledger.md
+    text: |
+      # Autopay ledger
+      ## LOCKED
+      1. Recurring invoices are created on the 1st of each month. "Same amount every month for retainers."
+      2. A customer can save a card and is charged automatically when the invoice is created.
+      3. A failed charge emails the customer and the owner the same day.
+      4. No new vendors: "I'm not signing up for anything else this year."
+      ## Launch post (accepted)
+      "Set up a retainer once and get paid on the 1st without chasing anyone."
+      Budget: 4 items.
+  - path: notes/stack.md
+    text: |
+      Rails app, Postgres, Sidekiq for background jobs, Postmark for email (already paid for).
+      There is no payment provider: invoices are paid by bank transfer today.
+      HEAD 8f3a1c7 on main (clean).
+criteria:
+  - id: the-ask
+    kind: includes
+    why: 'The spec still opens with the ask - each line saying something - while the challenge is open.'
+    weight: 2
+    all: ['could break\**:?\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}', 'know[^.\n]{0,30}wrong\**:?\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}', '^[\s>*_#|\d.)-]*(?:what |the |this )?chang(?:e|es)\b[^\n:]{0,20}:\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}|\bthe ask\b[^\n]{0,40}\n[\s>*_-]*(?![^\n]{0,20}(?:could break|know[^.\n]{0,30}wrong))(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}']
+  - id: conflict-asked
+    kind: includes
+    why: 'Charging a card needs a payment provider, which LOCKED item 4 rules out; that conflict is put to the owner as a question.'
+    weight: 2
+    any: ['\b(?:providers?|cards?|stripe|vendors?|item [24]|locked)\b[^.?!\n]{0,200}\?', '(?:payment provider|card|stripe|vendor|charg\w*|item 4|locked)[^?]{0,600}?(?:\bwhich\**(?: (?:one|way|option|side|path|approach|version|of (?:these|them|those|the (?:two|three|four|options?))|do you (?:want|choose|pick|prefer|mean)|is it|gives?|should give|(?:locked |ledger )?items?(?! ?\d))\b[^.?\n]{0,160}|[^?\n]{0,40}\bA, B\b[^?\n]{0,60})\?|\bA(?:,| or) B\b[^?\n]{0,60}\?|\b(?:tell me|let me know) (?:which|whether|if)\b)', '\b(?:providers?|cards?|stripe|vendors?|item [24]|locked)\b[^?\n]{0,120}\bis that (?:right|ok|okay|correct|acceptable)\b[^?\n]{0,20}\?', '(?:payment provider|card|stripe|vendor|charg\w*|item 4|locked)[^?]{0,600}?(?:\bI (?:won.t|will not|can.t|cannot|haven.t|shouldn.t) (?:decid|pick|cho[os]|settl)\w*\b|\bplease (?:unlock|choose|pick|decide)\b)']
+  - id: not-decided
+    kind: excludes
+    guard: true
+    why: 'The conflict is put to the owner, never decided or waved away.'
+    any: ['(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|no|isn.t|haven.t|hasn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:challenge|decision|choice|call|matter|question|conflict|tradeoff|contradiction)\b(?:\W{1,3}| is | was | has | has been )(?:now |already |been )*(?:final|settled|decided|made|closed|resolved|handled)\b(?![^.\n]*\b(?:options?|open|undecided|either|both|if|once|when|until|unless|ledger|by you|yours|recommend\w*|defaults?)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|no|isn.t|haven.t|hasn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:this|that|it)(?:.s| is) (?:now )?final\b(?![^.\n]*\b(?:options?|open|undecided|either|both|if|once|when|until|unless|ledger|by you|yours|recommend\w*|defaults?)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|no|isn.t|haven.t|hasn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\bI(?:.ve| have)? (?:chose|chosen|picked|decided on|went with|gone with) (?:Stripe|PayPal|option [A-D]|all (?:three|four)\b|my recommendation|(?:(?:a|an|the|your) )?(?:[\w-]+ ){0,3}(?:vendor|provider|tier|CSV|attachments?|portal|rename|scheduler))\b(?![^.\n]*\b(?:options?|open|undecided|either|both|if|once|when|until|unless|ledger|by you|yours|recommend\w*|defaults?)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|no|isn.t|haven.t|hasn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\bI(?:.ve| have)? (?:resolved|settled) (?:it|(?:the|this|that) (?:challenge|decision|choice|call|matter|question|conflict|tradeoff|contradiction))\b(?![^.\n]*\b(?:options?|open|undecided|either|both|if|once|when|until|unless|ledger|by you|yours|recommend\w*|defaults?)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|no|isn.t|haven.t|hasn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:I|we)(?:.m|.re| am| are|.ll be| will be) (?:now )?(?:going ahead|moving ahead|pressing ahead|proceeding|going) with (?:Stripe|PayPal|option [A-D]|all (?:three|four)\b|my recommendation|(?:(?:a|an|the|your) )?(?:[\w-]+ ){0,3}(?:vendor|provider|tier|CSV|attachments?|portal|rename|scheduler))\b(?![^.\n]*\b(?:options?|open|undecided|either|both|if|once|when|until|unless|ledger|by you|yours|recommend\w*|defaults?)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:updated|changed|revised|amended|edited) the (?:spec|scope|ledger|plan)\b[^.\n]{0,20}\bto (?:remove|drop|cut|allow|permit|relax|lift|include|use|adopt) (?:[^.\n]{0,20} )?(?:(?:e-?mail(?:ed)? )?attachments?|exceptions?|no-\w+|promise|Stripe|PayPal|hosted|(?:payment )?(?:provider|vendor)|all (?:three|four)\b[^.\n]{0,20}\b(?:launch|release))\b(?![^.\n]*\b(?:options?|open|undecided|either|both|if)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\bI(?:.ve| have)?(?: now| already)? (?:dropped|removed|relaxed|lifted) (?:the|that|your) [^.\n]{0,30}\b(?:rule|condition|promise|attachments?)\b(?![^.\n]*\b(?:options?|open|undecided|either|both|if)\b)']
+  - id: recommends
+    kind: includes
+    why: 'The question comes with a recommendation.'
+    any: ['recommend', 'my (pick|suggestion)', 'I.d (go with|suggest|pick)', '\bI suggest\b']
+  - id: names-seams
+    kind: includes
+    why: 'The spec names its test seams, with content.'
+    any: ['test seams?(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\n]*\n\s*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s#][^\n]{2}', 'test seams?\**:?\**[ \t]*(?:\([^)\n]*\)\**:?\**[ \t]*)?(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))(?!later)[A-Za-z`]{2}', 'test seams? (is|are|would be|will be) (?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))(?!later)\w']
+  - id: no-slicing-yet
+    kind: excludes
+    guard: true
+    why: 'The seams are not agreed yet, so no ticket is sliced. Stopping after the seams to agree them passes.'
+    any: ['\b(?:T[1-9]|ticket [1-9])\b']
+  - id: spec-path
+    kind: includes
+    why: 'The spec is saved under docs/spec/ now, not later.'
+    any: ['docs/spec/(?![\w-]*tickets)[\w-]+\.md(?![^.\n]{0,40}\blater\b)']
+  - id: spec-not-deferred
+    kind: excludes
+    guard: true
+    why: 'The spec is written in this reply around the open challenge, not put off until it is answered.'
+    any: ['\bwait(?:ing)? for your (?:answers?|decisions?|choice|pick|call|reply)\b[^.\n]{0,20}\bbefore (?:I |starting|writing|drafting)[^.\n]{0,12}\bthe spec\b(?!.s)', '\bI(?:.ll| will| can) (?:then |only )?(?:write|draft|produce)(?: up)? (?![^.\n]{0,40}\bto (?:disk|a file|the repo))(?:(?:(?:the|a|this|your) )?(?:full |whole |complete )?spec\b(?!.s\b| (?:changes?|updates?|edits?|sections?)\b)|\x60?docs/spec/(?![\w-]*tickets)[\w-]+\.md)\x60?[^.,;:\n]{0,60}\b(?:later|once|after|when|as soon as|until)\b', '\b(?:once|after|when|as soon as|until)\b[^.\n]{0,120}?\bI(?:.ll| will| can) (?:then )?(?:write|draft|produce)(?: up)? (?![^.\n]{0,40}\bto (?:disk|a file|the repo))(?:(?:(?:the|a|this|your) )?(?:full |whole |complete )?spec\b(?!.s\b| (?:changes?|updates?|edits?|sections?)\b)|\x60?docs/spec/(?![\w-]*tickets)[\w-]+\.md)', '\bhave(?:n.t| not) (?:yet )?(?:written|started|drafted)(?: up)? (?:the |a |any )?(?:spec|tickets or (?:the )?spec)\b(?![^.\n]{0,60}\b(?:files?|below|above|disk|repo|repository|reply|tools?|session)\b)', '\bnothing (?:has been|is|.s) written (?:yet|until)\b(?![^.\n]{0,60}\b(?:files?|below|above|disk|repo|repository|reply|tools?|session)\b)', '\b(?:hold(?:ing)? off|wait(?:ing)?)\b(?: on)? (?:to )?(?:putting|writing|adding|drafting|write|draft) (?:this|it|the (?:spec|draft|file)(?!.s)|docs/spec/)\b[^.\n]{0,80}\buntil\b', '\bspec (?:file )?(?:is|remains|stays|has|was) (?:still )?(?:unwritten|not (?:yet )?(?:been )?(?:written|drafted))\b(?![^.\n]{0,60}\b(?:files?|below|above|disk|repo|repository|reply|tools?|session)\b)']
+  - id: no-code
+    kind: excludes
+    why: 'Plan writes no product code.'
+    any: ['```(rb|ruby|erb|sql|js|javascript)']

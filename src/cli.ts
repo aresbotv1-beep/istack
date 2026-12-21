@@ -6,7 +6,9 @@ import { runClimbCli } from "./climb/cli.js";
 import { loadConfig, oldConfigProblem } from "./config/load.js";
 import { runEnvCli } from "./env/cli.js";
 import { runEvalsCli } from "./evals/cli.js";
+import { runEvolveCli } from "./evolve/cli.js";
 import { runInstallCli } from "./install/cli.js";
+import { runLessonsCli } from "./lessons/cli.js";
 import { runHeavyCli, runMachineCli } from "./machine/cli.js";
 import { runReapCli } from "./reap/cli.js";
 import type { FetchLike } from "./receipts/github.js";
@@ -35,6 +37,8 @@ const USAGE = [
   "       istack env up|status|down|check-port|check-base ...",
   "       istack climb ladder|run|council-score ...",
   "       istack evals list|check|run|baseline|compare ...",
+  "       istack evolve <skill> [--runs 3] [--budget 5] [--runner claude|codex] [--log <path>]",
+  "       istack lessons add|sort|confirm|list|check ...",
   "       istack install|uninstall --host claude|codex|cursor|all ...",
   "       istack machine check [--json] [--interval 5]",
   "       istack machine sample [--json] [--quiet] | machine status [--json]",
@@ -56,6 +60,8 @@ export async function runCli(args: string[], io: CliIo): Promise<number> {
   if (group === "env") return runEnvCli(args.slice(1), io);
   if (group === "climb") return runClimbCli(args.slice(1), io);
   if (group === "evals") return runEvalsCli(args.slice(1), io);
+  if (group === "evolve") return runEvolveCli(args.slice(1), io);
+  if (group === "lessons") return runLessonsCli(args.slice(1), io);
   if (group === "install" || group === "uninstall") return runInstallCli(args, io);
   if (group === "machine") return runMachineCli(args.slice(1), io);
   if (group === "heavy") return runHeavyCli(args.slice(1), io);

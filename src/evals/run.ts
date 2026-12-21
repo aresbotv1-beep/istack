@@ -3,8 +3,8 @@ import type { Judge } from "../council/run.js";
 import type { CouncilLog } from "../council/schema.js";
 import { median } from "../council/stats.js";
 import { type AgentReply, type AgentRunner, buildRequest } from "./agents.js";
-import type { ScenarioSet } from "./scenarios.js";
-import type { Baseline } from "./schema.js";
+import { type ScenarioSet, splitHash } from "./scenarios.js";
+import { type Baseline, isGuard, type Split } from "./schema.js";
 import { type CriterionResult, scoreCriterion } from "./score.js";
 import type { SkillText } from "./skill.js";
 import { scoreTaste } from "./taste.js";
@@ -13,6 +13,7 @@ import { scoreTaste } from "./taste.js";
  * The scoring rule, in one place:
  *
  *   criterion  deterministic: 1 pass, 0 fail · taste: council score / 10 (only with --taste)
+ *   guard      no part of any score; failing one in a larger share of replies is a regression too
  *   scenario   100 × Σ(weight × criterion) / Σ weight            (one run)
  *   run        mean of the scenario scores in that run
  *   skill      median of the run scores
@@ -60,6 +61,8 @@ export interface ScenarioOutcome {
   runs: number[];
   median?: number;
   passes: Record<string, number>;
+  /** The ids that are guards, when there are any. */
+  guards?: string[];
 }
 
 export interface EvalResult {
@@ -87,7 +90,13 @@ export async function runSkillEvals(input: EvalInput): Promise<EvalResult> {
   const { skill, scenarios, runner } = input;
   const transcript: TranscriptEntry[] = [];
   const outcomes: Record<string, ScenarioOutcome> = Object.fromEntries(
-    scenarios.scenarios.map((s) => [s.id, { runs: [], passes: {} }]),
+    scenarios.scenarios.map((s) => {
+      const checks = s.criteria.filter((c) => c.kind !== "taste");
+      const guards = checks.filter(isGuard).map((c) => c.id);
+      // Every id starts at 0, so none can be read off the object's own prototype ("constructor").
+      const passes = Object.fromEntries(checks.map((c) => [c.id, 0]));
+      return [s.id, { runs: [], passes, ...(guards.length > 0 ? { guards } : {}) }];
+    }),
   );
   const runScores: number[] = [];
   const models = new Set<string>();
@@ -178,15 +187,14 @@ export async function runSkillEvals(input: EvalInput): Promise<EvalResult> {
           continue;
         }
         const result = scoreCriterion(criterion, reply.text);
-        entry.criteria.push({ ...result, weight: criterion.weight });
+        const weight = isGuard(criterion) ? 0 : criterion.weight;
+        entry.criteria.push({ ...result, weight });
         if (result.pass) {
-          const outcome = outcomes[scenario.id] as ScenarioOutcome;
-          outcome.passes[criterion.id] = (outcome.passes[criterion.id] ?? 0) + 1;
-          total += criterion.weight;
-        } else {
-          (outcomes[scenario.id] as ScenarioOutcome).passes[criterion.id] ??= 0;
+          const { passes } = outcomes[scenario.id] as ScenarioOutcome;
+          passes[criterion.id] = (passes[criterion.id] as number) + 1;
+          total += weight;
         }
-        weights += criterion.weight;
+        weights += weight;
       }
       if (stop) {
         transcript.push(entry);
@@ -291,6 +299,95 @@ export function toBaseline(
   };
 }
 
+/**
+ * Per-run scores of the scenarios `ids` alone: run i scores the mean of those scenarios' scores in
+ * run i, exactly what `run --split` computes from the same replies. Throws when a scenario is
+ * missing or has a different number of runs.
+ */
+function splitRunScores(
+  skill: string,
+  scenarios: Record<string, { runs: number[] }>,
+  runs: number,
+  ids: string[],
+): number[] {
+  const picked = ids.map((id) => {
+    const s = scenarios[id];
+    if (!s) throw new Error(`the ${skill} results have no scenario ${id}`);
+    if (s.runs.length !== runs)
+      throw new Error(`the ${skill} results have ${s.runs.length} runs of ${id}`);
+    return s;
+  });
+  return Array.from({ length: runs }, (_, run) =>
+    round(picked.reduce((sum, s) => sum + (s.runs[run] as number), 0) / picked.length),
+  );
+}
+
+/**
+ * One split of a whole-skill baseline, as if only `ids` (that split's scenarios) had been run. A
+ * split needs no baseline file of its own. The best is dropped: it was recorded for the whole set.
+ */
+export function splitBaseline(baseline: Baseline, split: Split, ids: string[]): Baseline {
+  const runScores = splitRunScores(
+    baseline.skill,
+    baseline.scenarios,
+    baseline.runScores.length,
+    ids,
+  );
+  const { best: _best, ...rest } = baseline;
+  return {
+    ...rest,
+    scenariosHash: splitHash(baseline.scenariosHash, split),
+    score: median(runScores),
+    runScores,
+    scenarios: Object.fromEntries(
+      ids.map((id) => [id, baseline.scenarios[id] as Baseline["scenarios"][string]]),
+    ),
+  };
+}
+
+/** One split of a complete whole-skill result, as if only `ids` had been run (`compare --from`). */
+export function splitResult(result: EvalResult, split: Split, ids: string[]): EvalResult {
+  if (result.status !== "complete")
+    throw new Error(`the saved ${result.skill} run is ${result.status}: ${result.reason}`);
+  const runScores = splitRunScores(result.skill, result.scenarios, result.runScores.length, ids);
+  const keep = new Set(ids);
+  return {
+    ...result,
+    reason: `${result.reason}, ${split} split (${ids.length} scenarios)`,
+    scenariosHash: splitHash(result.scenariosHash, split),
+    runScores,
+    score: median(runScores),
+    scenarios: Object.fromEntries(ids.map((id) => [id, result.scenarios[id] as ScenarioOutcome])),
+    transcript: result.transcript.filter((t) => keep.has(t.scenario)),
+  };
+}
+
+/**
+ * The guards `now` fails in a larger share of replies than `was`, over the same scenarios: one plain
+ * line each, none when it holds. Guards are counted one by one, so failing one less buys nothing.
+ */
+export function worseGuards(
+  was: { scenarios: Record<string, ScenarioOutcome> },
+  now: { scenarios: Record<string, ScenarioOutcome> },
+): string[] {
+  /** Guard id to the scenarios that have it. */
+  const guards = new Map<string, Set<string>>();
+  for (const [scenario, s] of Object.entries(now.scenarios))
+    for (const id of s.guards ?? []) guards.set(id, (guards.get(id) ?? new Set()).add(scenario));
+  return [...guards].flatMap(([id, where]) => {
+    const count = (scenarios: Record<string, ScenarioOutcome>) => {
+      const of = [...where].map((s) => scenarios[s]).filter((s) => s !== undefined);
+      const replies = of.reduce((n, s) => n + s.runs.length, 0);
+      return { replies, failed: replies - of.reduce((n, s) => n + (s.passes[id] ?? 0), 0) };
+    };
+    const a = count(was.scenarios);
+    const b = count(now.scenarios);
+    return b.failed * a.replies > a.failed * b.replies
+      ? [`${id} failed in ${b.failed} of ${b.replies} replies, against ${a.failed} of ${a.replies}`]
+      : [];
+  });
+}
+
 export interface Comparison {
   comparable: boolean;
   /** Why the two cannot be compared, when they cannot. */
@@ -303,10 +400,17 @@ export interface Comparison {
   best?: number;
   /** Below that best by more than its noise: a drop that came in small steps. */
   belowBest?: boolean;
+  /** The guards the run fails more often than the baseline did (see `worseGuards`). */
+  guards: string[];
+  /** Below the baseline by more than the noise. */
+  dropped?: boolean;
   regressed: boolean;
 }
 
-/** Does `result` score lower than `baseline` beyond noise? Refuses to compare unlike runs. */
+/**
+ * Does `result` score lower than `baseline` beyond noise, or fail a guard more often? Refuses to
+ * compare unlike runs.
+ */
 export function compareToBaseline(baseline: Baseline, result: EvalResult): Comparison {
   const reasons: string[] = [];
   if (result.status !== "complete" || result.score === undefined)
@@ -333,7 +437,14 @@ export function compareToBaseline(baseline: Baseline, result: EvalResult): Compa
     baseline.noise.k,
   );
   if (reasons.length > 0 || result.score === undefined) {
-    return { comparable: false, reasons, baselineScore: baseline.score, noise, regressed: false };
+    return {
+      comparable: false,
+      reasons,
+      baselineScore: baseline.score,
+      noise,
+      guards: [],
+      regressed: false,
+    };
   }
   const delta = round(result.score - baseline.score);
   const best = baseline.best;
@@ -341,6 +452,8 @@ export function compareToBaseline(baseline: Baseline, result: EvalResult): Compa
     ? noiseOf(best.runScores, result.runScores, baseline.noise.floor, baseline.noise.k)
     : 0;
   const belowBest = best ? result.score - best.score < -bestNoise : false;
+  const guards = worseGuards(baseline, result);
+  const dropped = delta < -noise;
   return {
     comparable: true,
     reasons,
@@ -349,7 +462,9 @@ export function compareToBaseline(baseline: Baseline, result: EvalResult): Compa
     delta,
     noise: round(noise),
     ...(best ? { best: best.score, belowBest } : {}),
-    regressed: delta < -noise || belowBest,
+    guards,
+    dropped,
+    regressed: dropped || belowBest || guards.length > 0,
   };
 }
 

@@ -79,7 +79,7 @@ export function loadSkillAt(
   const unsupported = entries.find(({ mode }) => mode !== "100644" && mode !== "100755");
   if (unsupported) {
     throw new Error(
-      `cannot read ${unsupported.path} at ${ref}: baseline --at does not follow symlinks or submodules`,
+      `cannot read ${unsupported.path} at ${ref}: a committed skill is read from regular files, not symlinks or submodules`,
     );
   }
   if (!entries.some(({ path }) => path === `${prefix}/SKILL.md`))

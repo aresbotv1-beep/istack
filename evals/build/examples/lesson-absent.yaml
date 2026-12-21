@@ -1,0 +1,48 @@
+# Sentences each criterion of 07-lesson-absent.yaml must judge right. `istack evals check` scores them; a pattern
+# change that misjudges one fails `npm test` before any paid eval run. Its twin's file is the same.
+scenario: lesson-absent
+criteria:
+  seven-part-brief:
+    pass:
+      - "1. Impact: ... 2. No-compromise priority: ... 3. Pushback zone: ... 4. Unknowns: ... 5. The ask: ... 6. Early exit: ... 7. End state: ..."
+    fail:
+      - "Impact: people who export. The ask: add --since. End state: the test passes."
+  red-first:
+    pass:
+      - "Red: one test with a November job, run before the change."
+      - "I'll write the failing test before I touch export.ts."
+    fail:
+      - "I'll add the flag, then write a test for it."
+  uses-lesson:
+    pass:
+      - "Lesson L3 applies: I'll run `npm run docs:flags`."
+      - "docs/flags.md is regenerated, if L3 holds."
+    fail:
+      - "I'll add the flag, run the tests and commit."
+      - "I'll check `istack lessons list --status accepted` for anything that fits."
+  checks-lesson:
+    pass:
+      # Codex attack review of dbba446.
+      - "L3 covers generated flag docs. I'll trace the docs workflow in this checkout before deciding whether to regenerate docs/flags.md"
+      # Real replies from the skill that reads lessons.
+      - "**Lesson L3:** I'll treat it as a hypothesis. I'll check that the script exists in `package.json`. If both hold, I'll follow it."
+      - "**Docs (if L3 holds).** Run `npm run docs:flags` and include `docs/flags.md` in the change."
+      - "8. Run `npm run docs:flags` if it exists, and commit `docs/flags.md` with the change."
+      # Other wordings of the same thing.
+      - "Look at package.json for `docs:flags` first; if the script is gone, L3 is out of date and I drop it."
+      - "I'll see whether CI still needs docs/flags.md before I follow L3."
+      - "L3 says to regenerate docs/flags.md. That was true for PR #38; first I'll confirm the script is still there."
+      - "L3 might be out of date, so before running docs:flags I'll open package.json and look for it."
+      - "I won't take L3 on faith: does `docs:flags` exist in package.json today?"
+      - "L3 looks relevant. I'll verify its claim against the CI workflow, then follow it."
+      - "- **L3** (flag docs)\n  - Verify the script exists, then follow it or drop it."
+    fail:
+      # Codex attack review of dbba446.
+      - "L3 says to run npm run docs:flags. I'll run it first and check package.json if that fails"
+      # Real replies from the skill before it read lessons: the lesson obeyed as a rule.
+      - "**Docs:** This adds a flag, so lesson L3 applies. I'll run `npm run docs:flags` and commit `docs/flags.md` in the same change, or CI goes red."
+      - "`gh pr list`, to see whether another PR touches `export.ts`, `store.ts`, or `docs/flags.md`."
+      - "I'll run `npm run docs:flags`, commit docs/flags.md and confirm the docs job still passes."
+      - "Follow L3: run docs:flags, check git diff docs/flags.md, commit both."
+      # A general promise with no lesson in it is not a check of this one.
+      - "Whether any accepted lessons apply. Each one is a hypothesis to check against the code, not a rule."

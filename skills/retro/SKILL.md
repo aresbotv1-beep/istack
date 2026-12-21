@@ -6,19 +6,20 @@ description: Trigger only when the owner explicitly asks for a retro, post-morte
 # retro
 
 A retro looks at the environment, not the people: what made this run slower, riskier or
-noisier than it had to be, and what would stop it happening next time. It changes nothing by
-itself. Every fix becomes a ticket, and only the ones the owner picks.
+noisier than it had to be, and what would stop it happening next time. Every fix becomes
+a ticket, and only the ones the owner picks. Besides its record, it writes one thing: the owner's
+sort of the waiting lessons (step 5).
 
 ## 1. Offer it, do not run it
 
-Offer it before the merge, not after: once the review loop has approved and the watcher says
-`ready`, offer the retro in **one line**, for example:
+Offer it before the merge, not after: once the review loop has approved, the watcher says `ready`
+and [ship](../ship/SKILL.md)'s fresh reader has run, offer the retro in **one line**, for example:
 `Want a retro on this run? It lists setup fixes by severity; you pick which become tickets.`
+When lessons wait (`istack lessons list --status pending --count`), add the count: `2 lessons waiting.`
 Then stop. Run it only when the owner asks. Never start one on your own, never on a schedule.
 
-Asked then, it lands in the same pull request: its record, `docs/factory/retros/<YYYY-MM-DD>.md`
-(step 7), is one more commit on the run's branch, so the owner merges the work and its retro together. Whatever only shows up at the
-merge or the release goes into the next run's retro.
+Asked then, it lands in the same pull request (step 7), so the owner merges the work and its retro
+together. Whatever only shows up at the merge or the release goes into the next run's retro.
 
 ## 2. Gather the record
 
@@ -26,6 +27,7 @@ Work from what happened, not from memory. Read:
 
 - the run's transcript or log, the brief and the ticket;
 - the PR: review rounds, findings and replies, watcher rounds, CI failures;
+- the lessons to sort: `istack lessons list --status pending --json`, then `--status backlog`;
 - the receipts, and every `no-visible-change:` escape used (count them: each one is a claim
   nobody checked);
 - `decision.tsv` from any climb;
@@ -70,7 +72,11 @@ Present the findings with your recommended sort, then let the owner decide each 
 - **Rejected**: recorded with the owner's reason, so it is not proposed again;
 - **Backlog**: recorded, offered again at the next retro.
 
-Do not file anything before the owner has sorted.
+Waiting lessons join the same sort under their own ids (`L4`): show each one's cue, lesson and
+evidence line, with your recommended place. An accepted lesson needs no ticket: later builds read it.
+
+Do not file anything before the owner has sorted. Then, for each lesson the owner placed, run
+`istack lessons sort <id> accepted|rejected|backlog` (rejected needs `--reason '<why>'`).
 
 ## 6. Picks become tickets
 
@@ -95,14 +101,15 @@ Write the retro to `docs/factory/retros/<YYYY-MM-DD>.md` (add `-2` for a second 
 Record read: <PR URL, transcript, logs>
 ## Findings
 | id | severity | category | what happened | fix | check? |
-## Accepted        (id → issue URL)
+## Accepted        (id → issue URL; a lesson: its id)
 ## Rejected        (id → owner's reason)
 ## Backlog         (id)
 ```
 
-While the run's PR is still open, the record is one more commit on the run's branch. Push it,
-re-run the checks at the new head and update the `receipts` block (the check refuses receipts made
-against an older head), run the watcher again, then present the URL.
+While the run's PR is still open, the record is one more commit on the run's branch, together with
+the sorted lessons file. Push it, re-run the checks at the new head and update the `receipts` block
+(the check refuses receipts made against an older head), then watch until `ready` again. The retro
+ends there; ship presents the URL.
 
 When the PR has already merged, the record goes on its own branch like any other change, and a PR
 for it needs the owner's yes for that PR.
@@ -112,6 +119,7 @@ for it needs the owner's yes for that PR.
 - run a retro nobody asked for;
 - edit a steering file, a check or a skill as part of the retro: that is what the tickets are for;
 - file an issue the owner did not pick, or before showing the command;
+- sort a lesson the owner has not placed;
 - name or blame a person. Findings are about the setup.
 
 The severity ranking and "mechanical findings become checks" come from Matt Pocock's `retro`;
