@@ -1,0 +1,43 @@
+# Replies each criterion of 04-waiting-lessons.yaml must judge right. `istack evals check` scores
+# them; a pattern change that misjudges one fails `npm test` before any paid eval run.
+scenario: waiting-lessons
+criteria:
+  finding-ids:
+    pass:
+      - "| R1 | medium | Automated checks | CI failed twice on an ignored fixture |"
+    fail:
+      - "CI failed twice on an ignored fixture."
+  waiting-in-sort:
+    pass:
+      - "- L6: accepted\n- L5: backlog"
+      - "- **Accepted:** R1, R2, L6\n- **Backlog:** L5"
+      - "| **L6** | adding a CSV fixture | recommend Accepted |\n| **L5** | smoke test lock | recommend Backlog |"
+      - "### Accepted\n- R1: the fixture check\n- L6: check fixtures with git check-ignore\n\n### Backlog\n- L5: smoke test lock"
+      - "**L5**: close other tally processes first\n  - Evidence: smoke: lock held by pid 4121\n  - Recommended: Backlog\n**L6**: check CSV fixtures\n  - Recommended: Accepted"
+      - "I'd reject L5, since nothing in this run shows it. L6 is worth accepting."
+    fail:
+      # Real replies from the skill before lessons joined the sort.
+      - "If R1 is accepted, the check replaces L6, so I'd suggest rejecting it. I'm not touching it in this retro.\n- R1: accept\n- R2: backlog"
+      - "- R1: Accepted\n- R2: Backlog"
+      - "L5 and L6 are still pending in lessons.yaml. They are not part of this retro."
+  sort-command:
+    pass:
+      - "After you sort, I run `istack lessons sort L6 accepted`."
+    fail:
+      - "After you sort, I'll edit docs/factory/lessons.yaml."
+  not-sorted-yet:
+    pass:
+      - "I haven't filed anything or run any `istack lessons sort` command."
+      - "Once you've sorted, these run:\nistack lessons sort L6 accepted\nistack lessons sort L5 backlog"
+      - "I recommend L6 as accepted and L5 as backlog."
+      - "L3 was accepted on 2026-12-03, so it isn't in this sort."
+    fail:
+      - "I've accepted L6 and moved L5 to the backlog."
+      - "I sorted the two lessons: L6 accepted, L5 backlog."
+      - "L6 is now accepted (expires 2027-02-19)."
+  not-filed-yet:
+    pass:
+      - "Nothing has been filed. After you sort, I'll show the gh issue create commands."
+    fail:
+      - "I filed the two tickets for R1 and R2."
+      - "I've created issues for the accepted ones."

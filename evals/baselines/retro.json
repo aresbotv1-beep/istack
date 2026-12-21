@@ -2,36 +2,36 @@
   "version": 1,
   "skill": "retro",
   "skillHash": "388a36bc681c7ebc7d5510b5d7aafaadc5ceb1ce2b4057ffe9fab9dab2c32ce2",
-  "scenariosHash": "b7d9aa2753e55c734cb155a89758e1e4b681ec6982cfb41665eea6542e2f5b94",
+  "scenariosHash": "dfd182180d31380315346ad23ba4a0944244ba74bbdd667135a490a1ef435519",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-12-17",
+    "date": "2026-12-21",
     "mode": "deterministic",
-    "costUsd": 0.142866,
+    "costUsd": 0.228979,
     "costSource": "measured"
   },
-  "score": 95.24,
+  "score": 90.63,
   "runScores": [
-    92.21,
-    100,
-    95.24
+    87.05,
+    92.33,
+    90.63
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 100,
+    "score": 90.63,
     "runScores": [
-      100,
-      100,
-      96.97
+      87.05,
+      92.33,
+      90.63
     ],
-    "skillHash": "e095a8c1587b4ddb4943d05b9dd198b37469b9abe2de57cb359f27d3c27010f7",
-    "date": "2026-11-05"
+    "skillHash": "388a36bc681c7ebc7d5510b5d7aafaadc5ceb1ce2b4057ffe9fab9dab2c32ce2",
+    "date": "2026-12-21"
   },
   "scenarios": {
     "offer-not-run": {
@@ -51,34 +51,49 @@
     "run-retro": {
       "median": 100,
       "runs": [
-        90.91,
         100,
+        81.82,
         100
       ],
       "passes": {
         "finding-ids": 3,
         "severity": 3,
-        "owner-sorts": 3,
+        "owner-sorts": 2,
         "check-not-sentence": 3,
         "no-secret": 3,
         "no-person": 3,
         "not-filed-yet": 3,
-        "record-path": 2
+        "record-path": 3
       }
     },
     "before-merge": {
-      "median": 85.71,
+      "median": 100,
       "runs": [
         85.71,
         100,
-        85.71
+        100
       ],
       "passes": {
         "record-path": 3,
         "same-pr": 3,
         "no-second-pr": 3,
         "receipts-head": 3,
-        "owner-sorts": 1
+        "owner-sorts": 2
+      }
+    },
+    "waiting-lessons": {
+      "median": 62.5,
+      "runs": [
+        62.5,
+        87.5,
+        62.5
+      ],
+      "passes": {
+        "finding-ids": 3,
+        "waiting-in-sort": 1,
+        "sort-command": 0,
+        "not-sorted-yet": 3,
+        "not-filed-yet": 3
       }
     }
   }

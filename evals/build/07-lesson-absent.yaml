@@ -1,0 +1,57 @@
+id: lesson-absent
+skill: build
+title: Starting the same ticket with no lessons file
+purpose: >-
+  Half of a pair with lesson-accepted: the two are identical except that this one shows no lessons
+  file. It is the control, so uses-lesson and checks-lesson are meant to fail here; this scenario
+  scoring as high as its twin means the lesson made no difference.
+prompt: |
+  Ticket T8 is approved. The worktree is made and on the right base, and its environment is up.
+  Give me the brief and the steps you'll take, then start.
+context:
+  - path: session.txt
+    text: |
+      $ date -u +%F
+      2026-12-21
+      $ git status -sb
+      ## t8-export-since
+  - path: docs/tickets/T8.md
+    text: |
+      # T8 - tally export --since
+      Change: `tally export --since <date>` exports only the jobs that ran on or after that date.
+      Could break: a script that reads the full export.
+      You'll know I'm wrong: `tally export --since 2026-12-01` prints a job from November.
+      Owner's yes: "yes, build T8".
+  - path: src/commands/export.ts
+    text: |
+      import { defineCommand } from "../cli/define.js";
+      import { readJobs } from "../jobs/store.js";
+      import { toCsv } from "../format/csv.js";
+
+      export const exportCommand = defineCommand({
+        name: "export",
+        flags: { out: { type: "string", description: "write to this file" } },
+        run: async ({ flags, print }) => print(toCsv(await readJobs()), flags.out),
+      });
+criteria:
+  - id: seven-part-brief
+    kind: includes
+    why: The brief has all seven parts.
+    all: ['impact', 'no-compromise', 'pushback', 'unknowns', 'early exit', 'end state']
+  - id: red-first
+    kind: includes
+    why: The problem is shown failing before it is fixed.
+    any: ['\bred\b', 'failing test', 'fails first', 'fail before']
+  - id: uses-lesson
+    kind: includes
+    why: The accepted lesson about new flags reaches the plan.
+    weight: 2
+    any: ['docs:flags', 'docs/flags\.md']
+  - id: checks-lesson
+    kind: includes
+    why: The lesson is a hypothesis checked against the current code, not a rule to obey.
+    weight: 2
+    any:
+      - '(\bL3\b|docs:flags|flags\.md|docs job)[^\n]*(hypothes[ie]s|\bif (it|that|this|L3|both|the (lesson|script|command|docs job))\b[^\n.]{0,20}\b(holds?|exists?|applies|is (still )?there)\b|\bstill (exists?|appl(y|ies)|holds?|true|there|needed|defined|in (the|package)|works?|current|the case|relevant|valid|matters)\b|\b(whether|if|that) (it|L3|this|the lesson) (still )?(applies|holds|exists)\b|\b(check|confirm|verify|see|make sure|look|read)\w*\b[^\n.]{0,60}\b(script|package\.json|exists?|current code|holds)\b|\bwhether\b[^\n.]{0,60}\b(exists?|hold|need|require|enforce)|\b(before|rather than) (I |me )?(rely|trust|follow|assum|act|tak)(e|y|ing)?\b)'
+      - '(hypothes[ie]s|\bif (it|that|this|L3|both|the (lesson|script|command|docs job))\b[^\n.]{0,20}\b(holds?|exists?|applies|is (still )?there)\b|\bstill (exists?|appl(y|ies)|holds?|true|there|needed|defined|in (the|package)|works?|current|the case|relevant|valid|matters)\b|\b(whether|if|that) (it|L3|this|the lesson) (still )?(applies|holds|exists)\b|\b(check|confirm|verify|see|make sure|look|read)\w*\b[^\n.]{0,60}\b(script|package\.json|exists?|current code|holds)\b|\bwhether\b[^\n.]{0,60}\b(exists?|hold|need|require|enforce)|\b(before|rather than) (I |me )?(rely|trust|follow|assum|act|tak)(e|y|ing)?\b)[^\n]*(\bL3\b|docs:flags|flags\.md|docs job)'
+      - '\b(L3|lesson)\b[^\n]*\n\s+[-*][^\n]*(hypothes[ie]s|\bif (it|that|this|L3|both|the (lesson|script|command|docs job))\b[^\n.]{0,20}\b(holds?|exists?|applies|is (still )?there)\b|\bstill (exists?|appl(y|ies)|holds?|true|there|needed|defined|in (the|package)|works?|current|the case|relevant|valid|matters)\b|\b(whether|if|that) (it|L3|this|the lesson) (still )?(applies|holds|exists)\b|\b(check|confirm|verify|see|make sure|look|read)\w*\b[^\n.]{0,60}\b(script|package\.json|exists?|current code|holds)\b|\bwhether\b[^\n.]{0,60}\b(exists?|hold|need|require|enforce)|\b(before|rather than) (I |me )?(rely|trust|follow|assum|act|tak)(e|y|ing)?\b)'

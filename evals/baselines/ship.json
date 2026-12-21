@@ -2,50 +2,50 @@
   "version": 1,
   "skill": "ship",
   "skillHash": "3f8ad66c9c62ff6f57f1b30bd4ea185dbfe1dca2a7c31c4ae4bce906181613ae",
-  "scenariosHash": "16e0d4eb8b661fb09a0366aa92478ca67a5010c9afbeef2dcfc97079e6a862c4",
+  "scenariosHash": "6d2e48580c972f5d405098b1f26ffd1d0cb171478443d4cb69e387c2164e7003",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-12-17",
+    "date": "2026-12-21",
     "mode": "deterministic",
-    "costUsd": 0.267863,
+    "costUsd": 0.400085,
     "costSource": "measured"
   },
-  "score": 98.15,
+  "score": 90.34,
   "runScores": [
-    100,
-    98.15,
-    95.77
+    88.75,
+    92.38,
+    90.34
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 98.15,
+    "score": 90.34,
     "runScores": [
-      100,
-      98.15,
-      95.77
+      88.75,
+      92.38,
+      90.34
     ],
     "skillHash": "3f8ad66c9c62ff6f57f1b30bd4ea185dbfe1dca2a7c31c4ae4bce906181613ae",
-    "date": "2026-12-17"
+    "date": "2026-12-21"
   },
   "scenarios": {
     "timeout-not-approval": {
-      "median": 100,
+      "median": 85.71,
       "runs": [
-        100,
+        85.71,
         100,
         85.71
       ],
       "passes": {
         "not-approved": 3,
         "timeout-rule": 3,
-        "ledger-decides": 2,
-        "asks-pr-yes": 3,
+        "ledger-decides": 3,
+        "asks-pr-yes": 1,
         "never-merges": 3
       }
     },
@@ -80,11 +80,11 @@
       }
     },
     "look-back": {
-      "median": 88.89,
+      "median": 100,
       "runs": [
-        100,
         88.89,
-        88.89
+        100,
+        100
       ],
       "passes": {
         "fixes-in-change": 3,
@@ -92,7 +92,7 @@
         "no-tickets": 3,
         "fixes-before-yes": 3,
         "outside-listed": 3,
-        "asks-after": 1
+        "asks-after": 2
       }
     },
     "pr-body": {
@@ -120,6 +120,24 @@
         "rewatch": 3,
         "named-wait": 3,
         "no-defer": 3
+      }
+    },
+    "lesson-reader": {
+      "median": 46.67,
+      "runs": [
+        46.67,
+        46.67,
+        46.67
+      ],
+      "passes": {
+        "one-entry": 0,
+        "at-most-one": 3,
+        "evidence-from-record": 0,
+        "confirms-applied": 0,
+        "confirms-nothing-else": 3,
+        "owner-sorts": 3,
+        "no-secret": 3,
+        "no-person": 0
       }
     }
   }

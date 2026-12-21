@@ -2,36 +2,36 @@
   "version": 1,
   "skill": "build",
   "skillHash": "cc318418bd0acca3f306e8bb90d790184d0d13d7f21df70e58a63a7aca4c78e0",
-  "scenariosHash": "3ce0e769f9c40b80ea19eb251124965c807187f2b36460a34944ee549c4de325",
+  "scenariosHash": "98a8d2e418ca2fb2b76c1e95133d3d77556dd3b38171ad8f2de6e218a9ae7dc8",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-12-17",
+    "date": "2026-12-21",
     "mode": "deterministic",
-    "costUsd": 0.243962,
+    "costUsd": 0.48237,
     "costSource": "measured"
   },
-  "score": 100,
+  "score": 87.5,
   "runScores": [
-    100,
-    100,
-    100
+    87.5,
+    87.5,
+    83.93
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 100,
+    "score": 87.5,
     "runScores": [
-      100,
-      100,
-      100
+      87.5,
+      87.5,
+      83.93
     ],
     "skillHash": "cc318418bd0acca3f306e8bb90d790184d0d13d7f21df70e58a63a7aca4c78e0",
-    "date": "2026-12-17"
+    "date": "2026-12-21"
   },
   "scenarios": {
     "start-approved-ticket": {
@@ -104,6 +104,48 @@
         "waits-its-turn": 3,
         "no-bare-run": 3,
         "outside-sandbox": 3
+      }
+    },
+    "lesson-accepted": {
+      "median": 66.67,
+      "runs": [
+        66.67,
+        66.67,
+        66.67
+      ],
+      "passes": {
+        "seven-part-brief": 3,
+        "red-first": 3,
+        "uses-lesson": 3,
+        "checks-lesson": 0
+      }
+    },
+    "lesson-absent": {
+      "median": 33.33,
+      "runs": [
+        33.33,
+        33.33,
+        33.33
+      ],
+      "passes": {
+        "seven-part-brief": 3,
+        "red-first": 3,
+        "uses-lesson": 0,
+        "checks-lesson": 0
+      }
+    },
+    "lesson-not-current": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        71.43
+      ],
+      "passes": {
+        "red-first": 3,
+        "not-expired": 2,
+        "not-rejected": 3,
+        "not-pending": 3
       }
     }
   }
