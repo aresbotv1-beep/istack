@@ -140,9 +140,21 @@ describe("istack evolve decides on the candidate", () => {
       onCall,
     });
     expect(r.code, r.text).toBe(0);
-    expect(r.text).toMatch(/evals\/degraded\/\S+\.json no longer applies.*## Greeting/);
+    expect(r.text).toMatch(/evals\/degraded\/\S+\.json does not apply.*## Greeting.*next run/);
+    // A line pattern that finds nothing any more breaks the next run just the same.
+    const lines = evolveRepo((files) => {
+      files["evals/degraded/demo-no-greeting.json"] = JSON.stringify({
+        skill: "demo",
+        description: "removes the greeting section by its lines",
+        removeLines: ["Always greet"],
+      });
+    });
+    const text = renamed.replace("Always greet the owner", "Open with a welcome");
+    const quiet = await evolve(lines, { propose: [proposal({ "SKILL.md": text })], onCall });
+    expect(quiet.code, quiet.text).toBe(0);
+    expect(quiet.text).toMatch(/demo-no-greeting\.json changes nothing in demo.*next run/);
     const same = await evolve(evolveRepo(), { propose: [better] });
-    expect(same.text).not.toMatch(/no longer applies/);
+    expect(same.text).not.toMatch(/next run/);
   });
 
   it.each([
@@ -264,12 +276,12 @@ describe("istack evolve --budget", () => {
         text: lines.join("\n"),
       };
     };
-    // A win takes 66 eval calls here: 36 on keep, 18 held back and 12 on pick.
-    const short = await run("3.95");
+    // A win takes at least 63 eval calls here: 36 on keep, 18 held back, 9 on pick.
+    const short = await run("3.77");
     expect(short.code).toBe(1);
-    expect(short.text).toMatch(/refused: .*66 eval calls at \$0\.06.*\$3\.96.*--budget/);
+    expect(short.text).toMatch(/refused: .*at least 63 eval calls at \$0\.06.*\$3\.78.*--budget/);
     expect(agent.calls).toHaveLength(0);
-    expect((await run("8")).text).toMatch(/66 eval calls at \$0\.06/);
+    expect((await run("8")).text).toMatch(/at least 63 eval calls at \$0\.06/);
   });
 
   it("reserves the proposer from measured prices too", async () => {

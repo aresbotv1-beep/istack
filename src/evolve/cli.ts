@@ -255,9 +255,10 @@ async function evolve(run: {
   if (agent.reportsCost === false) {
     // Keep: the base, the degraded skill and the composed version twice. Held back: base, version.
     const n = (s: Split) => sets[s].scenarios.length;
-    const evals = runs * (4 * n("keep") + 2 * n("holdout")) + 4 * n("pick");
+    // Pick: the base, one candidate at least, and the composed version.
+    const evals = runs * (4 * n("keep") + 2 * n("holdout")) + 3 * n("pick");
     const usd = evals * agent.costUsdPerCall;
-    const price = `${agent.id} reports no prices, so a win is charged ${evals} eval calls at $${agent.costUsdPerCall.toFixed(2)} ($${usd.toFixed(2)}), plus three larger sessions`;
+    const price = `${agent.id} reports no prices, so a win is charged at least ${evals} eval calls at $${agent.costUsdPerCall.toFixed(2)} ($${usd.toFixed(2)}), plus three larger sessions`;
     if (usd > run.budget)
       return refuse({ change: name, reason: `${price}; give it a higher --budget` });
     io.out(`${price}; the budget is $${run.budget.toFixed(2)}`);
@@ -450,11 +451,9 @@ async function evolve(run: {
     io.out(`review it: git diff ${branch}~ ${branch}`);
     io.out(`after merging it, run \`istack evals baseline --skill ${name}\``);
     try {
-      applyDegrade((pool.composed as NonNullable<typeof pool.composed>).skill, degraded.spec);
+      degraded.worsen((pool.composed as NonNullable<typeof pool.composed>).skill);
     } catch (error) {
-      io.out(
-        `${degraded.file} no longer applies to it (${(error as Error).message}): fix that file too, or the next run is refused`,
-      );
+      io.out(`${(error as Error).message} as kept: fix that file too, or the next run is refused`);
     }
     return end(0, `kept on branch ${branch} (median ${won.baselineMedian} -> ${to})${unlogged}`);
   }
@@ -467,8 +466,8 @@ async function evolve(run: {
 interface Degraded {
   id: string;
   skill: SkillText;
-  file: string;
-  spec: ReturnType<typeof loadDegrade>;
+  /** The same spec on another version of the skill. Throws, naming the file, when it doesn't work. */
+  worsen: (skill: SkillText) => SkillText;
 }
 
 /** The skill made worse by its spec in evals/degraded. Throws when it has none that works. */
@@ -489,20 +488,18 @@ function degradedSkill(cwd: string, skill: SkillText): Degraded {
       continue;
     }
     if (spec.skill !== skill.name) continue;
-    let worse: SkillText;
-    try {
-      worse = applyDegrade(skill, spec);
-    } catch (error) {
-      throw new Error(`evals/degraded/${file} does not apply: ${(error as Error).message}`);
-    }
-    if (worse.hash === skill.hash)
-      throw new Error(`evals/degraded/${file} changes nothing in ${skill.name}`);
-    return {
-      id: file.replace(/\.json$/, ""),
-      skill: worse,
-      file: `evals/degraded/${file}`,
-      spec,
+    const worsen = (from: SkillText): SkillText => {
+      let worse: SkillText;
+      try {
+        worse = applyDegrade(from, spec);
+      } catch (error) {
+        throw new Error(`evals/degraded/${file} does not apply: ${(error as Error).message}`);
+      }
+      if (worse.hash === from.hash)
+        throw new Error(`evals/degraded/${file} changes nothing in ${from.name}`);
+      return worse;
     };
+    return { id: file.replace(/\.json$/, ""), skill: worsen(skill), worsen };
   }
   throw new Error(
     [`no degrade spec for ${skill.name} in evals/degraded`, ...unreadable].join("; "),

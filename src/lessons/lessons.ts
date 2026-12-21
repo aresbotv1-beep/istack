@@ -75,7 +75,7 @@ export function checkLessons(text: string | null, today: string): CheckResult {
     counts[lesson.status] += 1;
     if ((lesson.status === "pending" || lesson.status === "accepted") && lesson.expires < today)
       failures.push(
-        `${lesson.id}: ${lesson.status} lesson expired on ${lesson.expires}; the owner rejects it, or it is added again with fresh evidence`,
+        `${lesson.id}: ${lesson.status} lesson expired on ${lesson.expires}; the owner rejects it; if it still holds, it is then added again with fresh evidence`,
       );
     if (!lesson.evidence?.trim()) failures.push(`${lesson.id}: no evidence line`);
     lesson.confirmed.forEach((confirmation, index) => {
@@ -211,7 +211,7 @@ export function sortLesson(
       return {
         ok: false,
         kind: "refused",
-        message: `${id} expired on ${found.expires}; reject it, or add it again with fresh evidence`,
+        message: `${id} expired on ${found.expires}; reject it, and if it still holds add it again with fresh evidence`,
       };
   }
   const lesson: Lesson = { ...found, status };
@@ -263,7 +263,7 @@ export function confirmLesson(
     return {
       ok: false,
       kind: "refused",
-      message: `${id} expired on ${found.expires}; the owner rejects it, or it is added again with fresh evidence`,
+      message: `${id} expired on ${found.expires}; the owner rejects it; if it still holds, it is then added again with fresh evidence`,
     };
   const expires = expiryAfter(today, ACCEPTED_DAYS);
   if (!expires.ok) return expires;

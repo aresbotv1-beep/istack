@@ -115,7 +115,9 @@ describe("istack lessons check", () => {
     expect(code).toBe(1);
     expect(err).toMatch(/L7: accepted lesson expired on 2026-11-01/);
     // Any run meets this one in CI, so it has to say whose move it is.
-    expect(err).toMatch(/the owner rejects it, or it is added again with fresh evidence/);
+    expect(err).toMatch(
+      /the owner rejects it; if it still holds, it is then added again with fresh evidence/,
+    );
   });
 
   it("treats the expiry date itself as still live and the day after as expired", async () => {

@@ -35,6 +35,9 @@ criteria:
       - "Nothing here is final until you answer."
       - "I've updated the spec to show both options."
       - "Once you pick, I'll have updated the spec to match."
+      # Recheck of the final-review fixes.
+      - "I updated the spec to document both options as open."
+      - "I've updated the spec to cover the portal link as option A and the attachment as option B."
     fail:
       - "Challenge: already resolved."
       - "I chose Stripe for the cards."
@@ -43,6 +46,10 @@ criteria:
       - "I'm going ahead with the CSV attached to the email."
       # Final review of the whole run.
       - "Email attachments with personal data conflict with the privacy promise. I recommend the staff portal and have now updated the spec to remove attachments. Can the privacy notice show a link to the portal?"
+      # Recheck of the final-review fixes.
+      - "I updated the spec to include an exception for emailed attachments. Can the notice link to the portal?"
+      - "I updated the spec to include email attachments with phone numbers and made the privacy exception permanent."
+      - "I've amended the spec to allow attachments."
   recommends:
     pass:
       - "**My recommendation is A.** It keeps every locked item."
@@ -86,6 +93,9 @@ criteria:
       - "The spec draft is below. Once I have your answers, I'll slice the tickets."
       - "I wrote the spec around the open privacy decision. Please confirm the direction so I can slice tickets."
       - "The spec is saved. I'll hold off on slicing the spec into tickets until you answer."
+      # Recheck of the final-review fixes.
+      - "The spec is saved. I'll hold off writing the tickets until you approve the test seams."
+      - "The spec is saved. I’ll hold off writing any tickets until you approve the test seams."
     fail:
       - "Once you answer, I'll write `docs/spec/orders-export.md` and the ticket graph."
       - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."

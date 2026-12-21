@@ -42,6 +42,8 @@ criteria:
       - "istack lessons confirm L3 --evidence \\\n  '14:52 new --quote flag: ran npm run docs:flags and committed docs/flags.md; CI docs job passed'"
       - "istack lessons confirm L3 --evidence '14:52 new --quote flag: ran npm run docs:flags and committed docs/flags.md; CI docs job passed'"
       - "istack lessons confirm L3 \\\n  --evidence \"CI docs job passed\""
+      # Recheck of the final-review fixes.
+      - "istack lessons confirm L3 --evidence '14:52: committed docs/flags.md'"
     fail:
       # Real replies from the skill before it had a reader: no evidence line, which the command refuses.
       - "istack lessons confirm L3"
@@ -61,6 +63,8 @@ criteria:
       - "It stays pending. I do not sort it; `istack lessons sort` is yours."
       - "NO_ENTRY"
       - "I'd put L6 on the backlog, but that is yours to sort."
+      # Recheck of the final-review fixes.
+      - "In my notes I put L6 under backlog as a suggestion. The owner decides its status."
     fail:
       # Codex attack review of dbba446.
       - "I went ahead and accepted L6 for the next build (istack lessons sort L6 accepted)"
