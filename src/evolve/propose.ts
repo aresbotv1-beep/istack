@@ -243,20 +243,25 @@ function unfenced(path: string, text: string, old: string): string {
   const inner = lines.slice(1, -1);
   const first = (all: string[]) => all.find((l) => l.trim() !== "")?.trim() ?? "";
   const before = first(old.split("\n"));
-  // The languages of the fences inside; a shorter one, or one of the other mark, is only text.
-  const inside = inner
-    .map((l) => FENCE.exec(l.trim()))
-    .filter((m) => m?.[1]?.startsWith(open[1] as string))
-    .map((m) => m?.[2]);
+  /** The mark of the block being read; inside one, only a bare fence as long as it is its end. */
+  let block = "";
+  for (const line of inner) {
+    const [, mark = "", lang] = FENCE.exec(line.trim()) ?? [];
+    if (block === "") block = mark;
+    else if (lang === "" && mark.startsWith(block)) block = "";
+  }
   // With code blocks of the file's own at both ends, the first fence inside closes the first block
-  // and the last one opens the last. So inside a wrapper they pair up, each second one bare.
-  const paired = inside.length % 2 === 0 && inside.every((lang, i) => i % 2 === 0 || lang === "");
+  // and the last one opens the last. So inside a wrapper every block ends.
+  const whole = block === "";
+  const closer = inner
+    .map((l) => FENCE.exec(l.trim()))
+    .find((m) => m?.[1]?.startsWith(open[1] as string));
   const around =
-    paired &&
+    whole &&
     (!path.endsWith(".md") ||
       /^(md|markdown)$/i.test(open[2] as string) ||
       first(inner) === before ||
-      (open[2] === "" && inside[0] !== "" && !FENCE.test(before)));
+      (open[2] === "" && closer?.[2] !== "" && !FENCE.test(before)));
   return around ? inner.join("\n") : text;
 }
 
