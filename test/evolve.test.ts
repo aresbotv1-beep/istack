@@ -11,6 +11,7 @@ import {
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runCli } from "../src/cli.js";
+import { loadScenarios } from "../src/evals/scenarios.js";
 import { runEvolveCli } from "../src/evolve/cli.js";
 import {
   BETTER,
@@ -243,43 +244,75 @@ describe("istack evolve checks the proposal", () => {
   });
 });
 
+it("the real plan tests give the proposer no hidden test line through a criterion's why", () => {
+  const all = loadScenarios(process.cwd(), "plan").scenarios;
+  const hidden = all
+    .filter((s) => s.split !== "pick")
+    .flatMap((s) => [s.prompt, ...s.context.map((f) => f.text)])
+    .flatMap((text) => text.split("\n").map((line) => line.trim()))
+    .filter((line) => line.length >= 20);
+  const whys = all.filter((s) => s.split === "pick").flatMap((s) => s.criteria.map((c) => c.why));
+  expect(whys.length).toBeGreaterThan(0);
+  expect(hidden.length).toBeGreaterThan(0);
+  expect(whys.filter((why) => hidden.some((line) => why.includes(line)))).toEqual([]);
+  // A regex in a why would hand over a pattern; plain words are what a why is for.
+  expect(whys.filter((why) => /\\[bdswBDSW]|\(\?|\[\^/.test(why))).toEqual([]);
+});
+
 describe("istack evolve writes only at the keep", () => {
-  it("puts the files back when the commit fails, and logs no keep", async () => {
-    const dir = evolveRepo();
-    const hook = join(dir, ".git/hooks/pre-commit");
-    writeFileSync(hook, "#!/bin/sh\necho 'hook says no' >&2\nexit 1\n");
+  /** Git runs this one hook for every ref update, however the commit was made. */
+  const onRefUpdate = (dir: string, state: string, script: string) => {
+    const hook = join(dir, ".git/hooks/reference-transaction");
+    writeFileSync(hook, `#!/bin/sh\n[ "$1" = ${state} ] || exit 0\n${script}\n`);
     chmodSync(hook, 0o755);
+  };
+
+  it("changes nothing when git refuses the commit, and logs no keep", async () => {
+    const dir = evolveRepo();
+    onRefUpdate(dir, "prepared", "echo 'hook says no' >&2\nexit 1");
     const before = treeState(dir);
     const r = await evolve(dir, { propose: [better] });
     expect(r.code).toBe(2);
-    expect(r.last).toMatch(/hook says no/);
+    expect(r.last).toMatch(/not committed.*hook says no/);
     expect(treeState(dir)).toEqual(before);
     expect(decisions(dir).map((d) => d.decision)).toEqual(["revert", "revert"]);
   });
 
-  it("undoes a commit whose hook changed what was measured", async () => {
-    const dir = evolveRepo();
-    const hook = join(dir, ".git/hooks/pre-commit");
-    writeFileSync(hook, "#!/bin/sh\necho extra > extra.txt\ngit add extra.txt\n");
-    chmodSync(hook, 0o755);
-    const before = treeState(dir);
+  it("commits exactly what was measured, whatever commit hooks or filters would change", async () => {
+    const dir = evolveRepo((files) => {
+      files[".gitattributes"] = "skills/demo/SKILL.md filter=swap\n";
+    });
+    git(dir, "config", "filter.swap.clean", "sed 's/add the date/add the calendar/'");
+    for (const name of ["pre-commit", "commit-msg", "prepare-commit-msg"]) {
+      const hook = join(dir, ".git/hooks", name);
+      writeFileSync(hook, "#!/bin/sh\necho extra > extra.txt\ngit add extra.txt\nexit 1\n");
+      chmodSync(hook, 0o755);
+    }
+    const start = treeState(dir).head;
     const r = await evolve(dir, { propose: [better] });
-    expect(r.code).toBe(2);
-    expect(r.last).toMatch(/not exactly the measured files/);
-    const after = treeState(dir);
-    expect(after.head).toBe(before.head);
-    expect(after.files).toEqual(before.files);
+    expect(r.code, r.text).toBe(0);
+    expect(git(dir, "show", "HEAD:skills/demo/SKILL.md")).toBe(BETTER);
+    expect(git(dir, "diff", "--name-only", start, "HEAD").trim()).toBe("skills/demo/SKILL.md");
+    expect(existsSync(join(dir, "extra.txt"))).toBe(false);
+    expect(r.text).toMatch(/hooks did not run/);
   });
 
-  it("survives Ctrl-C during the commit", async () => {
+  it("finishes the keep when Ctrl-C lands during the commit", async () => {
     const dir = evolveRepo();
-    const hook = join(dir, ".git/hooks/pre-commit");
-    writeFileSync(hook, `#!/bin/sh\nkill -INT ${process.pid}\nexit 1\n`);
-    chmodSync(hook, 0o755);
-    const before = treeState(dir);
+    onRefUpdate(dir, "committed", `kill -INT ${process.pid}`);
     const r = await evolve(dir, { propose: [better] });
-    expect(r.code).toBe(2);
-    expect(treeState(dir)).toEqual(before);
+    expect(r.code, r.text).toBe(0);
+    expect(treeState(dir)).toMatchObject({ status: "", files: { "SKILL.md": BETTER } });
+  });
+
+  it("leaves an edit saved during the commit, and says so", async () => {
+    const dir = evolveRepo();
+    onRefUpdate(dir, "committed", "echo '- mine' >> skills/demo/SKILL.md");
+    const r = await evolve(dir, { propose: [better] });
+    expect(r.code, r.text).toBe(0);
+    expect(git(dir, "show", "HEAD:skills/demo/SKILL.md")).toBe(BETTER);
+    expect(readFileSync(join(dir, "skills/demo/SKILL.md"), "utf8")).toBe(`${SKILL_MD}- mine\n`);
+    expect(r.text).toMatch(/SKILL\.md was edited.*left as it is/);
   });
 
   it.each([
@@ -287,6 +320,11 @@ describe("istack evolve writes only at the keep", () => {
       "HEAD moved",
       (dir: string) => git(dir, "commit", "-q", "--allow-empty", "-m", "someone else"),
       /HEAD moved/,
+    ],
+    [
+      "the branch was switched",
+      (dir: string) => git(dir, "switch", "-q", "-c", "other-task"),
+      /branch was switched/,
     ],
     [
       "the skill was edited",
@@ -319,7 +357,7 @@ describe("istack evolve writes only at the keep", () => {
     expect(r.code).toBe(2);
     expect(r.last).toMatch(reason);
     expect(readFileSync(join(dir, "skills/demo/SKILL.md"), "utf8")).toBe(SKILL_MD);
-    expect(git(dir, "log", "--format=%s")).not.toMatch(/evolve:/);
+    expect(git(dir, "log", "--all", "--format=%s")).not.toMatch(/evolve:/);
   });
 
   it("stops when a test is edited during the very first measurement", async () => {
@@ -354,36 +392,6 @@ describe("istack evolve writes only at the keep", () => {
       "skills/demo/SKILL.md",
     );
     expect(git(dir, "diff", "--cached", "--name-only").trim()).toBe("README.md");
-  });
-
-  it("never undoes a commit someone else made while ours failed", async () => {
-    const dir = evolveRepo();
-    const hook = join(dir, ".git/hooks/pre-commit");
-    writeFileSync(
-      hook,
-      `#!/bin/sh
-git update-ref HEAD "$(git commit-tree 'HEAD^{tree}' -p HEAD -m theirs)"
-exit 1
-`,
-    );
-    chmodSync(hook, 0o755);
-    const r = await evolve(dir, { propose: [better] });
-    expect(r.code).toBe(2);
-    expect(git(dir, "log", "-1", "--format=%s").trim()).toBe("theirs");
-    expect(treeState(dir)).toMatchObject({ status: "", files: { "SKILL.md": SKILL_MD } });
-  });
-
-  it("undoes a commit whose stored text is not what was measured", async () => {
-    const dir = evolveRepo((files) => {
-      files[".gitattributes"] = "skills/demo/SKILL.md filter=swap\n";
-    });
-    git(dir, "config", "filter.swap.clean", "sed 's/add the date/add the calendar/'");
-    git(dir, "config", "filter.swap.smudge", "sed 's/add the calendar/add the date/'");
-    const before = treeState(dir);
-    const r = await evolve(dir, { propose: [better] });
-    expect(r.code).toBe(2);
-    expect(r.last).toMatch(/not exactly the measured files/);
-    expect(treeState(dir)).toEqual(before);
   });
 
   it("says the win was kept when only the log can't be written", async () => {
@@ -427,6 +435,7 @@ describe("istack evolve arguments", () => {
 
   it.each([
     ["a link to a tracked file", "README.md", ".artifacts/link.tsv"],
+    ["a path below a file", "README.md", "README.md/decision.tsv"],
     ["a folder that is a link into the repo", "skills", ".artifacts/link.tsv/decision.tsv"],
   ])("refuses to log through %s", async (_name, target, log) => {
     const dir = evolveRepo();

@@ -101,19 +101,19 @@ export async function runEvolveCli(
   const log = resolve(io.cwd, flags.log ?? join(".artifacts", "evolve", name, "decision.tsv"));
   // The raw proposals are paid for, and a rejected one is nowhere else.
   const proposals = `${log}.proposals.md`;
-  for (const given of [log, proposals]) {
-    if (lstatSync(given, { throwIfNoEntry: false })?.isSymbolicLink())
-      return fail(`${given} is a link; give the log a path of its own`);
-    // Judge the folder the file would really land in, not a link to it.
-    const path = realPath(given);
-    const inside = relative(realpathSync(io.cwd), path);
-    const ignored = git(io.cwd, ["check-ignore", "-q", path]).code;
-    // Exit 1 is "in the repo, not ignored"; a path outside the repo is another error.
-    if (ignored === 1 || (ignored !== 0 && !inside.startsWith("..") && !isAbsolute(inside)))
-      return fail(`${path} is inside the repo and not git-ignored; put it under .artifacts/`);
-  }
 
   try {
+    for (const given of [log, proposals]) {
+      if (lstatSync(given, { throwIfNoEntry: false })?.isSymbolicLink())
+        return fail(`${given} is a link; give the log a path of its own`);
+      // Judge the folder the file would really land in, not a link to it.
+      const path = realPath(given);
+      const inside = relative(realpathSync(io.cwd), path);
+      const ignored = git(io.cwd, ["check-ignore", "-q", path]).code;
+      // Exit 1 is "in the repo, not ignored"; a path outside the repo is another error.
+      if (ignored === 1 || (ignored !== 0 && !inside.startsWith("..") && !isAbsolute(inside)))
+        return fail(`${path} is inside the repo and not git-ignored; put it under .artifacts/`);
+    }
     const skill = loadSkill(io.cwd, name);
     const tree = SkillTree.open(io.cwd, skill);
     const runner = () => buildRunner(name, flags.runner, io, deps);
@@ -309,7 +309,9 @@ async function evolve(run: {
       commit: async (_change, summary) => {
         const kept = candidate as NonNullable<typeof candidate>;
         const message = summary.replace(/^climb:/, "evolve:");
-        commit = tree.keep(kept.skill, kept.changed, message);
+        const made = tree.keep(kept.skill, kept.changed, message);
+        commit = made.commit;
+        for (const note of made.notes) io.out(note);
       },
     },
     record: (row) => {
@@ -337,6 +339,7 @@ async function evolve(run: {
       // The commit stands, so the outcome is still a keep; only its row is missing.
       unlogged = `, but its row in the log could not be written: ${(error as Error).message}`;
     }
+    io.out("the commit holds exactly what was measured, so this repo's commit hooks did not run");
     io.out(`the ${name} baseline is now stale: run \`istack evals baseline --skill ${name}\``);
     return end(
       0,
