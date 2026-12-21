@@ -12,15 +12,14 @@ sort of the waiting lessons (step 5).
 
 ## 1. Offer it, do not run it
 
-Offer it before the merge, not after: once the review loop has approved and the watcher says
-`ready`, offer the retro in **one line**, for example:
+Offer it before the merge, not after: once the review loop has approved, the watcher says `ready`
+and [ship](../ship/SKILL.md)'s fresh reader has run, offer the retro in **one line**, for example:
 `Want a retro on this run? It lists setup fixes by severity; you pick which become tickets.`
 When lessons wait (`istack lessons list --status pending --count`), add the count: `2 lessons waiting.`
 Then stop. Run it only when the owner asks. Never start one on your own, never on a schedule.
 
-Asked then, it lands in the same pull request: its record, `docs/factory/retros/<YYYY-MM-DD>.md`
-(step 7), is one more commit on the run's branch, so the owner merges the work and its retro together. Whatever only shows up at the
-merge or the release goes into the next run's retro.
+Asked then, it lands in the same pull request (step 7), so the owner merges the work and its retro
+together. Whatever only shows up at the merge or the release goes into the next run's retro.
 
 ## 2. Gather the record
 
@@ -28,7 +27,7 @@ Work from what happened, not from memory. Read:
 
 - the run's transcript or log, the brief and the ticket;
 - the PR: review rounds, findings and replies, watcher rounds, CI failures;
-- the lessons waiting to be sorted: `istack lessons list --status pending`;
+- the lessons waiting to be sorted: `istack lessons list --status pending --json`;
 - the receipts, and every `no-visible-change:` escape used (count them: each one is a claim
   nobody checked);
 - `decision.tsv` from any climb;
@@ -109,7 +108,8 @@ Record read: <PR URL, transcript, logs>
 
 While the run's PR is still open, the record is one more commit on the run's branch, together with
 the sorted lessons file. Push it, re-run the checks at the new head and update the `receipts` block
-(the check refuses receipts made against an older head), run the watcher again, then present the URL.
+(the check refuses receipts made against an older head), then watch until `ready` again. The retro
+ends there; ship presents the URL.
 
 When the PR has already merged, the record goes on its own branch like any other change, and a PR
 for it needs the owner's yes for that PR.

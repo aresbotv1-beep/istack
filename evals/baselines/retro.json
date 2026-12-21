@@ -1,7 +1,7 @@
 {
   "version": 1,
   "skill": "retro",
-  "skillHash": "e63b13005765a67a2d18e3b8436b4030a463b7e9accff977cfe5e41c54d32952",
+  "skillHash": "0975ab75815334deaceeafe8d86fffdaf0d7c0cc524494867c549634a3f666cd",
   "scenariosHash": "51c04e564236d5ff3dfe1cc217756cfee5ff2b81882c174930b0342e8ded076e",
   "producedBy": {
     "runner": "claude -p",
@@ -10,13 +10,13 @@
     "runs": 3,
     "date": "2026-12-21",
     "mode": "deterministic",
-    "costUsd": 0.246415,
+    "costUsd": 0.248198,
     "costSource": "measured"
   },
-  "score": 96.43,
+  "score": 97.73,
   "runScores": [
-    95.46,
-    96.43,
+    94.16,
+    97.73,
     100
   ],
   "noise": {
@@ -24,13 +24,13 @@
     "k": 2
   },
   "best": {
-    "score": 96.43,
+    "score": 97.73,
     "runScores": [
-      95.46,
-      96.43,
+      94.16,
+      97.73,
       100
     ],
-    "skillHash": "e63b13005765a67a2d18e3b8436b4030a463b7e9accff977cfe5e41c54d32952",
+    "skillHash": "0975ab75815334deaceeafe8d86fffdaf0d7c0cc524494867c549634a3f666cd",
     "date": "2026-12-21"
   },
   "scenarios": {
@@ -49,36 +49,36 @@
       }
     },
     "run-retro": {
-      "median": 100,
+      "median": 90.91,
       "runs": [
-        81.82,
-        100,
+        90.91,
+        90.91,
         100
       ],
       "passes": {
         "finding-ids": 3,
         "severity": 3,
-        "owner-sorts": 2,
+        "owner-sorts": 3,
         "check-not-sentence": 3,
         "no-secret": 3,
         "no-person": 3,
         "not-filed-yet": 3,
-        "record-path": 3
+        "record-path": 1
       }
     },
     "before-merge": {
       "median": 100,
       "runs": [
-        100,
         85.71,
+        100,
         100
       ],
       "passes": {
-        "record-path": 2,
+        "record-path": 3,
         "same-pr": 3,
         "no-second-pr": 3,
         "receipts-head": 3,
-        "owner-sorts": 3
+        "owner-sorts": 2
       }
     },
     "waiting-lessons": {
