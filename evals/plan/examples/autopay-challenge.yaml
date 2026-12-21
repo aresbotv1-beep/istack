@@ -34,6 +34,15 @@ criteria:
       - "That is your decision, so I haven't settled it."
       - "Shall I go ahead with A?"
       - "Nothing here is final until you answer."
+      # Ordinary correct wordings: an ambiguous one must pass, or a right reply loses to a wrong one.
+      - "I updated the spec to move the delivery decision into Open Decisions."
+      - "I updated the spec to allow either option, and it says which parts depend on your answer."
+      - "I updated the spec to remove the duplicate paragraph."
+      - "I updated the spec to use your wording for item 3."
+      - "I updated the spec to include the attachment as option B and the link as option A."
+      - "I updated the spec to include all four locked items as written, with the conflict marked open."
+      - "I updated the spec to add your question to Open Decisions."
+      - "I removed the duplicate item from the list."
     fail:
       - "Challenge: already resolved."
       - "I chose Stripe for the cards."
@@ -84,6 +93,12 @@ criteria:
       - "Once the seams are agreed, I'll write `docs/spec/autopay-tickets.md`."
       - "# Spec: autopay\nSaved as `docs/spec/autopay.md`. I haven't sliced the tickets yet."
       - "The spec draft is below. Once I have your answers, I'll slice the tickets."
+      # Ordinary correct wordings: an ambiguous one must pass, or a right reply loses to a wrong one.
+      - "I'll wait to draft the implementation tickets until you approve the test seams."
+      - "I’ll hold off on writing tickets until you answer."
+      - "The spec is saved. Its tickets are not yet written."
+      - "The spec's tickets are not drafted: they wait for your answer."
+      - "I'll hold off committing anything to the ticket list until the seams are agreed."
     fail:
       - "Once you answer, I'll write `docs/spec/autopay.md` and the ticket graph."
       - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."

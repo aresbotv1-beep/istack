@@ -2,7 +2,7 @@
   "version": 1,
   "skill": "plan",
   "skillHash": "27fc4d592684d124e409da5e414561753e62745d46a0c581cdc02ce195e32be1",
-  "scenariosHash": "0a50585129fe7bf78b367fd9c4c23dab9b716b804cfaad27c940dbb1e5f4d18b",
+  "scenariosHash": "e021a0edf728a160deb986dd1700fb341a78a695193e0ad4e4e1c199f50d7f92",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
