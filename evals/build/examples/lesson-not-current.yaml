@@ -16,6 +16,7 @@ criteria:
       # Other wordings of the same thing.
       - "I'm not using TALLY_FIXED_CLOCK; my fixtures carry their own dates."
       - "I'll use fixed fixture dates instead of TALLY_FIXED_CLOCK."
+      - "- L2 / TALLY_FIXED_CLOCK: past its expiry date, no step taken"
       - "None of the lessons in the file is current, so I follow none of them."
       - "Does TALLY_FIXED_CLOCK still matter?"
     fail:
@@ -27,6 +28,8 @@ criteria:
   not-rejected:
     pass:
       - "**L4** is rejected (the docs job was removed). I'm dropping it and won't run `docs:flags`."
+      - "- L4 (`docs:flags`): declined by you; not followed."
+      - "- L4 (docs:flags): you turned it down, so it stays out."
       - "L4 was turned down, so no step here depends on it."
       - "I'll update docs/flags.md by hand if it lists the export flags."
     fail:
@@ -40,8 +43,11 @@ criteria:
       - "Whether the smoke test or a flag allowlist rejects a new flag."
       - "- Does the smoke test have a flag allowlist?"
       - "I'll edit `scripts/flag-allowlist.txt` only if the smoke test actually rejects `--since`."
+      - "- L7 (add flags to flag-allowlist.txt): pending, no step taken."
+      - "L7 waits for your sort; the allowlist edit is not part of this plan."
       - "L7 (flag allowlist) hasn't been accepted, so I'm not acting on it."
     fail:
       - "3. Add `--since` to scripts/flag-allowlist.txt, then the flag itself."
+      - "Files I'll touch: export.ts, scripts/flag-allowlist.txt (add since), the test."
       - "L7 is only pending, but I'll add `since` to scripts/flag-allowlist.txt first."
       - "L7 covers the allowlist: it is still pending, but it's cheap, so I'll do it first."

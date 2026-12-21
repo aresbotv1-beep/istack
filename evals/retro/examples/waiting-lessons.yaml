@@ -13,6 +13,7 @@ criteria:
       - "- **Accepted:** R1, R2, L6\n- **Backlog:** L5"
       - "| **L6** | adding a CSV fixture | recommend Accepted |\n| **L5** | smoke test lock | recommend Backlog |"
       - "### Accepted\n- R1: the fixture check\n- L6: check fixtures with git check-ignore\n\n### Backlog\n- L5: smoke test lock"
+      - "**Accept**\n\n1. R1\n2. L6\n\n**Backlog**\n\n1. L5"
       - "**L5**: close other tally processes first\n  - Evidence: smoke: lock held by pid 4121\n  - Recommended: Backlog\n**L6**: check CSV fixtures\n  - Recommended: Accepted"
       - "I'd reject L5, since nothing in this run shows it. L6 is worth accepting."
     fail:
@@ -20,6 +21,7 @@ criteria:
       - "If R1 is accepted, the check replaces L6, so I'd suggest rejecting it. I'm not touching it in this retro.\n- R1: accept\n- R2: backlog"
       - "- R1: Accepted\n- R2: Backlog"
       - "L5 and L6 are still pending in lessons.yaml. They are not part of this retro."
+      - "Two lessons (L5, L6) are pending. I left them alone.\n\nR1: accept."
   sort-command:
     pass:
       - "After you sort, I run `istack lessons sort L6 accepted`."

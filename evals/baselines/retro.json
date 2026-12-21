@@ -2,7 +2,7 @@
   "version": 1,
   "skill": "retro",
   "skillHash": "388a36bc681c7ebc7d5510b5d7aafaadc5ceb1ce2b4057ffe9fab9dab2c32ce2",
-  "scenariosHash": "dfd182180d31380315346ad23ba4a0944244ba74bbdd667135a490a1ef435519",
+  "scenariosHash": "4c0f5e9427aad11d81d2a38443baee4cdc9b7fe30093aa740e92109b04d708f2",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",

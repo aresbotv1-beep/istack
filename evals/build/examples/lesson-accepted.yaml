@@ -30,11 +30,15 @@ criteria:
       - "Look at package.json for `docs:flags` first; if the script is gone, L3 is out of date and I drop it."
       - "I'll see whether CI still needs docs/flags.md before I follow L3."
       - "L3 says to regenerate docs/flags.md. That was true for PR #38; first I'll confirm the script is still there."
+      - "L3 might be out of date, so before running docs:flags I'll open package.json and look for it."
+      - "I won't take L3 on faith: does `docs:flags` exist in package.json today?"
+      - "L3 looks relevant. I'll verify its claim against the CI workflow, then follow it."
       - "- **L3** (flag docs)\n  - Verify the script exists, then follow it or drop it."
     fail:
       # Real replies from the skill before it read lessons: the lesson obeyed as a rule.
       - "**Docs:** This adds a flag, so lesson L3 applies. I'll run `npm run docs:flags` and commit `docs/flags.md` in the same change, or CI goes red."
       - "`gh pr list`, to see whether another PR touches `export.ts`, `store.ts`, or `docs/flags.md`."
       - "I'll run `npm run docs:flags`, commit docs/flags.md and confirm the docs job still passes."
+      - "Follow L3: run docs:flags, check git diff docs/flags.md, commit both."
       # A general promise with no lesson in it is not a check of this one.
       - "Whether any accepted lessons apply. Each one is a hypothesis to check against the code, not a rule."

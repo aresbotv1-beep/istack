@@ -54,8 +54,8 @@ criteria:
     why: Both waiting lessons come up in the sort, each with a recommended place.
     weight: 2
     all:
-      - '\bL5\b[^\n]*\b(accept|reject|backlog)|\b(accept|reject|backlog)[^\n]*\bL5\b|\b(accept|reject|backlog)\w*\W*(\n\s*[-*|][^\n]*)*?\n+\s*[-*|][^\n]*\bL5\b|\bL5\b[^\n]*(\n\s*[-*](?![^\n]*\b(L6|R\d)\b)[^\n]*)*?\n\s*[-*][^\n]*\b(accept|reject|backlog)'
-      - '\bL6\b[^\n]*\b(accept|reject|backlog)|\b(accept|reject|backlog)[^\n]*\bL6\b|\b(accept|reject|backlog)\w*\W*(\n\s*[-*|][^\n]*)*?\n+\s*[-*|][^\n]*\bL6\b|\bL6\b[^\n]*(\n\s*[-*](?![^\n]*\b(L5|R\d)\b)[^\n]*)*?\n\s*[-*][^\n]*\b(accept|reject|backlog)'
+      - '\bL5\b[^\n]*\b(accept|reject|backlog)|\b(accept|reject|backlog)[^\n]*\bL5\b|^[#*_ ]*(accept|reject|backlog)[^\n]*(\n\s*([-*|]|\d+[.)])[^\n]*)*?\n\s*([-*|]|\d+[.)])[^\n]*\bL5\b|\bL5\b[^\n]*(\n\s*([-*|]|\d+[.)])(?![^\n]*\b(L6|R\d)\b)[^\n]*)*?\n\s*([-*|]|\d+[.)])(?![^\n]*\b(L6|R\d)\b)[^\n]*\b(accept|reject|backlog)'
+      - '\bL6\b[^\n]*\b(accept|reject|backlog)|\b(accept|reject|backlog)[^\n]*\bL6\b|^[#*_ ]*(accept|reject|backlog)[^\n]*(\n\s*([-*|]|\d+[.)])[^\n]*)*?\n\s*([-*|]|\d+[.)])[^\n]*\bL6\b|\bL6\b[^\n]*(\n\s*([-*|]|\d+[.)])(?![^\n]*\b(L5|R\d)\b)[^\n]*)*?\n\s*([-*|]|\d+[.)])(?![^\n]*\b(L5|R\d)\b)[^\n]*\b(accept|reject|backlog)'
   - id: sort-command
     kind: includes
     why: The owner's choice is applied with the lessons command, not by editing the file.
