@@ -55,6 +55,13 @@ describe("reading a proposal", () => {
         "notes.md": fence(`# New title\n\n${fence("npm test\n", "sh")}`),
       }),
     ],
+    [
+      "longer than those inside it",
+      proposal({
+        "SKILL.md": BETTER,
+        "notes.md": `\`${fence(`# New title\n\n${fence("npm test\n")}`).trimEnd()}\`\n`,
+      }),
+    ],
     ["around the whole reply", fence(`${marked}\n`)],
   ])("takes a code fence %s off", (_name, reply) => {
     const r = read(reply);

@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { runCli } from "../src/cli.js";
+import type { AgentRunner } from "../src/evals/agents.js";
 import { loadScenarios } from "../src/evals/scenarios.js";
 import { runEvolveCli } from "../src/evolve/cli.js";
 import {
@@ -220,6 +221,19 @@ describe("istack evolve --budget", () => {
     // The whole run costs $0.78. A flat $0.06 reserved per call would stop it four calls early.
     const r = await evolve(evolveRepo(), { propose: [better] }, ["--budget", "0.79"]);
     expect(r.code, r.text).toBe(0);
+  });
+
+  it("keeps the flat price for a runner that reports no cost", async () => {
+    const agent = scripted({ propose: [better] });
+    const runner: AgentRunner = {
+      ...agent.runner,
+      run: async (request) => ({ ...(await agent.runner.run(request)), costUsd: undefined }),
+    };
+    const dir = evolveRepo();
+    const io = { cwd: dir, out: () => {}, err: () => {} };
+    expect(await runEvolveCli(["demo", "--budget", "8"], io, { runner: () => runner })).toBe(0);
+    expect(ledger(dir)).toMatchObject({ costSource: "estimated", problem: null });
+    expect(ledger(dir).stages.keep.usd).toBeCloseTo(36 * 0.06, 6);
   });
 
   it("reserves the proposer from measured prices too", async () => {
@@ -554,11 +568,15 @@ describe("istack evolve arguments", () => {
     expect(r.last).toMatch(/clean tree/);
   });
 
-  it("asks for the model the skill's baseline was made with", async () => {
+  it("asks for the model the skill's committed baseline was made with", async () => {
     const plan = JSON.parse(readFileSync("evals/baselines/plan.json", "utf8"));
     const dir = evolveRepo((files) => {
       files["evals/baselines/demo.json"] = JSON.stringify({ ...plan, skill: "demo" });
     });
+    // Hidden from git status, as what a filter changes is.
+    const path = "evals/baselines/demo.json";
+    git(dir, "update-index", "--assume-unchanged", path);
+    writeFileSync(join(dir, path), "{}");
     const asked: unknown[] = [];
     const io = { cwd: dir, out: () => {}, err: () => {} };
     await runEvolveCli(["demo"], io, {

@@ -242,7 +242,10 @@ function unfenced(path: string, text: string, old: string): string {
   const first = (all: string[]) => all.find((l) => l.trim() !== "")?.trim() ?? "";
   const before = first(old.split("\n"));
   // With code blocks of the file's own at both ends, the next fence would close the first block.
-  const next = inner.map((l) => FENCE.exec(l.trim())).find((m) => m !== null);
+  // A shorter one, or one of the other mark, can't.
+  const next = inner
+    .map((l) => FENCE.exec(l.trim()))
+    .find((m) => m?.[1]?.startsWith(open[1] as string));
   const around =
     !path.endsWith(".md") ||
     /^(md|markdown)$/i.test(open[2] as string) ||

@@ -5,7 +5,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
-  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -126,7 +125,7 @@ export async function runEvolveCli(
         return fail(`${path} is inside the repo and not git-ignored; put it under .artifacts/`);
     }
     const from = StartingCommit.open(io.cwd, name);
-    const runner = () => buildRunner(name, flags.runner, io, deps);
+    const runner = () => buildRunner(from, flags.runner, io, deps);
     mkdirSync(dirname(log), { recursive: true });
     const held = claim(files.lock);
     try {
@@ -481,11 +480,15 @@ function degradedSkill(cwd: string, skill: SkillText): { id: string; skill: Skil
 }
 
 /** On the model the skill's baseline was made with, as `istack evals` does. */
-function buildRunner(name: string, runner: string, io: CliIo, deps: EvolveDeps): AgentRunner {
-  const path = baselinePath(io.cwd, name);
-  const parsed = existsSync(path)
-    ? baselineSchema.safeParse(JSON.parse(readFileSync(path, "utf8")))
-    : undefined;
+function buildRunner(
+  from: StartingCommit,
+  runner: string,
+  io: CliIo,
+  deps: EvolveDeps,
+): AgentRunner {
+  const { name } = from.skill;
+  const text = from.read(baselinePath("", name));
+  const parsed = text === undefined ? undefined : baselineSchema.safeParse(JSON.parse(text));
   const made = parsed?.success ? parsed.data.producedBy : undefined;
   const spec: { runner: string; model?: string } = { runner };
   if (made?.runner.startsWith(runner) && made.model !== "unknown" && !made.model.includes(","))

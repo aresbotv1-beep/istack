@@ -96,6 +96,12 @@ export class StartingCommit {
     return new StartingCommit(cwd, dir, head, skill, modes);
   }
 
+  /** One committed file, or nothing when the commit has none there. */
+  read(path: string): string | undefined {
+    const r = git(this.cwd, ["cat-file", "blob", `${this.head}:./${path}`]);
+    return r.code === 0 ? r.stdout : undefined;
+  }
+
   /**
    * Copies the committed files under `folders` to `to`: no filter has changed them, and later
    * edits in the checkout can't.

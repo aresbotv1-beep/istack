@@ -64,12 +64,14 @@ export class Meter {
       ...this.runner,
       run: async (request) => {
         const { calls, dearest } = this.evals;
-        const reserve = calls >= ENOUGH_CALLS ? dearest * MARGIN : this.runner.costUsdPerCall;
+        const known = calls >= ENOUGH_CALLS && dearest > 0;
+        const reserve = known ? dearest * MARGIN : this.runner.costUsdPerCall;
         const { reply, usd: cost } = await this.call(stage, request, reserve);
         if (reply.kind === "text") {
           this.evals.calls += 1;
           this.evals.usd += cost;
-          this.evals.dearest = Math.max(this.evals.dearest, cost);
+          // Only a reported price: a reserve that is charged must not raise the next one.
+          this.evals.dearest = Math.max(this.evals.dearest, reply.costUsd ?? 0);
           this.evals.size += size(request, reply.text.length);
         }
         return reply;
