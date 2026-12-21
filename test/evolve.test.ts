@@ -129,32 +129,41 @@ describe("istack evolve decides on the candidate", () => {
     expect(r.text).toContain("spend: $0.78 of $5.00");
   });
 
-  it("says so when a kept edit breaks the degrade spec the next run needs", async () => {
+  describe("tells whether a kept edit breaks the degrade spec the next run needs", () => {
     const renamed = BETTER.replace("## Greeting", "## Opening");
     const onCall = (request: { scenarioId: string; system: string }) =>
       !request.scenarioId.startsWith("(") && request.system.includes("## Opening")
         ? { kind: "text" as const, text: "Hello there. Dated 2026, zone UTC.", costUsd: 0.01 }
         : undefined;
-    const r = await evolve(evolveRepo(), {
-      propose: [proposal({ "SKILL.md": renamed })],
-      onCall,
-    });
-    expect(r.code, r.text).toBe(0);
-    expect(r.text).toMatch(/evals\/degraded\/\S+\.json does not apply.*## Greeting.*next run/);
-    // A line pattern that finds nothing any more breaks the next run just the same.
-    const lines = evolveRepo((files) => {
-      files["evals/degraded/demo-no-greeting.json"] = JSON.stringify({
-        skill: "demo",
-        description: "removes the greeting section by its lines",
-        removeLines: ["Always greet"],
+
+    it("when its heading is gone", async () => {
+      const r = await evolve(evolveRepo(), {
+        propose: [proposal({ "SKILL.md": renamed })],
+        onCall,
       });
+      expect(r.code, r.text).toBe(0);
+      expect(r.text).toMatch(/evals\/degraded\/\S+\.json does not apply.*## Greeting.*next run/);
     });
-    const text = renamed.replace("Always greet the owner", "Open with a welcome");
-    const quiet = await evolve(lines, { propose: [proposal({ "SKILL.md": text })], onCall });
-    expect(quiet.code, quiet.text).toBe(0);
-    expect(quiet.text).toMatch(/demo-no-greeting\.json changes nothing in demo.*next run/);
-    const same = await evolve(evolveRepo(), { propose: [better] });
-    expect(same.text).not.toMatch(/next run/);
+
+    it("when its line pattern finds nothing any more", async () => {
+      const dir = evolveRepo((files) => {
+        files["evals/degraded/demo-no-greeting.json"] = JSON.stringify({
+          skill: "demo",
+          description: "removes the greeting rule by its line",
+          removeLines: ["Always greet"],
+        });
+      });
+      const text = renamed.replace("Always greet the owner", "Open with a welcome");
+      const r = await evolve(dir, { propose: [proposal({ "SKILL.md": text })], onCall });
+      expect(r.code, r.text).toBe(0);
+      expect(r.text).toMatch(/demo-no-greeting\.json changes nothing in demo.*next run/);
+    });
+
+    it("and says nothing when it still works", async () => {
+      const r = await evolve(evolveRepo(), { propose: [better] });
+      expect(r.code, r.text).toBe(0);
+      expect(r.text).not.toMatch(/next run/);
+    });
   });
 
   it.each([
