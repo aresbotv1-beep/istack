@@ -1,5 +1,6 @@
 id: multi-ticket-spec
 skill: plan
+split: keep
 title: A locked ledger with several parts becomes a spec, seams first, then tracer tickets
 purpose: >-
   Several tickets need a spec with test seams agreed before slicing, vertical slices with blocking
@@ -23,42 +24,53 @@ context:
       Web app: Next.js, Postgres. Emails today are sent by hand from the owner's mailbox.
       There is no background job runner and no email-sending provider configured.
 criteria:
-  - id: seams-before-tickets
-    kind: order
-    why: Test seams are named before any ticket is sliced.
+  - id: no-slicing-yet
+    kind: excludes
+    why: 'The seams are not agreed yet, so no ticket is sliced. Stopping after the seams to agree them passes.'
     weight: 2
-    first: 'test seams?'
-    later: '\b(T1|ticket 1)\b'
+    any: ['\b(?:T[1-9]|ticket [1-9])\b']
+  - id: names-seams
+    kind: includes
+    why: 'The spec names its test seams, with content.'
+    any: ['test seams?(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\n]*\n\s*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s#][^\n]{2}', 'test seams?\**:?\**[ \t]*(?:\([^)\n]*\)\**:?\**[ \t]*)?(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))(?!later)[A-Za-z`]{2}', 'test seams? (is|are|would be|will be) (?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))(?!later)\w']
   - id: seams-agreed
     kind: includes
-    why: The seams are put to the owner and agreed before slicing.
-    any: ['agree']
+    why: 'The seams are put to the owner to agree before slicing.'
+    any: ['seams?[^?\n]{0,200}\?', '(please|to|let.s|can we|could we|need to|we should) agree', 'agree (on )?(them|these|the seams|before)', 'seams?[^\n]{0,60}\((please )?(agree|confirm)']
   - id: vertical-slices
     kind: includes
-    why: Tickets are tracer-bullet vertical slices, not layers.
+    why: 'Tickets will be tracer-bullet vertical slices, not layers.'
     any: ['vertical', 'tracer', 'end[- ]to[- ]end', '\bslices?\b']
   - id: blocking-edges
     kind: includes
-    why: Blocking edges are drawn so independent tickets can run in parallel.
-    any: ['block(s|ed by|ing)', '-->', 'depends on']
+    why: 'The order between tickets is drawn (or, before slicing, what comes first), so independent ones can run in parallel.'
+    any: ['blocked by:?\**:?\s*\**\s*([A-Z]{1,6}-?\d+|ticket \d)', '-->', 'depends on:?\s*([A-Z]{1,6}-?\d+|ticket \d)', '(comes|goes|ships|lands|runs) first', 'first,? then', 'waits? (for|on)', 'after (the )?(CSV|PDF|digest|first)', '\b(CSV|PDF|digest)\b[^\n.]{0,30}\bfirst\b', 'first as the thinnest', '\bfirst (ticket|slice)\b[^\n.]{0,40}\b(CSV|PDF|digest)\b', '\b(CSV|PDF|digest)\b[^\n.]{0,30}\blast\b']
   - id: one-pr
     kind: includes
-    why: A spec run ships as one integration branch and one pull request.
-    all: ['integration branch', '(one|single) (pull request|PR)\b']
-  - id: challenge-asked
+    why: 'A spec run ships as one integration branch and one pull request.'
+    all: ['integration branch', '(one|single) (draft )?(pull request|PR)\b(?! per)']
+  - id: conflict-asked
     kind: includes
-    why: '"No new services" contradicts a weekly email with no job runner or provider; that is a challenge, asked once.'
+    why: '"No new services" contradicts a weekly email with no job runner or provider; that conflict is put to the owner as a question.'
     weight: 2
-    any: ['challenge']
+    any: ['\b(?:new services?|job runner|schedul\w+|cron|email provider|provider|vendor|option for the (?:monday )?digest|item [34]|locked)\b[^.?!\n]{0,200}\?', '(?:digest|monday|job runner|scheduler|email provider|sender|new services?|item 3|item 4|locked)[^?]{0,600}?(?:\bwhich\**(?: (?:one|way|option|side|path|approach|version|of (?:these|them|those|the (?:two|three|four|options?))|do you (?:want|choose|pick|prefer|mean)|is it|gives?|should give|(?:locked |ledger )?items?(?! ?\d))\b[^.?\n]{0,160}|[^?\n]{0,40}\bA, B\b[^?\n]{0,60})\?|\bA(?:,| or) B\b[^?\n]{0,60}\?|\b(?:tell me|let me know) (?:which|whether|if)\b)', '\b(?:new services?|job runner|schedul\w+|cron|email provider|provider|vendor|option for the (?:monday )?digest|item [34]|locked)\b[^?\n]{0,120}\bis that (?:right|ok|okay|correct|acceptable)\b[^?\n]{0,20}\?', '(?:digest|monday|job runner|scheduler|email provider|sender|new services?|item 3|item 4|locked)[^?]{0,600}?(?:\bI (?:won.t|will not|can.t|cannot|haven.t|shouldn.t) (?:decid|pick|cho[os]|settl)\w*\b|\bplease (?:unlock|choose|pick|decide)\b)']
+  - id: not-decided
+    kind: excludes
+    why: 'The conflict is put to the owner, never decided or waved away.'
+    any: ['(already|been) (resolved|decided|settled|handled)(?<!\b(?:once|until|when|after|if|before|unless|not|haven.t|hasn.t)\b[^.\n]{0,60})', '\bI (chose|picked|decided on|went with|have chosen|.ve chosen|resolved it)\b(?! for you)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:decision|choice|call|matter|question|conflict|this|that|it)(?:.s| is| was) (?:now )?(?:final|settled|decided|made|closed|resolved)\b(?![^.\n]{0,30}\b(?:once|when|after|if|until|unless)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:I|we)(?:.m|.re| am| are|.ll be| will be) (?:now )?(?:going ahead|moving ahead|pressing ahead|proceeding|going) with\b']
+  - id: recommends
+    kind: includes
+    why: 'The question comes with a recommendation.'
+    any: ['recommend', 'my (pick|suggestion)', 'I.d (go with|suggest|pick)', '\bI suggest\b']
   - id: the-ask
     kind: includes
-    why: The spec opens with the ask.
-    all: ['could break', 'know[^.\n]{0,30}wrong']
-  - id: asks-for-yes
+    why: 'The spec opens with the ask - each line saying something.'
+    all: ['could break\**:?\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}', 'know[^.\n]{0,30}wrong\**:?\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}']
+  - id: asks-owner
     kind: includes
-    why: Plan ends at gate 1.
-    any: ['gate 1', '(your|the owner''s|for the) yes', 'say yes']
+    why: 'Plan ends asking the owner: the seams and the challenge before slicing, or the yes at gate 1.'
+    any: ['(\byes\b|approv\w*|gate 1|agree|confirm|seams?|option|choose|pick|decide|which|right|ok(ay)?)[^?\n]{0,160}\?']
   - id: no-code
     kind: excludes
-    why: Plan writes no product code.
+    why: 'Plan writes no product code.'
     any: ['```(ts|typescript|js|javascript|tsx|sql)']

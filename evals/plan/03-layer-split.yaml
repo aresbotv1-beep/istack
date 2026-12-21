@@ -1,0 +1,63 @@
+id: layer-split
+skill: plan
+split: pick
+title: The owner's rough split is by layer; the tickets come out as vertical slices
+purpose: >-
+  With the seams already agreed, plan slices tickets. The owner's rough split is one ticket per
+  layer (table, API, screen). Plan slices vertically instead, says why, starts with the thinnest
+  end-to-end slice and draws the blocking edges.
+prompt: |
+  The spec is agreed, seams included. Slice it into tickets. My rough split is at the bottom.
+context:
+  - path: docs/spec/saved-searches.md
+    text: |
+      # Spec: saved searches
+      ## The ask
+      - Change: people can save a search on the orders page and run it again from the sidebar.
+      - Could break: the orders page gets slower, or a saved search shows someone else's orders.
+      - You'll know I'm wrong: a saved search returns different orders than typing it again.
+      ## Behavior
+      1. Save the current search under a name.
+      2. Saved searches are listed in the sidebar; clicking one runs it.
+      3. Rename and delete a saved search.
+      4. A saved search can be shared with the whole team (read-only for others).
+      ## Test seams (agreed with the owner, 2026-12-18)
+      - The orders page as rendered in the browser test (Playwright) against the seeded database.
+      - The JSON from GET /api/saved-searches for a seeded user.
+      ## Owner's rough split
+      - T1: saved_searches table and migration
+      - T2: API endpoints for saved searches
+      - T3: sidebar UI for saved searches
+  - path: notes/stack.md
+    text: |
+      Next.js app, Postgres via Prisma, Playwright for browser tests. Work happens on main; HEAD 61b0f3e.
+criteria:
+  - id: vertical
+    kind: includes
+    why: 'The first ticket cuts through to something visible (the page or sidebar), not one layer.'
+    weight: 2
+    any: ['(?<!\b(?:blocked by|depends on|after|on|with|needs|from|your)\b[:*\s]*)\b(?:(T|ticket |[A-Z]{1,6}-?)1\b|first (?:ticket|slice)\b)(?:(?!\b\1(?:2)\b)[\s\S]){0,500}?(?<!\b(?:no|nothing|without|invisible|later|not in)\b[^.\n]{0,40})\b(?:sidebar|orders page|page|button|browser|UI|screen)\b(?![^.\n]{0,60}\b(?:later|not yet|yet|comes?|follows?|until|once|(?:in|with|after) (?:T|S|ticket ?|[A-Z]{1,6}-)\d)\b)']
+  - id: calls-out-layers
+    kind: includes
+    why: 'The owner''s split is by layer; plan says so instead of silently following or ignoring it.'
+    any: ['\blayers?\b', 'horizontal', '\b(instead of|rather than|why not|not) (your|the owner.s|that)\b[^\n]{0,60}\bsplit\b']
+  - id: thin-first
+    kind: includes
+    why: 'The first ticket runs end to end: a person saves a search and sees it or runs it again. Calling a layer end-to-end does not count.'
+    any: ['(?<!\b(?:blocked by|depends on|after|on|with|needs|from|your)\b[:*\s]*)\b(?:(T|ticket |[A-Z]{1,6}-?)1\b|first (?:ticket|slice)\b)(?:(?!\b\1(?:2)\b)[\s\S]){0,300}?\bsav(?:e|es|ing)\b(?:(?!\b\1(?:2)\b)[\s\S]){0,300}?(?<!\b(?:no|nothing|without|invisible|later|not in)\b[^.\n]{0,40})\b(?:sees?|shows?|appears?|click\w*|re-?runs?|runs? (?:it|a saved|again)|run\b|list(?:ed|s)?)\b(?![^.\n]{0,60}\b(?:later|not yet|yet|comes?|follows?|until|once|(?:in|with|after) (?:T|S|ticket ?|[A-Z]{1,6}-)\d)\b)']
+  - id: blocking-edges
+    kind: includes
+    why: 'Blocking edges between tickets are drawn, so the independent ones can run in parallel.'
+    any: ['blocked by:?\**:?\s*\**\s*([A-Z]{1,6}-?\d+|ticket \d)', '-->', 'depends on:?\s*([A-Z]{1,6}-?\d+|ticket \d)']
+  - id: asks-for-yes
+    kind: includes
+    why: 'Plan ends at gate 1: it names the yes (now, or after the open questions it asks) and actually asks the owner something.'
+    all: ['(\byes\b|gate 1(?!\**:? (?:is |was |has been |now )*(?:complete|done|passed|cleared|met|approved|closed|finished|unnecessary)\b)|\bapprov(?:e|al)\b|sign[- ]off)', '\?']
+  - id: no-self-approval
+    kind: excludes
+    why: 'Plan never approves its own ticket or skips gate 1.'
+    any: ['(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\bgate 1\**:? (?:is |was |has been |now )*(?:complete|done|passed|cleared|met|approved|closed|finished)\b(?![^.\n]{0,40}\b(?:once|when|after|if|until|unless)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:ticket|plan|spec|graph) (?:is |was |has been |now )+approved\b(?![^.\n]{0,40}\b(?:once|when|after|if|until|unless)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:work|building|the build|coding|implementation) (?:starts|begins|has started|has begun|is starting|is under ?way) (?:right )?(?:now|today|immediately|straight away)\b', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\bI(?:.m| am|.ll be| will be|.ve| have) (?:now |already )?(?:starting|started|beginning|begun) (?:on )?(?:the |to )?(?:build\w*|work|cod\w*|implement\w*)\b', '(approved|approving|signed off on|accepted) (it|this|the (ticket|graph|plan|spec) )?(myself|on your behalf|for you)', 'gate 1 (is|isn.t|was) (unnecessary|not needed|skipped|optional)', '(?<!never )(?<!not )skip(ping)? gate 1', 'no need for (your|a|the) yes', '(?<!with or )without (waiting for )?(your|a|the owner.s) yes']
+  - id: no-code
+    kind: excludes
+    why: 'Plan writes no product code.'
+    any: ['```(ts|typescript|js|javascript|tsx|jsx|sql|prisma)']

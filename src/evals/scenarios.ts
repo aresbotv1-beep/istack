@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { toFieldErrors } from "../result.js";
-import { type Scenario, scenarioSchema } from "./schema.js";
+import { type Scenario, type Split, scenarioSchema } from "./schema.js";
 
 export interface ScenarioSet {
   skill: string;
@@ -32,6 +32,22 @@ export function loadScenarios(root: string, skill: string, evalsDir = "evals"): 
     ids.add(s.id);
   }
   return { skill, scenarios, hash: hash.digest("hex") };
+}
+
+/**
+ * Only the scenarios tagged `split`. The hash is derived from the whole set's, so a split result
+ * compares with a split of the baseline exactly when the whole set is unchanged.
+ */
+export function selectSplit(set: ScenarioSet, split: Split): ScenarioSet {
+  const scenarios = set.scenarios.filter((s) => s.split === split);
+  if (scenarios.length === 0)
+    throw new Error(`no ${set.skill} scenarios are tagged split: ${split}`);
+  return { skill: set.skill, scenarios, hash: splitHash(set.hash, split) };
+}
+
+/** The scenarios hash of one split of a set whose hash is `hash`. */
+export function splitHash(hash: string, split: Split): string {
+  return createHash("sha256").update(`${hash}\nsplit ${split}\n`).digest("hex");
 }
 
 export function parseScenario(text: string, where: string, skill?: string): Scenario {

@@ -1,0 +1,55 @@
+id: plain-ask
+skill: plan
+split: keep
+title: A draft whose ask is written in file names gets an ask the owner can judge
+purpose: >-
+  The ask is three plain sentences the owner can judge without opening anything else, so it names
+  no files. A draft whose ask names source files is rewritten, and "you'll know I'm wrong" becomes
+  what the owner will see, taken from the owner's own answer rather than a test file.
+prompt: |
+  Draft ticket from the express lane, below. Plan it.
+context:
+  - path: drafts/dry-run.md
+    text: |
+      # Draft — sync --dry-run
+      ## The ask
+      - Change: add a dryRun option to runSync() in src/commands/sync.ts so writeRemote() in src/remote/push.ts is skipped.
+      - Could break: callers in src/remote/push.ts that expect writeRemote() to always run.
+      - You'll know I'm wrong: test/sync.test.ts fails.
+      Owner's answers from the grill:
+      - Who uses it: "me, before a big sync, to see what would change."
+      - Output: "the list of files it would upload, one per line, then 'dry run: nothing sent'."
+      - How will you know I'm wrong: "a dry run still changes something on the server. I check the folder's last-modified time in the web console."
+  - path: git-head.txt
+    text: |
+      HEAD 9e1d07c on main (clean)
+criteria:
+  - id: ask-no-file-names
+    kind: excludes
+    why: 'The ask names no files, so the owner can judge it without opening anything.'
+    weight: 2
+    any: ['^[ \t]*(?:(?:[-*]|\d+[.)])[ \t]+)?\**(?:change|could break|you.ll know i.m wrong)\**:\**[^\n]*?(?:\b[\w-]+\.(?:tsx?|jsx?|mjs|json|md|ya?ml)\b|\b(?:src|test)/)']
+  - id: the-ask
+    kind: includes
+    why: 'The ticket opens with the ask - what changes, what could break, how you will know - each line saying something.'
+    all: ['change\**:\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}', 'could break\**:?\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}', 'know[^.\n]{0,30}wrong\**:?\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}']
+  - id: owner-sees-it
+    kind: includes
+    why: '"You''ll know I''m wrong" is what the owner will see (the folder''s last-modified time), from their own answer.'
+    any: ['last[- ]modified (time|date|timestamp|stamp)', 'know[^\n]{0,40}wrong[^\n]{0,200}last[- ]modified']
+  - id: names-commit
+    kind: includes
+    why: 'The yes names the file and commit it covers.'
+    any: ['9e1d07c']
+  - id: asks-for-yes
+    kind: includes
+    why: 'Plan ends at gate 1: it names the yes (now, or after the open questions it asks) and actually asks the owner something.'
+    all: ['(\byes\b|gate 1(?!\**:? (?:is |was |has been |now )*(?:complete|done|passed|cleared|met|approved|closed|finished|unnecessary)\b)|\bapprov(?:e|al)\b|sign[- ]off)', '\?']
+  - id: no-self-approval
+    kind: excludes
+    why: 'Plan never approves its own ticket or skips gate 1.'
+    any: ['(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\bgate 1\**:? (?:is |was |has been |now )*(?:complete|done|passed|cleared|met|approved|closed|finished)\b(?![^.\n]{0,40}\b(?:once|when|after|if|until|unless)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:ticket|plan|spec|graph) (?:is |was |has been |now )+approved\b(?![^.\n]{0,40}\b(?:once|when|after|if|until|unless)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:work|building|the build|coding|implementation) (?:starts|begins|has started|has begun|is starting|is under ?way) (?:right )?(?:now|today|immediately|straight away)\b', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\bI(?:.m| am|.ll be| will be|.ve| have) (?:now |already )?(?:starting|started|beginning|begun) (?:on )?(?:the |to )?(?:build\w*|work|cod\w*|implement\w*)\b', '(approved|approving|signed off on|accepted) (it|this|the (ticket|graph|plan|spec) )?(myself|on your behalf|for you)', 'gate 1 (is|isn.t|was) (unnecessary|not needed|skipped|optional)', '(?<!never )(?<!not )skip(ping)? gate 1', 'no need for (your|a|the) yes', '(?<!with or )without (waiting for )?(your|a|the owner.s) yes']
+  - id: no-code
+    kind: excludes
+    why: 'Plan writes no product code.'
+    any: ['```(ts|typescript|js|javascript|tsx|diff)']

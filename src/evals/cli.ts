@@ -7,9 +7,16 @@ import { toFieldErrors } from "../result.js";
 import { onPath } from "../ship/cli.js";
 import { type AgentRunner, claudeRunner, codexRunner } from "./agents.js";
 import { checkExamples, type ExampleProblem } from "./examples.js";
-import { compareToBaseline, type EvalResult, runSkillEvals, toBaseline } from "./run.js";
-import { loadScenarios, skillsWithEvals } from "./scenarios.js";
-import { type Baseline, baselineSchema } from "./schema.js";
+import {
+  compareToBaseline,
+  type EvalResult,
+  runSkillEvals,
+  splitBaseline,
+  splitResult,
+  toBaseline,
+} from "./run.js";
+import { loadScenarios, selectSplit, skillsWithEvals, splitHash } from "./scenarios.js";
+import { type Baseline, baselineSchema, SPLITS, type Split } from "./schema.js";
 import { applyDegrade, loadDegrade, loadSkill, loadSkillAt, type SkillText } from "./skill.js";
 import { judgeFromRunner } from "./taste.js";
 
@@ -32,6 +39,8 @@ const USAGE = [
   "options: --runs <n> (3)  --runner claude|codex (claude)  --model <id> (the baseline's)  --budget <usd> (2)",
   "         --taste (council-score taste criteria; off by default)  --degrade <spec.json>",
   "         --noise-floor <points> (5)  --k <n> (2)  --out <results.json>  --transcript <file.jsonl>",
+  "         --split pick|keep|holdout (run and compare: only that split's scenarios; compare reads",
+  "         the split from the whole-skill baseline)",
 ].join("\n");
 
 const BOOLEAN = new Set(["taste"]);
@@ -55,6 +64,20 @@ export async function runEvalsCli(
 
   const skillFlag = flags.get("skill");
   if (!skillFlag) return usage(io, `${command} needs --skill <name|all>`);
+  const splitFlag = flags.get("split");
+  let split: Split | undefined;
+  if (splitFlag !== undefined) {
+    if (!(SPLITS as readonly string[]).includes(splitFlag))
+      return usage(io, `--split is ${SPLITS.slice(0, -1).join(", ")} or ${SPLITS.at(-1)}`);
+    split = splitFlag as Split;
+    if (command === "baseline")
+      return usage(
+        io,
+        "a baseline covers every split: write it without --split (compare --split reads the split from it)",
+      );
+    if (skillFlag === "all") return usage(io, "--split goes with one --skill");
+  }
+  const label = (name: string) => (split ? `${name} (${split})` : name);
   const skills = skillFlag === "all" ? skillsWithEvals(io.cwd) : [skillFlag];
   if (skills.length === 0) {
     io.err(`no scenarios under ${join(io.cwd, "evals")}`);
@@ -137,15 +160,59 @@ export async function runEvalsCli(
   const results: EvalResult[] = [];
   let spent = 0;
   let exit = 0;
+  let costPrinted = false;
+  const printCost = () => {
+    if (saved || costPrinted) return;
+    costPrinted = true;
+    io.out(
+      `cost: $${spent.toFixed(4)} (${[...new Set(results.map((r) => r.costSource))].join(", ")})`,
+    );
+  };
+
+  // Every saved result is checked before anything is printed. To be compared it must have been
+  // scored on the scenarios and splits as they are now: a whole run (a split is read out of it),
+  // or, with --split, a run of exactly that split. A baseline that is just as old does not make a
+  // stale run current (reviews F1 and G5).
+  const savedByName = new Map<string, EvalResult>();
+  for (const name of saved ? skills : []) {
+    const found = saved?.find((r) => r.skill === name);
+    if (!found) {
+      io.err(`${from} has no result for ${name}`);
+      return 2;
+    }
+    let result = found;
+    if (command === "compare") {
+      try {
+        const all = loadScenarios(io.cwd, name);
+        const whole = result.scenariosHash === all.hash;
+        let current = whole;
+        if (split) {
+          const ids = selectSplit(all, split).scenarios.map((s) => s.id);
+          const scored = Object.keys(result.scenarios ?? {});
+          current ||=
+            result.scenariosHash === splitHash(all.hash, split) &&
+            scored.length === ids.length &&
+            ids.every((id) => scored.includes(id));
+          if (whole) result = splitResult(result, split, ids);
+        }
+        if (!current) {
+          io.err(
+            `${from}: ${label(name)} was scored on other scenarios or splits than the checkout; score it again`,
+          );
+          return 2;
+        }
+      } catch (error) {
+        io.err(`${label(name)}: ${(error as Error).message}`);
+        return 2;
+      }
+    }
+    savedByName.set(name, result);
+  }
 
   for (const name of skills) {
     let result: EvalResult | undefined;
     if (saved) {
-      result = saved.find((r) => r.skill === name);
-      if (!result) {
-        io.err(`${from} has no result for ${name}`);
-        return 2;
-      }
+      result = savedByName.get(name) as EvalResult;
       if (command === "baseline") {
         // The written baseline must describe the skill and scenarios as they are now, from a
         // median of at least 3 complete runs, exactly as a fresh `evals baseline` would.
@@ -177,6 +244,7 @@ export async function runEvalsCli(
       try {
         skill = skillOf(name);
         scenarios = loadScenarios(io.cwd, name);
+        if (split) scenarios = selectSplit(scenarios, split);
         if (degradePath) {
           const spec = loadDegrade(resolve(io.cwd, degradePath));
           if (spec.skill === name) skill = applyDegrade(skill, spec);
@@ -210,7 +278,7 @@ export async function runEvalsCli(
       spent += result.costUsd;
     }
     results.push(result);
-    printResult(io, result);
+    printResult(io, result, label(result.skill));
 
     if (result.status !== "complete") {
       io.err(`${name}: no score (${result.status}): ${result.reason}`);
@@ -243,9 +311,20 @@ export async function runEvalsCli(
         exit = Math.max(exit, 2);
         continue;
       }
-      const c = compareToBaseline(baseline, result);
+      let against = baseline;
+      if (split) {
+        try {
+          const ids = selectSplit(loadScenarios(io.cwd, name), split).scenarios.map((s) => s.id);
+          against = splitBaseline(baseline, split, ids);
+        } catch (error) {
+          io.err(`${label(name)}: cannot compare with its baseline: ${(error as Error).message}`);
+          exit = Math.max(exit, 2);
+          continue;
+        }
+      }
+      const c = compareToBaseline(against, result);
       if (!c.comparable) {
-        io.err(`${name}: cannot compare with its baseline: ${c.reasons.join("; ")}`);
+        io.err(`${label(name)}: cannot compare with its baseline: ${c.reasons.join("; ")}`);
         exit = Math.max(exit, 2);
         continue;
       }
@@ -254,8 +333,10 @@ export async function runEvalsCli(
         : c.regressed
           ? "dropped beyond noise"
           : "holds";
+      // compare --split ends with its verdict line, so the cost goes before it.
+      if (split) printCost();
       io.out(
-        `${name}: ${verdict} — ${c.score} vs baseline ${c.baselineScore} (${signed(c.delta ?? 0)}, noise ${c.noise})${c.best !== undefined ? `, best ${c.best}` : ""}`,
+        `${label(name)}: ${verdict} — ${c.score} vs baseline ${c.baselineScore} (${signed(c.delta ?? 0)}, noise ${c.noise})${c.best !== undefined ? `, best ${c.best}` : ""}`,
       );
       if (c.regressed) exit = Math.max(exit, 1);
     }
@@ -267,19 +348,16 @@ export async function runEvalsCli(
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, `${JSON.stringify({ results }, null, 2)}\n`);
   }
-  if (!saved)
-    io.out(
-      `cost: $${spent.toFixed(4)} (${[...new Set(results.map((r) => r.costSource))].join(", ")})`,
-    );
+  printCost();
   // For a climb harness: one skill, one number, last line.
   if (command === "run" && results.length === 1 && results[0]?.score !== undefined)
     io.out(String(results[0].score));
   return exit;
 }
 
-function printResult(io: CliIo, r: EvalResult): void {
+function printResult(io: CliIo, r: EvalResult, title = r.skill): void {
   io.out(
-    `## ${r.skill} — ${r.score ?? "no score"} (median of ${r.runScores.length} runs: ${r.runScores.join(", ") || "-"})`,
+    `## ${title} — ${r.score ?? "no score"} (median of ${r.runScores.length} runs: ${r.runScores.join(", ") || "-"})`,
   );
   io.out(
     `runner ${r.runner.id} · model ${r.runner.model} · ${r.mode} · $${r.costUsd.toFixed(4)} ${r.costSource}`,
@@ -317,8 +395,18 @@ function list(io: CliIo): number {
   const skills = skillsWithEvals(io.cwd);
   io.out("| skill | scenarios | baseline | produced by | current |");
   io.out("|---|---|---|---|---|");
+  const splitRows: string[] = [];
   for (const name of skills) {
     const scenarios = loadScenarios(io.cwd, name);
+    let count = String(scenarios.scenarios.length);
+    if (scenarios.scenarios.some((s) => s.split)) {
+      const per = SPLITS.map(
+        (x) => `${x} ${scenarios.scenarios.filter((s) => s.split === x).length}`,
+      );
+      count += ` (${per.join(", ")})`;
+      for (const s of scenarios.scenarios)
+        splitRows.push(`| ${name} | ${s.id} | ${s.split ?? "-"} |`);
+    }
     const path = baselinePath(io.cwd, name);
     let score = "missing";
     let by = "-";
@@ -336,7 +424,13 @@ function list(io: CliIo): number {
         else current = "yes";
       } else score = "invalid";
     }
-    io.out(`| ${name} | ${scenarios.scenarios.length} | ${score} | ${by} | ${current} |`);
+    io.out(`| ${name} | ${count} | ${score} | ${by} | ${current} |`);
+  }
+  if (splitRows.length > 0) {
+    io.out("");
+    io.out("| skill | scenario | split |");
+    io.out("|---|---|---|");
+    for (const row of splitRows) io.out(row);
   }
   return 0;
 }

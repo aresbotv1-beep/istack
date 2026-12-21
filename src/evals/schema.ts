@@ -93,6 +93,14 @@ export type TasteCriterion = z.output<typeof tasteCriterionSchema>;
 export const criterionSchema = z.union([deterministicCriterionSchema, tasteCriterionSchema]);
 export type Criterion = z.output<typeof criterionSchema>;
 
+/**
+ * Which test set a scenario belongs to, for a skill that improves itself (HL-1): `pick` is what an
+ * improver may learn from, `keep` decides whether an edit is kept, `holdout` is held back and only
+ * checked after. A scenario with no split counts only in the whole-skill score.
+ */
+export const SPLITS = ["pick", "keep", "holdout"] as const;
+export type Split = (typeof SPLITS)[number];
+
 export const scenarioSchema = z
   .strictObject({
     id: z.string().regex(/^[a-z0-9-]+$/, "lower-case letters, digits and dashes"),
@@ -100,6 +108,7 @@ export const scenarioSchema = z
     title: z.string().min(1),
     /** Why this scenario exists: the behavior of the skill it pins. */
     purpose: z.string().min(1),
+    split: z.enum(SPLITS).optional(),
     /** The owner's message, as they would type it. */
     prompt: z.string().min(1),
     /** Files the agent would have read before replying. Given inline; the agent has no tools. */
