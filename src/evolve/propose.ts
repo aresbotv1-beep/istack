@@ -237,7 +237,9 @@ const FENCE = /^(`{3,}|~{3,})\s*([\w-]*)$/;
 function unfenced(path: string, text: string, old: string): string {
   const lines = text.trim().split("\n");
   const open = FENCE.exec(lines[0] as string);
-  if (!open || lines.length < 2 || lines.at(-1)?.trim() !== open[1]) return text;
+  const close = FENCE.exec(lines.at(-1)?.trim() ?? "");
+  if (!open || lines.length < 2 || close?.[2] !== "" || !close[1]?.startsWith(open[1] as string))
+    return text;
   const inner = lines.slice(1, -1);
   const first = (all: string[]) => all.find((l) => l.trim() !== "")?.trim() ?? "";
   const before = first(old.split("\n"));
