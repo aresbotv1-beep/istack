@@ -3,12 +3,14 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { CliIo } from "../cli.js";
@@ -108,6 +110,8 @@ export async function runEvolveCli(
   };
   if (basename(log).toLowerCase() === basename(files.rejected))
     return usage(io, "--log can't be rejected.jsonl: that file keeps the edits of every run");
+  if (/\.(lock|ledger\.json|proposals\.md)$/i.test(log))
+    return usage(io, "--log can't end in .lock, .ledger.json or .proposals.md: a run writes those");
 
   try {
     for (const given of Object.values(files)) {
@@ -213,16 +217,21 @@ async function evolve(run: {
   // 1. The free refusals: no agent has been called yet.
   let all: ScenarioSet;
   let degraded: { id: string; skill: SkillText };
+  const tests = mkdtempSync(join(tmpdir(), "istack-evolve-tests-"));
   try {
-    all = loadScenarios(io.cwd, name);
+    from.copy([join("evals", name), join("evals", "degraded")], tests);
+    all = loadScenarios(tests, name);
     const few = SPLITS.map((s) => ({ s, n: all.scenarios.filter((x) => x.split === s).length }));
     if (few.some(({ n }) => n < MIN_SCENARIOS))
       throw new Error(
         `${few.map(({ s, n }) => `${s} has ${n}`).join(", ")} scenarios; each split needs ${MIN_SCENARIOS}`,
       );
-    degraded = degradedSkill(io.cwd, base);
+    degraded = degradedSkill(tests, base);
   } catch (error) {
-    return refuse({ change: name, reason: (error as Error).message });
+    const reason = (error as Error).message.replaceAll(`${tests}/`, "");
+    return refuse({ change: name, reason });
+  } finally {
+    rmSync(tests, { recursive: true, force: true });
   }
   const sets = Object.fromEntries(SPLITS.map((s) => [s, selectSplit(all, s)])) as Record<
     Split,

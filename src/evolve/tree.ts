@@ -16,18 +16,22 @@ export function git(
   args: string[],
   extras: GitExtras = {},
 ): { code: number; stdout: string; stderr: string } {
-  const r = spawnSync("git", args, {
-    cwd,
-    encoding: "utf8",
-    maxBuffer: 32 * 1024 * 1024,
-    input: extras.input,
-    env: {
-      ...process.env,
-      // Even `git status` rewrites the owner's index otherwise.
-      GIT_OPTIONAL_LOCKS: "0",
-      ...(extras.index ? { GIT_INDEX_FILE: extras.index } : {}),
-    },
-  });
+  const run = () =>
+    spawnSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      maxBuffer: 32 * 1024 * 1024,
+      input: extras.input,
+      env: {
+        ...process.env,
+        // Even `git status` rewrites the owner's index otherwise.
+        GIT_OPTIONAL_LOCKS: "0",
+        ...(extras.index ? { GIT_INDEX_FILE: extras.index } : {}),
+      },
+    });
+  let r = run();
+  // Ctrl-C stops git too, also while a win is being committed. Each command here is safe to repeat.
+  if (r.signal) r = run();
   return {
     code: r.status ?? 1,
     stdout: r.stdout ?? "",
@@ -90,6 +94,22 @@ export class StartingCommit {
       modes.set(path, entry.split(" ")[0] as string);
     }
     return new StartingCommit(cwd, dir, head, skill, modes);
+  }
+
+  /**
+   * Copies the committed files under `folders` to `to`: no filter has changed them, and later
+   * edits in the checkout can't.
+   */
+  copy(folders: readonly string[], to: string): void {
+    const args = ["--literal-pathspecs", "ls-tree", "-r", "-z", this.head, "--", ...folders];
+    for (const entry of must(this.cwd, args).split("\0").filter(Boolean)) {
+      const tab = entry.indexOf("\t");
+      const [mode, , blob] = entry.slice(0, tab).split(" ") as [string, string, string];
+      const path = entry.slice(tab + 1);
+      if (!mode.startsWith("100")) throw new Error(`${path} is not a regular file in git`);
+      mkdirSync(dirname(join(to, path)), { recursive: true });
+      writeFileSync(join(to, path), must(this.cwd, ["cat-file", "blob", blob]));
+    }
   }
 
   /**

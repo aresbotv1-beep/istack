@@ -239,11 +239,15 @@ function unfenced(path: string, text: string, old: string): string {
   const open = FENCE.exec(lines[0] as string);
   if (!open || lines.length < 2 || lines.at(-1)?.trim() !== open[1]) return text;
   const inner = lines.slice(1, -1);
-  const first = (all: string[]) => all.find((l) => l.trim() !== "")?.trim();
+  const first = (all: string[]) => all.find((l) => l.trim() !== "")?.trim() ?? "";
+  const before = first(old.split("\n"));
+  // With code blocks of the file's own at both ends, the next fence would close the first block.
+  const next = inner.map((l) => FENCE.exec(l.trim())).find((m) => m !== null);
   const around =
     !path.endsWith(".md") ||
     /^(md|markdown)$/i.test(open[2] as string) ||
-    first(inner) === first(old.split("\n"));
+    first(inner) === before ||
+    (open[2] === "" && next?.[2] !== "" && !FENCE.test(before));
   return around ? inner.join("\n") : text;
 }
 

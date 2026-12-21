@@ -26,14 +26,15 @@ export interface StageSpend {
 const ENOUGH_CALLS = 3;
 /** A written token costs about five times a read one with every provider istack runs. */
 const OUTPUT_WEIGHT = 5;
-/** Room for a session thinking longer than its share of characters suggests. */
-const SESSION_MARGIN = 1.5;
+/** Room for a call that costs more than the eval calls so far suggest. */
+const MARGIN = 1.5;
 
 /**
  * One dollar cap over every call of a run. A call only starts when what it is expected to cost
  * still fits. The runner's flat price is a guess, more than twice the real one, that cut a real
- * run off early; so once a few eval calls are in, their measured average is what gets reserved. A
- * cap can still be passed by the part of one call that costs more than its reserve, never by more.
+ * run off early; so once a few eval calls are in, the dearest of them and a margin gets reserved.
+ * No price is known before a call, so one can still pass the cap. That ends the run as well: what
+ * is kept was paid for within the budget.
  *
  * A call that fails is made once more, so one outage doesn't lose a paid run. Both are paid for.
  */
@@ -43,10 +44,10 @@ export class Meter {
   readonly stages = Object.fromEntries(
     STAGES.map((stage) => [stage, { calls: 0, retries: 0, usd: 0 }]),
   ) as Record<Stage, StageSpend>;
-  /** Set once a call was turned down for want of budget. */
+  /** Set once a call was turned down for want of budget, or passed the cap. */
   stop: EvolveStop | undefined;
   private readonly sources = new Set<"measured" | "estimated">();
-  private evals = { calls: 0, usd: 0, size: 0 };
+  private evals = { calls: 0, usd: 0, size: 0, dearest: 0 };
   /** The most a session cost so far, per unit of size. */
   private sessionRate = 0;
 
@@ -62,12 +63,13 @@ export class Meter {
     return {
       ...this.runner,
       run: async (request) => {
-        const { calls, usd } = this.evals;
-        const reserve = calls >= ENOUGH_CALLS ? usd / calls : this.runner.costUsdPerCall;
+        const { calls, dearest } = this.evals;
+        const reserve = calls >= ENOUGH_CALLS ? dearest * MARGIN : this.runner.costUsdPerCall;
         const { reply, usd: cost } = await this.call(stage, request, reserve);
         if (reply.kind === "text") {
           this.evals.calls += 1;
           this.evals.usd += cost;
+          this.evals.dearest = Math.max(this.evals.dearest, cost);
           this.evals.size += size(request, reply.text.length);
         }
         return reply;
@@ -88,7 +90,7 @@ export class Meter {
   ): Promise<AgentReply> {
     const { usd, size: seen } = this.evals;
     const mine = size(request, expectedReplyChars);
-    const rate = Math.max(seen > 0 ? (usd / seen) * SESSION_MARGIN : 0, this.sessionRate);
+    const rate = Math.max(seen > 0 ? (usd / seen) * MARGIN : 0, this.sessionRate);
     const reserve = rate > 0 ? rate * mine : this.runner.costUsdPerCall;
     const { reply, usd: cost } = await this.call(stage, request, reserve, again);
     this.sessionRate = Math.max(this.sessionRate, cost / mine);
@@ -139,6 +141,11 @@ export class Meter {
     this.stages[stage].usd += usd;
     if (again) this.stages[stage].retries += 1;
     this.sources.add(measured ? "measured" : "estimated");
+    if (this.spentUsd > this.budgetUsd + 1e-9)
+      this.stop = new EvolveStop(
+        "budget",
+        `budget: $${this.spentUsd.toFixed(2)} spent, over the $${this.budgetUsd.toFixed(2)}: the last call cost $${usd.toFixed(2)}, more than expected`,
+      );
     return { reply, usd };
   }
 }

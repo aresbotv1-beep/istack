@@ -48,11 +48,20 @@ describe("reading a proposal", () => {
     ["inside the markers", proposal({ "SKILL.md": fence(BETTER, "markdown") })],
     ["inside the markers, without a language", proposal({ "SKILL.md": fence(BETTER) })],
     ["around the markers", marked.replace(/^[\s\S]*END FILE>>>\n/, (m) => fence(m, "text"))],
+    [
+      "around a file whose first line and inner code changed",
+      proposal({
+        "SKILL.md": BETTER,
+        "notes.md": fence(`# New title\n\n${fence("npm test\n", "sh")}`),
+      }),
+    ],
     ["around the whole reply", fence(`${marked}\n`)],
   ])("takes a code fence %s off", (_name, reply) => {
     const r = read(reply);
     expect(r).toMatchObject({ kind: "candidate", notes: "- pick-1:L2 has no date" });
-    if (r.kind === "candidate") expect(r.skill.files[0]?.text).toBe(BETTER);
+    if (r.kind !== "candidate") return;
+    expect(r.skill.files[0]?.text).toBe(BETTER);
+    expect(r.skill.files[1]?.text).toMatch(/^# /);
   });
 
   it("keeps code blocks that belong to the file", () => {

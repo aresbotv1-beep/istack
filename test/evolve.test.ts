@@ -1,8 +1,10 @@
+import { execFileSync } from "node:child_process";
 import {
   appendFileSync,
   chmodSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   renameSync,
   symlinkSync,
@@ -10,8 +12,9 @@ import {
   utimesSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { runCli } from "../src/cli.js";
 import { loadScenarios } from "../src/evals/scenarios.js";
 import { runEvolveCli } from "../src/evolve/cli.js";
@@ -191,9 +194,31 @@ describe("istack evolve --budget", () => {
     expect(treeState(dir)).toEqual(before);
   });
 
+  it("keeps nothing when the very last call passes the budget", async () => {
+    const dir = evolveRepo();
+    let confirming = 0;
+    const r = await evolve(
+      dir,
+      {
+        propose: [better],
+        onCall: (request) => {
+          const last = request.scenarioId === "keep-3" && request.system.includes("add the date");
+          if (!last || ++confirming < 6) return undefined;
+          return { kind: "text", text: "Hello there. Dated 2026, zone UTC.", costUsd: 0.5 };
+        },
+      },
+      ["--budget", "0.9"],
+    );
+    expect(confirming).toBe(6);
+    expect(r.code).toBe(1);
+    expect(r.last).toMatch(/stopped at the budget, nothing kept: .*last call cost \$0\.50/);
+    expect(keptBranch(dir)).toBe("");
+    expect(decisions(dir).at(-1)?.decision).toBe("revert");
+  });
+
   it("reserves what calls really cost, not the flat guess", async () => {
-    // The whole run costs $0.78. A flat $0.06 reserved per call would stop it five calls early.
-    const r = await evolve(evolveRepo(), { propose: [better] }, ["--budget", "0.78"]);
+    // The whole run costs $0.78. A flat $0.06 reserved per call would stop it four calls early.
+    const r = await evolve(evolveRepo(), { propose: [better] }, ["--budget", "0.79"]);
     expect(r.code, r.text).toBe(0);
   });
 
@@ -327,6 +352,40 @@ describe("istack evolve never touches the checkout", () => {
     expect(git(dir, "show", `${keptBranch(dir)}:${notes}`)).toContain("on a phone");
   });
 
+  it("measures on the committed tests, not what a filter makes of them on disk", async () => {
+    const dir = evolveRepo((files) => {
+      files[".gitattributes"] = "evals/demo/*.yaml filter=local\n";
+    });
+    git(dir, "config", "filter.local.smudge", "sed 's/harbour office/town hall/'");
+    git(dir, "config", "filter.local.clean", "sed 's/town hall/harbour office/'");
+    for (const id of ["pick-1", "keep-1", "holdout-1"])
+      unlinkSync(join(dir, `evals/demo/${id}.yaml`));
+    git(dir, "checkout", "--", "evals");
+    expect(readFileSync(join(dir, "evals/demo/keep-1.yaml"), "utf8")).toContain("town hall");
+    const r = await evolve(dir, { propose: [better] });
+    expect(r.code, r.text).toBe(0);
+    for (const call of r.calls) expect(call.user).not.toContain("town hall");
+  });
+
+  it("still commits the win when an interrupt stops git while the commit is made", async () => {
+    const dir = evolveRepo();
+    const bin = mkdtempSync(join(tmpdir(), "istack-evolve-git-"));
+    const real = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+    // As Ctrl-C does: this process and its git are stopped, once.
+    writeFileSync(
+      join(bin, "git"),
+      `#!/bin/sh\nif [ "$1" = commit-tree ] && [ ! -e "${bin}/hit" ]; then touch "${bin}/hit"; kill -INT ${process.pid}; kill -INT $$; fi\nexec "${real}" "$@"\n`,
+      { mode: 0o755 },
+    );
+    vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
+    const r = await evolve(dir, { propose: [better] });
+    await new Promise((resolve) => setImmediate(resolve));
+    vi.unstubAllEnvs();
+    expect(existsSync(join(bin, "hit"))).toBe(true);
+    expect(r.code, r.text).toBe(0);
+    expect(git(dir, "show", `${keptBranch(dir)}:skills/demo/SKILL.md`)).toBe(BETTER);
+  });
+
   it("says the win was kept when git is stopped just after it made the branch", async () => {
     const dir = evolveRepo();
     onRefUpdate(dir, "committed", 'kill -TERM "$PPID"');
@@ -430,6 +489,8 @@ describe("istack evolve arguments", () => {
     [["demo", "--budget", "0"], /--budget/],
     [["demo", "--runner", "gemini"], /--runner/],
     [["demo", "--log", "decision.tsv"], /not git-ignored/],
+    [["demo", "--log", ".artifacts/decision.tsv.lock"], /--log can't end in/],
+    [["demo", "--log", ".artifacts/decision.tsv.ledger.json"], /--log can't end in/],
   ])("exits 2 on %j without calling an agent", async (args, message) => {
     const dir = evolveRepo();
     const lines: string[] = [];

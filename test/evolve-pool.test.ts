@@ -394,9 +394,9 @@ describe("a failed agent call", () => {
 it.each([
   // Budget, then how many proposer, composer and pick calls were made before the stop.
   ["the second proposer", 0.58, [1, 0, 3]],
-  ["a candidate's pick run", 0.62, [2, 0, 4]],
+  ["a candidate's pick run", 0.63, [2, 0, 4]],
   ["the composer", 0.72, [2, 0, 9]],
-  ["the composed version's pick run", 1.38, [2, 1, 10]],
+  ["the composed version's pick run", 1.39, [2, 1, 10]],
 ])("the budget stops cleanly before %s", async (_name, budget, counts) => {
   const dir = evolveRepo();
   const before = treeState(dir);
