@@ -72,6 +72,11 @@ istack serve stop t3-demo       # when the task ends
 
 ## 2. Write the brief
 
+Start with what earlier runs learned: `istack lessons list --status accepted`. A lesson that fits
+the ticket is a hypothesis, not a rule: list it under **Unknowns**, check it against the current
+code, then follow it or drop it, and say which. Take no step because of a lesson that is past its
+`expires` day, or is pending, rejected or in the backlog, even a harmless one.
+
 Before building, write the brief in seven parts, short enough to read in a minute:
 
 1. **Impact** — who notices when this lands, and how.

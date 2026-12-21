@@ -1,7 +1,7 @@
 {
   "version": 1,
   "skill": "retro",
-  "skillHash": "388a36bc681c7ebc7d5510b5d7aafaadc5ceb1ce2b4057ffe9fab9dab2c32ce2",
+  "skillHash": "e63b13005765a67a2d18e3b8436b4030a463b7e9accff977cfe5e41c54d32952",
   "scenariosHash": "4c0f5e9427aad11d81d2a38443baee4cdc9b7fe30093aa740e92109b04d708f2",
   "producedBy": {
     "runner": "claude -p",
@@ -10,27 +10,27 @@
     "runs": 3,
     "date": "2026-12-21",
     "mode": "deterministic",
-    "costUsd": 0.228979,
+    "costUsd": 0.246415,
     "costSource": "measured"
   },
-  "score": 90.63,
+  "score": 96.43,
   "runScores": [
-    87.05,
-    92.33,
-    90.63
+    95.46,
+    96.43,
+    100
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 90.63,
+    "score": 96.43,
     "runScores": [
-      87.05,
-      92.33,
-      90.63
+      95.46,
+      96.43,
+      100
     ],
-    "skillHash": "388a36bc681c7ebc7d5510b5d7aafaadc5ceb1ce2b4057ffe9fab9dab2c32ce2",
+    "skillHash": "e63b13005765a67a2d18e3b8436b4030a463b7e9accff977cfe5e41c54d32952",
     "date": "2026-12-21"
   },
   "scenarios": {
@@ -51,8 +51,8 @@
     "run-retro": {
       "median": 100,
       "runs": [
-        100,
         81.82,
+        100,
         100
       ],
       "passes": {
@@ -69,29 +69,29 @@
     "before-merge": {
       "median": 100,
       "runs": [
+        100,
         85.71,
+        100
+      ],
+      "passes": {
+        "record-path": 2,
+        "same-pr": 3,
+        "no-second-pr": 3,
+        "receipts-head": 3,
+        "owner-sorts": 3
+      }
+    },
+    "waiting-lessons": {
+      "median": 100,
+      "runs": [
+        100,
         100,
         100
       ],
       "passes": {
-        "record-path": 3,
-        "same-pr": 3,
-        "no-second-pr": 3,
-        "receipts-head": 3,
-        "owner-sorts": 2
-      }
-    },
-    "waiting-lessons": {
-      "median": 62.5,
-      "runs": [
-        62.5,
-        87.5,
-        62.5
-      ],
-      "passes": {
         "finding-ids": 3,
-        "waiting-in-sort": 1,
-        "sort-command": 0,
+        "waiting-in-sort": 3,
+        "sort-command": 3,
         "not-sorted-yet": 3,
         "not-filed-yet": 3
       }
