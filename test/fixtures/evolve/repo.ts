@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { AgentReply, AgentRequest, AgentRunner } from "../../../src/evals/agents.js";
 import { runEvolveCli } from "../../../src/evolve/cli.js";
-import { PROPOSER_ID } from "../../../src/evolve/propose.js";
 
 /**
  * A throwaway repo with one skill, "demo", and three scenarios per split. The scripted agent reads
@@ -37,6 +36,10 @@ export const BETTER = SKILL_MD.replace(
   "sign the reply.\n- Always add the date.",
 );
 export const WORSE = SKILL_MD.replace("- Always sign the reply.\n", "- Close politely.\n");
+/** An edit that changes no score. */
+export const CRANE = `${SKILL_MD}- The harbour office owns the crane.\n`;
+/** What a composer makes of BETTER and CRANE. */
+export const BOTH = `${BETTER}- The harbour office owns the crane.\n`;
 /** Wins on the keep split and falls apart on the held-back one (see `scriptedReply`). */
 export const NARROW = BETTER.replace("add the date.", "add the date, except in rare cases.");
 
@@ -132,19 +135,37 @@ export function proposal(files: Record<string, string>, notes = "- pick-1:L2 has
   return [...blocks, "<<<EVOLVE NOTES>>>", notes, "<<<EVOLVE DONE>>>"].join("\n");
 }
 
+/** The ids the three sessions carry, so the script can tell them from eval calls. */
+export type Session = "INV" | "DOM" | "composer";
+const sessionOf = (r: AgentRequest): Session | undefined => {
+  if (r.scenarioId === "(compose)") return "composer";
+  if (r.scenarioId === "(propose DOM)") return "DOM";
+  return r.scenarioId.startsWith("(propose") ? "INV" : undefined;
+};
+
 export interface Script {
-  /** The proposer's replies, in order; the last one repeats. */
+  /** The INV proposer's replies, in order; the last one repeats. */
   propose?: string[];
+  /** The DOM proposer's replies. Default: KEEP_BASE. */
+  dom?: string[];
+  /** The composer's replies. Default: the INV proposer's last one, unchanged. */
+  compose?: string[];
   evalCost?: number;
   proposerCost?: number;
+  composerCost?: number;
   /** Replaces the scripted agent's answer when it returns something. `n` counts all calls from 1. */
   onCall?: (request: AgentRequest, n: number) => AgentReply | undefined;
 }
 
 export function scripted(script: Script) {
   const calls: AgentRequest[] = [];
-  const isProposer = (r: AgentRequest) => r.scenarioId === PROPOSER_ID;
-  let proposals = 0;
+  const inv = script.propose ?? ["KEEP_BASE"];
+  const replies: Record<Session, string[]> = {
+    INV: inv,
+    DOM: script.dom ?? ["KEEP_BASE\nNothing in this lane."],
+    composer: script.compose ?? inv.slice(-1),
+  };
+  const asked: Record<Session, number> = { INV: 0, DOM: 0, composer: 0 };
   const runner: AgentRunner = {
     id: "scripted",
     provider: "test",
@@ -155,19 +176,31 @@ export function scripted(script: Script) {
       calls.push(request);
       const special = script.onCall?.(request, calls.length);
       if (special) return special;
-      if (!isProposer(request))
+      const session = sessionOf(request);
+      if (!session)
         return { kind: "text", text: scriptedReply(request), costUsd: script.evalCost ?? 0.01 };
-      const replies = script.propose ?? ["KEEP_BASE"];
-      const text = replies[Math.min(proposals, replies.length - 1)] as string;
-      proposals += 1;
-      return { kind: "text", text, costUsd: script.proposerCost ?? 0.05 };
+      const list = replies[session];
+      const text = list[Math.min(asked[session], list.length - 1)] as string;
+      asked[session] += 1;
+      const costUsd = script.proposerCost ?? 0.05;
+      return {
+        kind: "text",
+        text,
+        costUsd: session === "composer" ? (script.composerCost ?? costUsd) : costUsd,
+      };
     },
   };
+  /** Everything the given sessions were shown, one text per call. */
+  const inputs = (...sessions: Session[]) =>
+    calls
+      .filter((r) => sessions.includes(sessionOf(r) as Session))
+      .map((r) => `${r.system}\n${r.user}`);
   return {
     runner,
     calls,
-    proposerInputs: () => calls.filter(isProposer).map((r) => `${r.system}\n${r.user}`),
-    evalCalls: () => calls.filter((r) => !isProposer(r)).length,
+    inputs,
+    proposerInputs: () => inputs("INV", "DOM"),
+    evalCalls: () => calls.filter((r) => !sessionOf(r)).length,
   };
 }
 
@@ -190,6 +223,25 @@ export function decisions(dir: string, log = ".artifacts/evolve/demo/decision.ts
       return { iteration, change, baseline, candidate, noise, decision, reason };
     });
 }
+
+const ARTIFACTS = ".artifacts/evolve/demo";
+export const REJECTED = `${ARTIFACTS}/rejected.jsonl`;
+
+export function ledger(dir: string) {
+  return JSON.parse(readFileSync(join(dir, ARTIFACTS, "decision.tsv.ledger.json"), "utf8"));
+}
+
+/** The rejected-edit log, one object per line. */
+export function rejected(dir: string) {
+  return readFileSync(join(dir, REJECTED), "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+}
+
+/** The branches a run made for its wins. */
+export const keptBranch = (dir: string) =>
+  git(dir, "branch", "--list", "evolve-*", "--format=%(refname:short)").trim();
 
 /** Everything a rejected or stopped run must leave as it was. */
 export function treeState(dir: string) {

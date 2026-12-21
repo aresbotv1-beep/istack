@@ -1,16 +1,22 @@
+import { execFileSync } from "node:child_process";
 import {
   appendFileSync,
   chmodSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   renameSync,
   symlinkSync,
+  unlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { runCli } from "../src/cli.js";
+import type { AgentRunner } from "../src/evals/agents.js";
 import { loadScenarios } from "../src/evals/scenarios.js";
 import { runEvolveCli } from "../src/evolve/cli.js";
 import {
@@ -20,18 +26,19 @@ import {
   evolve,
   evolveRepo,
   git,
+  keptBranch,
+  ledger,
   NARROW,
   PATTERNS,
   promptLine,
   proposal,
   SKILL_MD,
+  scripted,
   treeState,
   WORSE,
 } from "./fixtures/evolve/repo.js";
 
 const better = proposal({ "SKILL.md": BETTER });
-const keptBranch = (dir: string) =>
-  git(dir, "branch", "--list", "evolve-*", "--format=%(refname:short)").trim();
 
 describe("istack evolve refuses before a proposer is paid for", () => {
   it("with fewer than 3 scenarios in a split, before any agent call", async () => {
@@ -116,9 +123,10 @@ describe("istack evolve decides on the candidate", () => {
     expect(treeState(dir)).toEqual(before);
     expect(decisions(dir).map((d) => d.decision)).toEqual(["revert", "keep"]);
     expect(r.last).toMatch(/kept on branch evolve-demo-\w+ \(median 50 -> 100\)/);
-    // 9 base, 9 degraded, 3 pick, 9 candidate, 18 held-back, 9 confirm: nothing is paid twice.
-    expect(r.evalCalls()).toBe(57);
-    expect(r.text).toContain("spend: $0.62 of $5.00");
+    // 9 base, 9 degraded, 3 pick each for the base, the candidate and the composed version, then
+    // 9 keep, 18 held-back and 9 confirm for the composed one: nothing is paid twice.
+    expect(r.evalCalls()).toBe(63);
+    expect(r.text).toContain("spend: $0.78 of $5.00");
   });
 
   it.each([
@@ -142,7 +150,7 @@ describe("istack evolve decides on the candidate", () => {
     const before = treeState(dir);
     const r = await evolve(dir, { propose: ["KEEP_BASE\nThe skill is fine."] });
     expect(r.code).toBe(1);
-    expect(r.proposerInputs()).toHaveLength(1);
+    expect(r.proposerInputs()).toHaveLength(2);
     expect(decisions(dir)).toMatchObject([
       { decision: "revert" },
       { decision: "revert", reason: expect.stringMatching(/^KEEP_BASE/) },
@@ -155,10 +163,12 @@ describe("istack evolve decides on the candidate", () => {
     const before = treeState(dir);
     const r = await evolve(dir, {
       propose: [better],
-      onCall: (_request, n) => (n === 30 ? { kind: "error", message: "signed out" } : undefined),
+      // Two in a row: a single failure is tried again.
+      onCall: (_request, n) =>
+        n === 34 || n === 35 ? { kind: "error", message: "signed out" } : undefined,
     });
     expect(r.code).toBe(2);
-    expect(r.calls).toHaveLength(30);
+    expect(r.calls).toHaveLength(35);
     expect(r.last).toMatch(/could not finish.*signed out/);
     expect(decisions(dir).at(-1)).toMatchObject({ candidate: "-", decision: "revert" });
     expect(treeState(dir)).toEqual(before);
@@ -169,7 +179,9 @@ describe("istack evolve --budget", () => {
   it.each([
     ["while measuring the current skill", 0.08],
     ["before the proposer", 0.26],
-    ["while measuring the candidate", 0.45],
+    ["before the composer", 0.45],
+    ["while measuring the composed version", 0.5],
+    ["on the held-back tests", 0.6],
   ])("stops %s with the tree identical", async (_name, budget) => {
     const dir = evolveRepo();
     const before = treeState(dir);
@@ -183,14 +195,49 @@ describe("istack evolve --budget", () => {
     expect(treeState(dir)).toEqual(before);
   });
 
+  it("keeps nothing when the very last call passes the budget", async () => {
+    const dir = evolveRepo();
+    let confirming = 0;
+    const r = await evolve(
+      dir,
+      {
+        propose: [better],
+        onCall: (request) => {
+          const last = request.scenarioId === "keep-3" && request.system.includes("add the date");
+          if (!last || ++confirming < 6) return undefined;
+          return { kind: "text", text: "Hello there. Dated 2026, zone UTC.", costUsd: 0.5 };
+        },
+      },
+      ["--budget", "0.9"],
+    );
+    expect(confirming).toBe(6);
+    expect(r.code).toBe(1);
+    expect(r.last).toMatch(/stopped at the budget, nothing kept: .*last call cost \$0\.50/);
+    expect(keptBranch(dir)).toBe("");
+    expect(decisions(dir).at(-1)?.decision).toBe("revert");
+  });
+
   it("reserves what calls really cost, not the flat guess", async () => {
-    // The whole run costs $0.62. A flat $0.06 reserved per call would stop it five calls early.
-    const r = await evolve(evolveRepo(), { propose: [better] }, ["--budget", "0.62"]);
+    // The whole run costs $0.78. A flat $0.06 reserved per call would stop it four calls early.
+    const r = await evolve(evolveRepo(), { propose: [better] }, ["--budget", "0.79"]);
     expect(r.code, r.text).toBe(0);
   });
 
+  it("keeps the flat price for a runner that reports no cost", async () => {
+    const agent = scripted({ propose: [better] });
+    const runner: AgentRunner = {
+      ...agent.runner,
+      run: async (request) => ({ ...(await agent.runner.run(request)), costUsd: undefined }),
+    };
+    const dir = evolveRepo();
+    const io = { cwd: dir, out: () => {}, err: () => {} };
+    expect(await runEvolveCli(["demo", "--budget", "8"], io, { runner: () => runner })).toBe(0);
+    expect(ledger(dir)).toMatchObject({ costSource: "estimated", problem: null });
+    expect(ledger(dir).stages.keep.usd).toBeCloseTo(36 * 0.06, 6);
+  });
+
   it("reserves the proposer from measured prices too", async () => {
-    // $0.058 in all; the flat $0.06 for the proposer alone would stop it at $0.021.
+    // $0.066 in all; the flat $0.06 for the proposer alone would stop it at $0.021.
     const script = { propose: [better], evalCost: 0.001, proposerCost: 0.001 };
     const r = await evolve(evolveRepo(), script, ["--budget", "0.07"]);
     expect(r.code, r.text).toBe(0);
@@ -205,9 +252,9 @@ describe("istack evolve checks the proposal", () => {
     const before = treeState(dir);
     const r = await evolve(dir, { propose: [renamed] });
     expect(r.code).toBe(1);
-    expect(r.proposerInputs()).toHaveLength(2);
-    expect(r.proposerInputs()[0]).not.toMatch(/frontmatter name changed/);
-    expect(r.proposerInputs()[1]).toMatch(/frontmatter name changed/);
+    expect(r.inputs("INV")).toHaveLength(2);
+    expect(r.inputs("INV")[0]).not.toMatch(/frontmatter name changed/);
+    expect(r.inputs("INV")[1]).toMatch(/frontmatter name changed/);
     expect(decisions(dir).at(-1)).toMatchObject({
       decision: "revert",
       reason: expect.stringMatching(/^KEEP_BASE.*frontmatter name changed/),
@@ -225,7 +272,7 @@ describe("istack evolve checks the proposal", () => {
     // not be shown.
     const leaky = proposal({ "SKILL.md": `${SKILL_MD}- ${promptLine("keep-2")}\n` });
     const r = await evolve(evolveRepo(), { propose: [leaky, better] });
-    const inputs = r.proposerInputs();
+    const inputs = r.inputs("INV");
     expect(inputs).toHaveLength(2);
     expect(inputs[1]).toMatch(/turned down: it copies a line/);
     for (const input of inputs) {
@@ -303,6 +350,90 @@ describe("istack evolve never touches the checkout", () => {
     expect(r.text).toMatch(/hooks did not run/);
   });
 
+  it("measures the committed skill, not what a filter makes of it on disk", async () => {
+    const notes = "skills/demo/notes.md";
+    const dir = evolveRepo((files) => {
+      files[".gitattributes"] = `${notes} filter=local\n`;
+    });
+    git(dir, "config", "filter.local.smudge", "sed 's/on a phone/on a big screen/'");
+    git(dir, "config", "filter.local.clean", "sed 's/on a big screen/on a phone/'");
+    unlinkSync(join(dir, notes));
+    git(dir, "checkout", "--", notes);
+    expect(readFileSync(join(dir, notes), "utf8")).toContain("on a big screen");
+    const r = await evolve(dir, { propose: [better] });
+    expect(r.code, r.text).toBe(0);
+    for (const call of r.calls) expect(call.system + call.user).not.toContain("on a big screen");
+    expect(git(dir, "show", `${keptBranch(dir)}:${notes}`)).toContain("on a phone");
+  });
+
+  it("measures on the committed tests, not what a filter makes of them on disk", async () => {
+    const dir = evolveRepo((files) => {
+      files[".gitattributes"] = "evals/demo/*.yaml filter=local\n";
+    });
+    git(dir, "config", "filter.local.smudge", "sed 's/harbour office/town hall/'");
+    git(dir, "config", "filter.local.clean", "sed 's/town hall/harbour office/'");
+    for (const id of ["pick-1", "keep-1", "holdout-1"])
+      unlinkSync(join(dir, `evals/demo/${id}.yaml`));
+    git(dir, "checkout", "--", "evals");
+    expect(readFileSync(join(dir, "evals/demo/keep-1.yaml"), "utf8")).toContain("town hall");
+    const r = await evolve(dir, { propose: [better] });
+    expect(r.code, r.text).toBe(0);
+    for (const call of r.calls) expect(call.user).not.toContain("town hall");
+  });
+
+  it("still commits the win when an interrupt stops git while the commit is made", async () => {
+    const dir = evolveRepo();
+    const bin = mkdtempSync(join(tmpdir(), "istack-evolve-git-"));
+    const real = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+    // As Ctrl-C does: this process and its git are stopped, once.
+    writeFileSync(
+      join(bin, "git"),
+      `#!/bin/sh\nif [ "$1" = commit-tree ] && [ ! -e "${bin}/hit" ]; then touch "${bin}/hit"; kill -INT ${process.pid}; kill -INT $$; fi\nexec "${real}" "$@"\n`,
+      { mode: 0o755 },
+    );
+    vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
+    const r = await evolve(dir, { propose: [better] });
+    await new Promise((resolve) => setImmediate(resolve));
+    vi.unstubAllEnvs();
+    expect(existsSync(join(bin, "hit"))).toBe(true);
+    expect(r.code, r.text).toBe(0);
+    expect(git(dir, "show", `${keptBranch(dir)}:skills/demo/SKILL.md`)).toBe(BETTER);
+  });
+
+  it("says the win was kept when git is stopped just after it made the branch", async () => {
+    const dir = evolveRepo();
+    onRefUpdate(dir, "committed", 'kill -TERM "$PPID"');
+    const r = await evolve(dir, { propose: [better] });
+    expect(r.code, r.text).toBe(0);
+    expect(git(dir, "show", `${keptBranch(dir)}:skills/demo/SKILL.md`)).toBe(BETTER);
+    expect(decisions(dir).at(-1)?.decision).toBe("keep");
+  });
+
+  it.each([
+    ["committed", 0, "keep"],
+    ["prepared", 2, "revert"],
+  ])("finishes its receipts when interrupted with the branch %s", async (state, code, decision) => {
+    const dir = evolveRepo();
+    // As Ctrl-C does: git and istack both get the signal, while istack waits for git.
+    onRefUpdate(dir, state, `kill -INT ${process.pid}\nkill -INT "$PPID"`);
+    const r = await evolve(dir, { propose: [better] });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(r.code, r.text).toBe(code);
+    expect(keptBranch(dir) !== "").toBe(decision === "keep");
+    expect(decisions(dir).at(-1)?.decision).toBe(decision);
+    expect(ledger(dir).problem).toBeNull();
+  });
+
+  it("does not refresh the owner's index", async () => {
+    const dir = evolveRepo();
+    const file = join(dir, "README.md");
+    writeFileSync(file, readFileSync(file));
+    utimesSync(file, new Date(2020, 1, 1), new Date(2020, 1, 1));
+    const before = readFileSync(join(dir, ".git/index"));
+    await evolve(dir, { propose: ["KEEP_BASE"] });
+    expect(readFileSync(join(dir, ".git/index")).equals(before)).toBe(true);
+  });
+
   it("keeps on the starting commit while the owner works on in the same checkout", async () => {
     const dir = evolveRepo();
     const start = treeState(dir).head;
@@ -372,6 +503,8 @@ describe("istack evolve arguments", () => {
     [["demo", "--budget", "0"], /--budget/],
     [["demo", "--runner", "gemini"], /--runner/],
     [["demo", "--log", "decision.tsv"], /not git-ignored/],
+    [["demo", "--log", ".artifacts/decision.tsv.lock"], /--log can't end in/],
+    [["demo", "--log", ".artifacts/decision.tsv.ledger.json"], /--log can't end in/],
   ])("exits 2 on %j without calling an agent", async (args, message) => {
     const dir = evolveRepo();
     const lines: string[] = [];
@@ -399,6 +532,33 @@ describe("istack evolve arguments", () => {
     expect(treeState(dir)).toEqual(before);
   });
 
+  it("lets one run at a time write a log, and frees it afterwards", async () => {
+    const dir = evolveRepo();
+    const log = ".artifacts/evolve/demo/decision.tsv";
+    let second: Awaited<ReturnType<typeof evolve>> | undefined;
+    let third: Awaited<ReturnType<typeof evolve>> | undefined;
+    const agent = scripted({ propose: [better] });
+    const { run } = agent.runner;
+    agent.runner.run = async (request) => {
+      if (agent.calls.length === 0) {
+        second = await evolve(dir, { propose: [better] });
+        third = await evolve(dir, { propose: ["KEEP_BASE"] }, ["--log", ".artifacts/other/d.tsv"]);
+      }
+      return run.call(agent.runner, request);
+    };
+    const io = { cwd: dir, out: () => {}, err: () => {} };
+    expect(await runEvolveCli(["demo"], io, { runner: () => agent.runner })).toBe(0);
+    expect(second).toMatchObject({
+      code: 2,
+      calls: [],
+      last: expect.stringMatching(/another.*--log/),
+    });
+    expect(third?.code).toBe(1);
+    expect(decisions(dir).map((d) => d.decision)).toEqual(["revert", "keep"]);
+    expect(ledger(dir).calls).toBe(agent.calls.length);
+    expect(existsSync(join(dir, `${log}.lock`))).toBe(false);
+  });
+
   it("needs a clean tree", async () => {
     const dir = evolveRepo();
     writeFileSync(join(dir, "stray.txt"), "x");
@@ -408,11 +568,15 @@ describe("istack evolve arguments", () => {
     expect(r.last).toMatch(/clean tree/);
   });
 
-  it("asks for the model the skill's baseline was made with", async () => {
+  it("asks for the model the skill's committed baseline was made with", async () => {
     const plan = JSON.parse(readFileSync("evals/baselines/plan.json", "utf8"));
     const dir = evolveRepo((files) => {
       files["evals/baselines/demo.json"] = JSON.stringify({ ...plan, skill: "demo" });
     });
+    // Hidden from git status, as what a filter changes is.
+    const path = "evals/baselines/demo.json";
+    git(dir, "update-index", "--assume-unchanged", path);
+    writeFileSync(join(dir, path), "{}");
     const asked: unknown[] = [];
     const io = { cwd: dir, out: () => {}, err: () => {} };
     await runEvolveCli(["demo"], io, {

@@ -19,7 +19,7 @@ title: t
 purpose: p
 prompt: "- ${KEEP_LINE}"
 context: [{ path: a.md, text: "${OLD_LINE}" }]
-criteria: [{ id: c, kind: includes, why: w, any: [x] }]`,
+criteria: [{ id: c, kind: includes, why: w, any: [x, 'sent (by|on) \\w+'] }]`,
     "k.yaml",
   ),
 ];
@@ -40,6 +40,73 @@ describe("reading a proposal", () => {
   it("reads KEEP_BASE, and treats an unchanged skill as KEEP_BASE", () => {
     expect(read("KEEP_BASE\nnothing to fix")).toMatchObject({ kind: "keep-base" });
     expect(read(proposal({ "SKILL.md": SKILL_MD }))).toMatchObject({ kind: "keep-base" });
+  });
+
+  const fence = (text: string, info = "") => `\`\`\`${info}\n${text}\`\`\`\n`;
+  const marked = proposal({ "SKILL.md": BETTER });
+  it.each([
+    ["inside the markers", proposal({ "SKILL.md": fence(BETTER, "markdown") })],
+    ["inside the markers, without a language", proposal({ "SKILL.md": fence(BETTER) })],
+    ["around the markers", marked.replace(/^[\s\S]*END FILE>>>\n/, (m) => fence(m, "text"))],
+    [
+      "around a file whose first line and inner code changed",
+      proposal({
+        "SKILL.md": BETTER,
+        "notes.md": fence(`# New title\n\n${fence("npm test\n", "sh")}`),
+      }),
+    ],
+    [
+      "longer than those inside it",
+      proposal({
+        "SKILL.md": BETTER,
+        "notes.md": `\`${fence(`# New title\n\n${fence("npm test\n")}`).trimEnd()}\`\n`,
+      }),
+    ],
+    [
+      "with an indented fence inside that is only text",
+      proposal({
+        "SKILL.md": BETTER,
+        "notes.md": fence("# Title\n\nStart the block with:\n\n    ```receipts\n", "markdown"),
+      }),
+    ],
+    [
+      "closed by a longer one",
+      proposal({ "SKILL.md": `${fence(BETTER, "markdown").trimEnd()}\`\n` }),
+    ],
+    ["around the whole reply", fence(`${marked}\n`)],
+  ])("takes a code fence %s off", (_name, reply) => {
+    const r = read(reply);
+    expect(r).toMatchObject({ kind: "candidate", notes: "- pick-1:L2 has no date" });
+    if (r.kind !== "candidate") return;
+    expect(r.skill.files[0]?.text).toBe(BETTER);
+    expect(r.skill.files[1]?.text).toMatch(/^# /);
+  });
+
+  it("keeps code blocks that belong to the file", () => {
+    const text = `${fence("npm test\n")}\nThen:\n\n${fence("git push\n")}`;
+    const r = read(proposal({ "notes.md": text }));
+    expect(r).toMatchObject({ kind: "candidate" });
+    if (r.kind === "candidate") expect(r.skill.files[1]?.text).toBe(text);
+  });
+
+  it.each([
+    ["closes with a longer one", "# Example\n", `${fence("Ready.\n", "text").trimEnd()}\`\n`],
+    [
+      "holds a shorter one",
+      "```sh\nnpm test\n",
+      `\`${fence("npm test\n```\nDone.\n", "markdown").trimEnd()}\`\n`,
+    ],
+  ])("keeps code blocks of the file's own when the last %s", (_name, inFirst, last) => {
+    const text = `${fence(inFirst, "markdown")}\n${NOTES_MD}\n${last}`;
+    const r = read(proposal({ "notes.md": text }));
+    expect(r).toMatchObject({ kind: "candidate" });
+    if (r.kind === "candidate") expect(r.skill.files[1]?.text).toBe(text);
+  });
+
+  it("reads a remark between the files and the notes as a note", () => {
+    const remark = "notes.md is unchanged.\nThe remaining files are unchanged.\n";
+    const r = read(marked.replace("<<<EVOLVE NOTES>>>", `\n${remark}\n$&`));
+    expect(r).toMatchObject({ kind: "candidate", notes: `${remark}- pick-1:L2 has no date` });
   });
 
   it("allows a scenario line the skill already had", () => {
@@ -81,6 +148,27 @@ describe("reading a proposal", () => {
       proposal({ "SKILL.md": `${BETTER}[... original instructions omitted ...]\n` }),
       /leaves part of a file out/,
     ],
+    [
+      "text left out in a remark after the file",
+      proposal({ "SKILL.md": BETTER }).replace(
+        "<<<EVOLVE NOTES",
+        "The rest of SKILL.md is unchanged.\n$&",
+      ),
+      /leaves part of a file out/,
+    ],
+    [
+      "a remark with no notes marker",
+      proposal({ "SKILL.md": BETTER }).replace("<<<EVOLVE NOTES>>>", "Changes:"),
+      /notes marker/,
+    ],
+    [
+      "a file that ends twice",
+      proposal({ "SKILL.md": BETTER }).replace(
+        "<<<EVOLVE NOTES",
+        "- More.\n<<<EVOLVE END FILE>>>\n$&",
+      ),
+      /marker/,
+    ],
     ["an empty file", proposal({ "notes.md": "\n" }), /empty/],
     ["two replies in one", `${proposal({ "notes.md": "a\n" })}`.repeat(2), /after the notes/],
     [
@@ -103,6 +191,11 @@ describe("reading a proposal", () => {
         "SKILL.md": `${SKILL_MD}* ${KEEP_LINE.replace("the ledger", "the\n  ledger")}\n`,
       }),
       /copies a line/,
+    ],
+    [
+      "a test's search pattern",
+      proposal({ "SKILL.md": `${BETTER}- Say sent (by|on) \\w+.\n` }),
+      /search pattern/,
     ],
   ])("rejects %s without quoting the reply or a hidden scenario", (_name, reply, message) => {
     const r = read(reply as string);

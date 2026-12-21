@@ -72,11 +72,12 @@ export const spawnExec: SpawnExec = (file, args, options) =>
       stderr += `\n(timed out after ${options.timeoutMs} ms)`;
       child.kill("SIGTERM");
     }, options.timeoutMs);
-    child.stdout.on("data", (d) => {
-      stdout += String(d);
+    // A character can arrive in two parts; this puts it together again.
+    child.stdout.setEncoding("utf8").on("data", (d) => {
+      stdout += d;
     });
-    child.stderr.on("data", (d) => {
-      stderr += String(d);
+    child.stderr.setEncoding("utf8").on("data", (d) => {
+      stderr += d;
     });
     child.on("error", (error) => {
       clearTimeout(timer);
