@@ -82,6 +82,14 @@ describe("reading a proposal", () => {
     if (r.kind === "candidate") expect(r.skill.files[1]?.text).toBe(text);
   });
 
+  it("keeps code blocks of the file's own that name their language", () => {
+    const last = `${fence("Ready.\n", "text").trimEnd()}\`\n`;
+    const text = `${fence("# Example\n", "markdown")}\n${NOTES_MD}\n${last}`;
+    const r = read(proposal({ "notes.md": text }));
+    expect(r).toMatchObject({ kind: "candidate" });
+    if (r.kind === "candidate") expect(r.skill.files[1]?.text).toBe(text);
+  });
+
   it("reads a remark between the files and the notes as a note", () => {
     const remark = "notes.md is unchanged.\nThe remaining files are unchanged.\n";
     const r = read(marked.replace("<<<EVOLVE NOTES>>>", `\n${remark}\n$&`));

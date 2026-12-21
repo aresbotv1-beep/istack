@@ -243,16 +243,20 @@ function unfenced(path: string, text: string, old: string): string {
   const inner = lines.slice(1, -1);
   const first = (all: string[]) => all.find((l) => l.trim() !== "")?.trim() ?? "";
   const before = first(old.split("\n"));
-  // With code blocks of the file's own at both ends, the next fence would close the first block.
-  // A shorter one, or one of the other mark, can't.
-  const next = inner
+  // The languages of the fences inside; a shorter one, or one of the other mark, is only text.
+  const inside = inner
     .map((l) => FENCE.exec(l.trim()))
-    .find((m) => m?.[1]?.startsWith(open[1] as string));
+    .filter((m) => m?.[1]?.startsWith(open[1] as string))
+    .map((m) => m?.[2]);
+  // With code blocks of the file's own at both ends, the first fence inside closes the first block
+  // and the last one opens the last. So inside a wrapper they pair up, each second one bare.
+  const paired = inside.length % 2 === 0 && inside.every((lang, i) => i % 2 === 0 || lang === "");
   const around =
-    !path.endsWith(".md") ||
-    /^(md|markdown)$/i.test(open[2] as string) ||
-    first(inner) === before ||
-    (open[2] === "" && next?.[2] !== "" && !FENCE.test(before));
+    paired &&
+    (!path.endsWith(".md") ||
+      /^(md|markdown)$/i.test(open[2] as string) ||
+      first(inner) === before ||
+      (open[2] === "" && inside[0] !== "" && !FENCE.test(before)));
   return around ? inner.join("\n") : text;
 }
 
