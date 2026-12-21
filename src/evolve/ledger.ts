@@ -31,16 +31,18 @@ export function ledgerOf(
 ): Ledger {
   const { pick, propose, compose } = meter.stages;
   const once = (s: StageSpend) => s.calls - s.retries;
-  const actual: Counts = {
-    rollouts: round(once(pick) / pickScenarios, 2),
-    sessions: once(propose) + once(compose),
-  };
+  const picks = once(pick);
+  const sessions = once(propose) + once(compose);
+  const picksExpected = expected && expected.rollouts * pickScenarios;
   const all = Object.values(meter.stages);
   const usd = all.reduce((sum, s) => sum + s.usd, 0);
   const problems = [
-    ...(["rollouts", "sessions"] as const)
-      .filter((key) => expected && actual[key] !== expected[key])
-      .map((key) => `it paid for ${actual[key]} ${key}, expected ${expected?.[key]}`),
+    ...(expected && picks !== picksExpected
+      ? [`it paid for ${picks} pick calls, expected ${picksExpected}`]
+      : []),
+    ...(expected && sessions !== expected.sessions
+      ? [`it paid for ${sessions} sessions, expected ${expected.sessions}`]
+      : []),
     ...(Math.abs(usd - meter.spentUsd) > 1e-6 ||
     all.reduce((sum, s) => sum + s.calls, 0) !== meter.calls
       ? [`its stages add up to $${usd.toFixed(4)}, not the $${meter.spentUsd.toFixed(4)} spent`]
@@ -57,8 +59,8 @@ export function ledgerOf(
         { ...meter.stages[stage], usd: round(meter.stages[stage].usd, 6) },
       ]),
     ) as Ledger["stages"],
-    rollouts: { actual: actual.rollouts, expected: expected?.rollouts ?? null },
-    sessions: { actual: actual.sessions, expected: expected?.sessions ?? null },
+    rollouts: { actual: round(picks / pickScenarios, 2), expected: expected?.rollouts ?? null },
+    sessions: { actual: sessions, expected: expected?.sessions ?? null },
     problem: problems.length > 0 ? `the ledger does not add up: ${problems.join("; ")}` : null,
   };
 }

@@ -5,9 +5,9 @@ import { showsHidden } from "./hidden.js";
 
 /**
  * The rejected-edit log: one JSON line per proposed or composed version that was not kept, added to
- * by every run. The next run's sessions read it, so it is a way into them: each text is checked for
- * hidden test material when it is written, and again when it is read, since a test can move to a
- * hidden split in between.
+ * by every run. The next run's sessions read it, so it is a way into them. Each text is checked for
+ * hidden test material when it is written. An edit may still quote a pick test in any wording, and
+ * that test can move to a hidden split, so edits logged under other tests are not shown at all.
  */
 
 const scores = z.object({ base: z.number().optional(), edit: z.number().optional() });
@@ -16,6 +16,8 @@ const entrySchema = z.object({
   skill: z.string(),
   /** The commit the run started from. */
   commit: z.string(),
+  /** The hash of the skill's tests, every split, at that run. */
+  tests: z.string(),
   role: z.enum(["INV", "DOM", "composer"]),
   /** Against the skill at `commit`; null for an invalid proposal, which may hold anything. */
   diff: z.string().nullable(),
@@ -55,21 +57,27 @@ export function appendRejected(
   appendFileSync(path, gap + lines.join(""));
 }
 
-/** This skill's earlier edits, oldest first. `skipped` counts the lines that are not an entry. */
+/**
+ * This skill's earlier edits under the same tests, oldest first. `withheld` counts those under
+ * other tests, `skipped` the lines that are not an entry.
+ */
 export function readRejected(
   path: string,
   skill: string,
-  scenarios: readonly Scenario[],
-): { entries: RejectedEdit[]; skipped: number } {
+  tests: string,
+): { entries: RejectedEdit[]; withheld: number; skipped: number } {
   const entries: RejectedEdit[] = [];
+  let withheld = 0;
   let skipped = 0;
   for (const line of readFileSync(path, "utf8").split("\n")) {
     if (line.trim() === "") continue;
     const entry = parseLine(line);
     if (!entry) skipped += 1;
-    else if (entry.skill === skill) entries.push(clean(entry, scenarios));
+    else if (entry.skill !== skill) continue;
+    else if (entry.tests === tests) entries.push(entry);
+    else withheld += 1;
   }
-  return { entries, skipped };
+  return { entries, withheld, skipped };
 }
 
 function parseLine(line: string): RejectedEdit | undefined {

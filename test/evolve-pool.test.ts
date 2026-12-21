@@ -8,6 +8,8 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { loadScenarios } from "../src/evals/scenarios.js";
+import { ledgerOf } from "../src/evolve/ledger.js";
 import { Meter } from "../src/evolve/meter.js";
 import {
   BETTER,
@@ -17,6 +19,7 @@ import {
   decisions,
   evolve,
   evolveRepo,
+  git,
   keptBranch,
   ledger,
   PATTERNS,
@@ -25,6 +28,7 @@ import {
   REJECTED,
   rejected,
   SKILL_MD,
+  scripted,
   treeState,
   WORSE,
 } from "./fixtures/evolve/repo.js";
@@ -201,6 +205,7 @@ describe("the rejected-edit log", () => {
       diff: "+other skill",
       reason: "r",
       notes: "",
+      tests: "t",
     };
     const log = join(dir, REJECTED);
     mkdirSync(dirname(log), { recursive: true });
@@ -225,10 +230,11 @@ describe("the rejected-edit log", () => {
     const dir = evolveRepo();
     const log = join(dir, REJECTED);
     mkdirSync(dirname(log), { recursive: true });
+    const tests = loadScenarios(dir, "demo").hash;
     for (let n = 1; n <= 12; n += 1)
       appendFileSync(
         log,
-        `${JSON.stringify({ date: "2026-01-02", skill: "demo", commit: "abc1234", role: "INV", diff: `+edit ${n}.\n${"+long\n".repeat(2000)}`, reason: `reason ${n}.`, notes: "" })}\n`,
+        `${JSON.stringify({ date: "2026-01-02", skill: "demo", commit: "abc1234", tests, role: "INV", diff: `+edit ${n}.\n${"+long\n".repeat(2000)}`, reason: `reason ${n}.`, notes: "" })}\n`,
       );
     const r = await evolve(dir, { propose: ["KEEP_BASE"] });
     const input = r.inputs("INV")[0] as string;
@@ -324,6 +330,16 @@ describe("the spend ledger", () => {
     expect(decisions(dir).map((d) => d.decision)).not.toContain("keep");
     expect(ledger(dir).problem).toMatch(/4 sessions/);
   });
+});
+
+it("counts calls, not rounded rollouts", () => {
+  const meter = new Meter(scripted({}).runner, 5);
+  meter.stages.pick.calls = 805;
+  meter.calls = 805;
+  const expected = { rollouts: 4, sessions: 0 };
+  expect(ledgerOf(meter, expected, 201).problem).toMatch(/805 pick calls, expected 804/);
+  meter.stages.pick.calls = meter.calls = 804;
+  expect(ledgerOf(meter, expected, 201).problem).toBeNull();
 });
 
 describe("a failed agent call", () => {
@@ -453,24 +469,35 @@ it("keeps patterns, details and hidden tests out of every session over two runs"
   for (const input of inputs) expect(input).toMatch(/no gain beyond noise/);
 });
 
-it("checks the log again when it is read: a test may have moved to a hidden set since", async () => {
+it("withholds edits logged under other tests: a pick test may be a hidden one now", async () => {
   const dir = evolveRepo();
-  const log = join(dir, REJECTED);
-  mkdirSync(dirname(log), { recursive: true });
-  const entry = {
-    date: "2026-01-02",
-    skill: "demo",
-    commit: "abc1234",
-    role: "DOM",
-    diff: `+${promptLine("keep-1")}`,
-    reason: "a plain reason",
-    notes: `- ${contextLine("holdout-2")}`,
+  const quote = "Crane by noon?";
+  const first = {
+    ...pool,
+    propose: [proposal({ "SKILL.md": BETTER }, `the owner asked "${quote}"`)],
+    compose: ["KEEP_BASE"],
   };
-  writeFileSync(log, `${JSON.stringify(entry)}\n`);
-  const r = await evolve(dir, pool);
-  const input = r.inputs("INV")[0] as string;
-  expect(input).toContain("a plain reason");
-  expect(input).not.toMatch(/keep-1|holdout-2/);
+  await evolve(dir, first);
+  const same = await evolve(dir, { propose: ["KEEP_BASE"] });
+  expect(same.inputs("INV")[0]).toContain(quote);
+  for (const [from, to] of [
+    ["pick", "keep"],
+    ["keep", "pick"],
+  ]) {
+    const path = join(dir, `evals/demo/${from}-1.yaml`);
+    writeFileSync(path, readFileSync(path, "utf8").replace(`split: ${from}`, `split: ${to}`));
+  }
+  git(dir, "commit", "-qam", "swap two tests");
+  const before = readFileSync(join(dir, REJECTED), "utf8");
+  const next = await evolve(dir, pool);
+  expect(next.inputs("INV", "DOM", "composer")).toHaveLength(3);
+  for (const input of next.inputs("INV", "DOM", "composer")) {
+    expect(input).not.toContain(quote);
+    expect(input).not.toMatch(/tried before/i);
+  }
+  expect(next.text).toMatch(/rejected log: 2 earlier edits not shown.*tests changed/);
+  // The owner's log is only added to.
+  expect(readFileSync(join(dir, REJECTED), "utf8").startsWith(before)).toBe(true);
 });
 
 it("exits 2 when something other than an agent breaks while proposing", async () => {

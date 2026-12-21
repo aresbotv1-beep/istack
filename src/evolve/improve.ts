@@ -172,7 +172,7 @@ export interface Verdict {
 export function rejectedEdits(
   pool: Pool,
   verdict: Verdict,
-  run: { skill: string; commit: string; date: string },
+  run: Pick<RejectedEdit, "skill" | "commit" | "tests" | "date">,
 ): RejectedEdit[] {
   const pickOf = (edit: Edit): RejectedEdit["scores"] =>
     edit.pick === undefined ? {} : { pick: { base: pool.basePick, edit: edit.pick } };

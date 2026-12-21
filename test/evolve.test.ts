@@ -6,6 +6,8 @@ import {
   readFileSync,
   renameSync,
   symlinkSync,
+  unlinkSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -21,11 +23,13 @@ import {
   evolveRepo,
   git,
   keptBranch,
+  ledger,
   NARROW,
   PATTERNS,
   promptLine,
   proposal,
   SKILL_MD,
+  scripted,
   treeState,
   WORSE,
 } from "./fixtures/evolve/repo.js";
@@ -307,6 +311,56 @@ describe("istack evolve never touches the checkout", () => {
     expect(r.text).toMatch(/hooks did not run/);
   });
 
+  it("measures the committed skill, not what a filter makes of it on disk", async () => {
+    const notes = "skills/demo/notes.md";
+    const dir = evolveRepo((files) => {
+      files[".gitattributes"] = `${notes} filter=local\n`;
+    });
+    git(dir, "config", "filter.local.smudge", "sed 's/on a phone/on a big screen/'");
+    git(dir, "config", "filter.local.clean", "sed 's/on a big screen/on a phone/'");
+    unlinkSync(join(dir, notes));
+    git(dir, "checkout", "--", notes);
+    expect(readFileSync(join(dir, notes), "utf8")).toContain("on a big screen");
+    const r = await evolve(dir, { propose: [better] });
+    expect(r.code, r.text).toBe(0);
+    for (const call of r.calls) expect(call.system + call.user).not.toContain("on a big screen");
+    expect(git(dir, "show", `${keptBranch(dir)}:${notes}`)).toContain("on a phone");
+  });
+
+  it("says the win was kept when git is stopped just after it made the branch", async () => {
+    const dir = evolveRepo();
+    onRefUpdate(dir, "committed", 'kill -TERM "$PPID"');
+    const r = await evolve(dir, { propose: [better] });
+    expect(r.code, r.text).toBe(0);
+    expect(git(dir, "show", `${keptBranch(dir)}:skills/demo/SKILL.md`)).toBe(BETTER);
+    expect(decisions(dir).at(-1)?.decision).toBe("keep");
+  });
+
+  it.each([
+    ["committed", 0, "keep"],
+    ["prepared", 2, "revert"],
+  ])("finishes its receipts when interrupted with the branch %s", async (state, code, decision) => {
+    const dir = evolveRepo();
+    // As Ctrl-C does: git and istack both get the signal, while istack waits for git.
+    onRefUpdate(dir, state, `kill -INT ${process.pid}\nkill -INT "$PPID"`);
+    const r = await evolve(dir, { propose: [better] });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(r.code, r.text).toBe(code);
+    expect(keptBranch(dir) !== "").toBe(decision === "keep");
+    expect(decisions(dir).at(-1)?.decision).toBe(decision);
+    expect(ledger(dir).problem).toBeNull();
+  });
+
+  it("does not refresh the owner's index", async () => {
+    const dir = evolveRepo();
+    const file = join(dir, "README.md");
+    writeFileSync(file, readFileSync(file));
+    utimesSync(file, new Date(2020, 1, 1), new Date(2020, 1, 1));
+    const before = readFileSync(join(dir, ".git/index"));
+    await evolve(dir, { propose: ["KEEP_BASE"] });
+    expect(readFileSync(join(dir, ".git/index")).equals(before)).toBe(true);
+  });
+
   it("keeps on the starting commit while the owner works on in the same checkout", async () => {
     const dir = evolveRepo();
     const start = treeState(dir).head;
@@ -401,6 +455,33 @@ describe("istack evolve arguments", () => {
     expect(r.code).toBe(2);
     expect(r.calls).toHaveLength(0);
     expect(treeState(dir)).toEqual(before);
+  });
+
+  it("lets one run at a time write a log, and frees it afterwards", async () => {
+    const dir = evolveRepo();
+    const log = ".artifacts/evolve/demo/decision.tsv";
+    let second: Awaited<ReturnType<typeof evolve>> | undefined;
+    let third: Awaited<ReturnType<typeof evolve>> | undefined;
+    const agent = scripted({ propose: [better] });
+    const { run } = agent.runner;
+    agent.runner.run = async (request) => {
+      if (agent.calls.length === 0) {
+        second = await evolve(dir, { propose: [better] });
+        third = await evolve(dir, { propose: ["KEEP_BASE"] }, ["--log", ".artifacts/other/d.tsv"]);
+      }
+      return run.call(agent.runner, request);
+    };
+    const io = { cwd: dir, out: () => {}, err: () => {} };
+    expect(await runEvolveCli(["demo"], io, { runner: () => agent.runner })).toBe(0);
+    expect(second).toMatchObject({
+      code: 2,
+      calls: [],
+      last: expect.stringMatching(/another.*--log/),
+    });
+    expect(third?.code).toBe(1);
+    expect(decisions(dir).map((d) => d.decision)).toEqual(["revert", "keep"]);
+    expect(ledger(dir).calls).toBe(agent.calls.length);
+    expect(existsSync(join(dir, `${log}.lock`))).toBe(false);
   });
 
   it("needs a clean tree", async () => {

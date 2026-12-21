@@ -26,7 +26,8 @@ import { baselinePath } from "../evals/cli.js";
 import { type EvalResult, runSkillEvals } from "../evals/run.js";
 import { loadScenarios, type ScenarioSet, selectSplit } from "../evals/scenarios.js";
 import { baselineSchema, SPLITS, type Split } from "../evals/schema.js";
-import { applyDegrade, loadDegrade, loadSkill, type SkillText } from "../evals/skill.js";
+import { applyDegrade, loadDegrade, type SkillText } from "../evals/skill.js";
+import { type Claim, claim } from "./claim.js";
 import { improve, type Pool, pickNote, rejectedEdits, type Verdict } from "./improve.js";
 import { ledgerLines, ledgerOf } from "./ledger.js";
 import { EvolveStop, Meter } from "./meter.js";
@@ -103,6 +104,7 @@ export async function runEvolveCli(
     ledger: `${log}.ledger.json`,
     // Shared by every run, and by every log in this folder.
     rejected: join(dirname(log), "rejected.jsonl"),
+    lock: `${log}.lock`,
   };
   if (basename(log).toLowerCase() === basename(files.rejected))
     return usage(io, "--log can't be rejected.jsonl: that file keeps the edits of every run");
@@ -119,16 +121,20 @@ export async function runEvolveCli(
       if (ignored === 1 || (ignored !== 0 && !inside.startsWith("..") && !isAbsolute(inside)))
         return fail(`${path} is inside the repo and not git-ignored; put it under .artifacts/`);
     }
-    const skill = loadSkill(io.cwd, name);
-    const from = StartingCommit.open(io.cwd, skill);
+    const from = StartingCommit.open(io.cwd, name);
     const runner = () => buildRunner(name, flags.runner, io, deps);
     mkdirSync(dirname(log), { recursive: true });
-    writeFileSync(log, DECISION_TSV_HEADER);
-    writeFileSync(files.proposals, "");
-    rmSync(files.ledger, { force: true });
-    // Fails here, before anything is paid for, when the log can't be added to.
-    appendFileSync(files.rejected, "");
-    return await evolve({ io, skill, from, runner, runs, budget, files });
+    const held = claim(files.lock);
+    try {
+      writeFileSync(log, DECISION_TSV_HEADER);
+      writeFileSync(files.proposals, "");
+      rmSync(files.ledger, { force: true });
+      // Fails here, before anything is paid for, when the log can't be added to.
+      appendFileSync(files.rejected, "");
+      return await evolve({ io, from, held, runner, runs, budget, files });
+    } finally {
+      held.release();
+    }
   } catch (error) {
     return fail((error as Error).message);
   }
@@ -139,18 +145,20 @@ interface RunFiles {
   proposals: string;
   ledger: string;
   rejected: string;
+  lock: string;
 }
 
 async function evolve(run: {
   io: CliIo;
-  skill: SkillText;
   from: StartingCommit;
+  held: Claim;
   runner: () => AgentRunner;
   runs: number;
   budget: number;
   files: RunFiles;
 }): Promise<number> {
-  const { io, skill: base, from, runs, files } = run;
+  const { io, from, runs, files } = run;
+  const base = from.skill;
   const name = base.name;
   const write = (row: Row) =>
     // The engine's type wants a baseline; its formatter prints "-" for a missing one.
@@ -221,10 +229,14 @@ async function evolve(run: {
     ScenarioSet
   >;
 
-  const earlier = readRejected(files.rejected, name, all.scenarios);
+  const earlier = readRejected(files.rejected, name, all.hash);
   if (earlier.skipped > 0)
     io.out(
       `rejected log: skipped ${earlier.skipped} line${earlier.skipped === 1 ? "" : "s"} that could not be read as an edit`,
+    );
+  if (earlier.withheld > 0)
+    io.out(
+      `rejected log: ${earlier.withheld} earlier edit${earlier.withheld === 1 ? "" : "s"} not shown to the proposers: the tests changed since, and an edit can quote one that is hidden now`,
     );
   if (earlier.entries.length > 0)
     io.out(
@@ -354,6 +366,7 @@ async function evolve(run: {
         const kept = pool.composed as NonNullable<typeof pool.composed>;
         const { problem } = ledger(spend);
         if (problem) throw new Error(problem);
+        run.held.finish();
         const message = summary.replace(/^climb:/, "evolve:");
         branch = from.keep(kept.skill, kept.changed, message);
       },
@@ -390,7 +403,12 @@ async function evolve(run: {
   save("the rejected-edit log", () =>
     appendRejected(
       files.rejected,
-      rejectedEdits(pool, verdict, { skill: name, commit: from.head, date: today() }),
+      rejectedEdits(pool, verdict, {
+        skill: name,
+        commit: from.head,
+        tests: all.hash,
+        date: today(),
+      }),
       all.scenarios,
     ),
   );

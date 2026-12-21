@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { SkillText } from "../evals/skill.js";
+import { loadSkillAt, type SkillText } from "../evals/skill.js";
 
 interface GitExtras {
   /** Written to git's stdin. */
@@ -21,12 +21,17 @@ export function git(
     encoding: "utf8",
     maxBuffer: 32 * 1024 * 1024,
     input: extras.input,
-    env: extras.index ? { ...process.env, GIT_INDEX_FILE: extras.index } : process.env,
+    env: {
+      ...process.env,
+      // Even `git status` rewrites the owner's index otherwise.
+      GIT_OPTIONAL_LOCKS: "0",
+      ...(extras.index ? { GIT_INDEX_FILE: extras.index } : {}),
+    },
   });
   return {
     code: r.status ?? 1,
     stdout: r.stdout ?? "",
-    stderr: (r.stderr || r.error?.message || "").trim(),
+    stderr: (r.stderr || r.error?.message || (r.signal ? `stopped by ${r.signal}` : "")).trim(),
   };
 }
 
@@ -67,22 +72,24 @@ export class StartingCommit {
     private readonly cwd: string,
     private readonly dir: string,
     readonly head: string,
+    /** The skill as committed: a filter can make the files on disk differ from it. */
+    readonly skill: SkillText,
     /** Mode of each skill file, by its path under `cwd`. */
     private readonly modes: ReadonlyMap<string, string>,
   ) {}
 
-  /** Throws unless every file the skill is read from is a regular file in the starting commit. */
-  static open(cwd: string, skill: SkillText): StartingCommit {
-    const dir = join("skills", skill.name);
+  /** Throws unless the commit has the skill, in regular files only. */
+  static open(cwd: string, name: string): StartingCommit {
+    const dir = join("skills", name);
     const head = must(cwd, ["rev-parse", "--verify", "HEAD"]).trim();
+    const skill = loadSkillAt(cwd, name, head);
     const modes = new Map<string, string>();
     for (const f of skill.files) {
       const path = join(dir, f.path);
-      const mode = must(cwd, ["--literal-pathspecs", "ls-tree", head, "--", path]).split(" ")[0];
-      if (!mode?.startsWith("100")) throw new Error(`${path} is not a regular file tracked by git`);
-      modes.set(path, mode);
+      const entry = must(cwd, ["--literal-pathspecs", "ls-tree", head, "--", path]);
+      modes.set(path, entry.split(" ")[0] as string);
     }
-    return new StartingCommit(cwd, dir, head, modes);
+    return new StartingCommit(cwd, dir, head, skill, modes);
   }
 
   /**
@@ -98,7 +105,9 @@ export class StartingCommit {
     for (let n = 2; taken(branch); n += 1) branch = `${base}-${n}`;
     // The empty old value makes git refuse if the branch appeared in the meantime.
     const made = git(this.cwd, ["update-ref", "-m", message, `refs/heads/${branch}`, commit, ""]);
-    if (made.code !== 0)
+    // Git can be stopped after it made the branch, so what counts is the branch.
+    const ref = ["rev-parse", "-q", "--verify", `refs/heads/${branch}`];
+    if (made.code !== 0 && git(this.cwd, ref).stdout.trim() !== commit)
       throw new Error(
         `git could not create the branch: ${made.stderr}; to keep the win, run: git branch ${branch} ${commit}`,
       );

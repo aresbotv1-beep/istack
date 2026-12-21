@@ -122,7 +122,7 @@ export function versionRules(skill: SkillText): string[] {
 
 export function answerForm(notes: string): string[] {
   return [
-    "Reply in exactly this form, each marker on a line of its own:",
+    "Reply in exactly this form, each marker on a line of its own, with no code fence around a file:",
     "",
     "<<<EVOLVE FILE SKILL.md>>>",
     "the full new text of that file",
@@ -180,9 +180,10 @@ export function readProposal(
   const texts = new Map(base.files.map((f) => [f.path, f.text]));
   const seen = new Set<string>();
   const allowed = base.files.map((f) => f.path).join(", ");
-  for (const { path, text } of parsed.files) {
+  for (const { path, text: given } of parsed.files) {
     const old = texts.get(path);
     if (old === undefined) return invalid(`it may only have these files: ${allowed}`);
+    const text = unfenced(path, given, old);
     if (seen.has(path)) return invalid(`${path} is there twice`);
     seen.add(path);
     if (text.trim() === "") return invalid(`${path} is empty`);
@@ -227,6 +228,25 @@ export function readProposal(
 const ELIDED =
   /^\W*(?:(?:the )?(?:rest|remainder|remaining|other sections?)\b.{0,40}\b(?:unchanged|same|as before|as is)|(?<=(?:\.{3}|…)\s*)\w.{0,60}\b(?:omitted|unchanged))\W*$/i;
 
+const FENCE = /^(`{3,}|~{3,})\s*([\w-]*)$/;
+
+/**
+ * `text` without a code fence put around the whole file. A Markdown file can open and close with
+ * code blocks of its own, so there it takes a sign that the fence is not one of them.
+ */
+function unfenced(path: string, text: string, old: string): string {
+  const lines = text.trim().split("\n");
+  const open = FENCE.exec(lines[0] as string);
+  if (!open || lines.length < 2 || lines.at(-1)?.trim() !== open[1]) return text;
+  const inner = lines.slice(1, -1);
+  const first = (all: string[]) => all.find((l) => l.trim() !== "")?.trim();
+  const around =
+    !path.endsWith(".md") ||
+    /^(md|markdown)$/i.test(open[2] as string) ||
+    first(inner) === first(old.split("\n"));
+  return around ? inner.join("\n") : text;
+}
+
 function parseReply(
   reply: string,
 ):
@@ -244,6 +264,8 @@ function parseReply(
   const files: { path: string; text: string }[] = [];
   const cut = () =>
     invalid(`it was cut off: every file ends with ${END_FILE} and all with ${DONE}`);
+  /** Remarks between the blocks. A complete reply with one is still complete. */
+  const remarks: string[] = [];
   let i = first;
   while (i < lines.length) {
     const line = (lines[i] as string).trim();
@@ -255,21 +277,28 @@ function parseReply(
       if (body.some((l) => l.trim().startsWith("<<<EVOLVE "))) return cut();
       files.push({ path, text: body.join("\n") });
       i = end + 1;
-    } else if (line === "") i += 1;
-    else break;
+    } else if (line === NOTES || line === DONE) break;
+    else {
+      if (line.startsWith("<<<EVOLVE ")) return invalid("there is a stray marker after a file");
+      // "The remaining files are unchanged" is fine; "the rest of SKILL.md is unchanged" is not.
+      if (ELIDED.test(line) && !/\bfiles\b/i.test(line))
+        return invalid("it leaves part of a file out; give its full text");
+      if (line !== "" && !FENCE.test(line)) remarks.push(line);
+      i += 1;
+    }
   }
   const done = lines.findIndex((l, n) => n >= i && l.trim() === DONE);
   if (done < 0) return cut();
   const rest = lines.slice(i, done);
-  if (rest.length > 0 && (rest[0] as string).trim() !== NOTES)
-    return invalid("there is text between the file blocks and the notes");
+  if (rest.length === 0 && remarks.length > 0)
+    return invalid("there is text after the files but no notes marker");
   if (
     [...rest.slice(1), ...lines.slice(done)].some(
       (l) => l.trim() !== DONE && l.includes("<<<EVOLVE "),
     )
   )
     return invalid("there are file blocks after the notes");
-  return { kind: "files", files, notes: rest.slice(1).join("\n").trim() };
+  return { kind: "files", files, notes: [...remarks, ...rest.slice(1)].join("\n").trim() };
 }
 
 function nameOf(skill: SkillText): string | undefined {
