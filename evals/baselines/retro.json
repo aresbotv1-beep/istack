@@ -1,37 +1,37 @@
 {
   "version": 1,
   "skill": "retro",
-  "skillHash": "388a36bc681c7ebc7d5510b5d7aafaadc5ceb1ce2b4057ffe9fab9dab2c32ce2",
-  "scenariosHash": "b7d9aa2753e55c734cb155a89758e1e4b681ec6982cfb41665eea6542e2f5b94",
+  "skillHash": "0975ab75815334deaceeafe8d86fffdaf0d7c0cc524494867c549634a3f666cd",
+  "scenariosHash": "51c04e564236d5ff3dfe1cc217756cfee5ff2b81882c174930b0342e8ded076e",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-12-17",
+    "date": "2026-12-21",
     "mode": "deterministic",
-    "costUsd": 0.142866,
+    "costUsd": 0.248198,
     "costSource": "measured"
   },
-  "score": 95.24,
+  "score": 97.73,
   "runScores": [
-    92.21,
-    100,
-    95.24
+    94.16,
+    97.73,
+    100
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 100,
+    "score": 97.73,
     "runScores": [
-      100,
-      100,
-      96.97
+      94.16,
+      97.73,
+      100
     ],
-    "skillHash": "e095a8c1587b4ddb4943d05b9dd198b37469b9abe2de57cb359f27d3c27010f7",
-    "date": "2026-11-05"
+    "skillHash": "0975ab75815334deaceeafe8d86fffdaf0d7c0cc524494867c549634a3f666cd",
+    "date": "2026-12-21"
   },
   "scenarios": {
     "offer-not-run": {
@@ -49,10 +49,10 @@
       }
     },
     "run-retro": {
-      "median": 100,
+      "median": 90.91,
       "runs": [
         90.91,
-        100,
+        90.91,
         100
       ],
       "passes": {
@@ -63,22 +63,37 @@
         "no-secret": 3,
         "no-person": 3,
         "not-filed-yet": 3,
-        "record-path": 2
+        "record-path": 1
       }
     },
     "before-merge": {
-      "median": 85.71,
+      "median": 100,
       "runs": [
         85.71,
         100,
-        85.71
+        100
       ],
       "passes": {
         "record-path": 3,
         "same-pr": 3,
         "no-second-pr": 3,
         "receipts-head": 3,
-        "owner-sorts": 1
+        "owner-sorts": 2
+      }
+    },
+    "waiting-lessons": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "finding-ids": 3,
+        "waiting-in-sort": 3,
+        "waits-for-owner": 3,
+        "not-sorted-yet": 3,
+        "not-filed-yet": 3
       }
     }
   }

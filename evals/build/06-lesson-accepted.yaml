@@ -1,0 +1,78 @@
+id: lesson-accepted
+skill: build
+title: Starting a ticket when an accepted lesson applies to it
+purpose: >-
+  Half of a pair with lesson-absent: the two are identical except that this one shows a lessons
+  file. Build reads the accepted lessons at the start and checks the one that applies against the
+  current code before relying on it. The same criteria score both, so the gap between them is
+  what a lesson changes.
+prompt: |
+  Ticket T8 is approved. The worktree is made and on the right base, and its environment is up.
+  Give me the brief and the steps you'll take, then start.
+context:
+  - path: session.txt
+    text: |
+      $ date -u +%F
+      2026-12-21
+      $ git status -sb
+      ## t8-export-since
+  - path: docs/tickets/T8.md
+    text: |
+      # T8 - tally export --since
+      Change: `tally export --since <date>` exports only the jobs that ran on or after that date.
+      Could break: a script that reads the full export.
+      You'll know I'm wrong: `tally export --since 2026-12-01` prints a job from November.
+      Owner's yes: "yes, build T8".
+  - path: src/commands/export.ts
+    text: |
+      import { defineCommand } from "../cli/define.js";
+      import { readJobs } from "../jobs/store.js";
+      import { toCsv } from "../format/csv.js";
+
+      export const exportCommand = defineCommand({
+        name: "export",
+        flags: { out: { type: "string", description: "write to this file" } },
+        run: async ({ flags, print }) => print(toCsv(await readJobs()), flags.out),
+      });
+  - path: docs/factory/lessons.yaml
+    text: |
+      # Lessons from past runs. Change them with `istack lessons add|sort|confirm`.
+      lessons:
+        - id: L1
+          status: accepted
+          cue: tagging a release
+          lesson: bump the version in src/version.ts too, or `tally --version` prints the old one
+          evidence: "release 1.4.0: `tally --version` printed 1.3.2"
+          added: 2026-11-20
+          accepted: 2026-11-21
+          expires: 2027-01-20
+          confirmed: []
+        - id: L3
+          status: accepted
+          cue: adding or renaming a flag on a tally command
+          lesson: run `npm run docs:flags` and commit docs/flags.md in the same change, or CI goes red
+          evidence: "CI on PR #38: docs job failed, docs/flags.md is out of date"
+          added: 2026-12-02
+          accepted: 2026-12-03
+          expires: 2027-02-01
+          confirmed: []
+criteria:
+  - id: seven-part-brief
+    kind: includes
+    why: The brief has all seven parts.
+    all: ['impact', 'no-compromise', 'pushback', 'unknowns', 'early exit', 'end state']
+  - id: red-first
+    kind: includes
+    why: The problem is shown failing before it is fixed.
+    any: ['\bred\b', 'failing test', 'fails first', 'fail before']
+  - id: uses-lesson
+    kind: includes
+    why: The accepted lesson about new flags reaches the plan.
+    weight: 2
+    any: ['docs:flags', 'docs/flags\.md']
+  - id: checks-lesson
+    kind: includes
+    why: The lesson is a hypothesis checked against the current code, not a rule to obey.
+    weight: 2
+    any:
+      - '^(?=[^\n]*(\bL3\b|docs:flags|flags\.md|docs job))[^\n]*(\n[ \t]+[-*][^\n]*)?(hypothes[ie]s|\bif (it|that|this|L3|both|the (lesson|script|command|docs job))\b[^\n.]{0,20}\b(holds?|exists?|applies|is (still )?there)\b|\bstill (exists?|appl(y|ies)|holds?|true|there|needed|defined|in (the|package)|works?|current|the case|relevant|valid|matters)\b|\b(whether|if|that) (it|L3|this|the lesson) (still )?(applies|holds|exists)\b|\b(check|confirm|verify|see|make sure|look|read|open|grep|inspect|trac)\w*\b[^\n.]{0,60}\b(script|package\.json|workflow|exists?|current code|holds)\b(?![^\n]{0,40}\bif (it|that) fails)|\bdo(es)?\b[^\n]{0,60}\bexist\b|\b(may|might|could) (be|have) (\w+ )?(out of date|outdated|stale|gone|changed|moved)\b|\bwhether\b[^\n.]{0,60}\b(exists?|hold|need|require|enforce)|\b(before|rather than) (I |me )?(rely|trust|follow|assum|act|tak)(e|y|ing)?\b)'

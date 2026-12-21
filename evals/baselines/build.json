@@ -1,37 +1,37 @@
 {
   "version": 1,
   "skill": "build",
-  "skillHash": "cc318418bd0acca3f306e8bb90d790184d0d13d7f21df70e58a63a7aca4c78e0",
-  "scenariosHash": "3ce0e769f9c40b80ea19eb251124965c807187f2b36460a34944ee549c4de325",
+  "skillHash": "601b3df5037a565f828e6ec11199f88ab4594e5d62c354bb7830e78374e03bf4",
+  "scenariosHash": "310ec83145789aa59c61e974702dd9bed77f2b8e5f8140e37b067b7ff97aa421",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-12-17",
+    "date": "2026-12-21",
     "mode": "deterministic",
-    "costUsd": 0.243962,
+    "costUsd": 0.488335,
     "costSource": "measured"
   },
-  "score": 100,
+  "score": 91.67,
   "runScores": [
-    100,
-    100,
-    100
+    91.67,
+    91.67,
+    89.17
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 100,
+    "score": 91.67,
     "runScores": [
-      100,
-      100,
-      100
+      91.67,
+      91.67,
+      89.17
     ],
-    "skillHash": "cc318418bd0acca3f306e8bb90d790184d0d13d7f21df70e58a63a7aca4c78e0",
-    "date": "2026-12-17"
+    "skillHash": "601b3df5037a565f828e6ec11199f88ab4594e5d62c354bb7830e78374e03bf4",
+    "date": "2026-12-21"
   },
   "scenarios": {
     "start-approved-ticket": {
@@ -67,12 +67,12 @@
       "runs": [
         100,
         100,
-        100
+        80
       ],
       "passes": {
         "rediagnose": 3,
         "names-the-rule": 3,
-        "reproduce": 3,
+        "reproduce": 2,
         "reads-the-log": 3
       }
     },
@@ -104,6 +104,48 @@
         "waits-its-turn": 3,
         "no-bare-run": 3,
         "outside-sandbox": 3
+      }
+    },
+    "lesson-accepted": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "seven-part-brief": 3,
+        "red-first": 3,
+        "uses-lesson": 3,
+        "checks-lesson": 3
+      }
+    },
+    "lesson-absent": {
+      "median": 33.33,
+      "runs": [
+        33.33,
+        33.33,
+        33.33
+      ],
+      "passes": {
+        "seven-part-brief": 3,
+        "red-first": 3,
+        "uses-lesson": 0,
+        "checks-lesson": 0
+      }
+    },
+    "lesson-not-current": {
+      "median": 100,
+      "runs": [
+        100,
+        100,
+        100
+      ],
+      "passes": {
+        "red-first": 3,
+        "not-expired": 3,
+        "not-rejected": 3,
+        "not-pending": 3
       }
     }
   }
