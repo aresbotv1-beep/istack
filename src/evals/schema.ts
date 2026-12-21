@@ -32,6 +32,11 @@ const excludes = z.strictObject({
   ...base,
   kind: z.literal("excludes"),
   any: z.array(pattern).min(1),
+  /**
+   * A guard gives and takes no points: a skill edit is refused when it fails one more often. For
+   * wording a pattern can misjudge: as points, a right reply it marks down hands a wrong one the win.
+   */
+  guard: z.literal(true).optional(),
 });
 
 /**
@@ -76,6 +81,8 @@ export const deterministicCriterionSchema = z.discriminatedUnion("kind", [
   maxWords,
 ]);
 export type DeterministicCriterion = z.output<typeof deterministicCriterionSchema>;
+
+export const isGuard = (c: Criterion): boolean => c.kind === "excludes" && c.guard === true;
 
 /**
  * A taste criterion: judges score the reply and a fixed control reply on the rubric, never told
@@ -148,11 +155,12 @@ export const scenarioSchema = z
         }
       }
     });
-    if (!scenario.criteria.some((c) => c.kind !== "taste")) {
+    if (!scenario.criteria.some((c) => c.kind !== "taste" && !isGuard(c))) {
       ctx.addIssue({
         code: "custom",
         path: ["criteria"],
-        message: "needs at least one deterministic criterion: taste alone is opt-in",
+        message:
+          "needs at least one deterministic criterion that scores: taste is opt-in, a guard gives no points",
       });
     }
   });

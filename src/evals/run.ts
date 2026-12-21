@@ -4,7 +4,7 @@ import type { CouncilLog } from "../council/schema.js";
 import { median } from "../council/stats.js";
 import { type AgentReply, type AgentRunner, buildRequest } from "./agents.js";
 import { type ScenarioSet, splitHash } from "./scenarios.js";
-import type { Baseline, Split } from "./schema.js";
+import { type Baseline, isGuard, type Split } from "./schema.js";
 import { type CriterionResult, scoreCriterion } from "./score.js";
 import type { SkillText } from "./skill.js";
 import { scoreTaste } from "./taste.js";
@@ -13,6 +13,7 @@ import { scoreTaste } from "./taste.js";
  * The scoring rule, in one place:
  *
  *   criterion  deterministic: 1 pass, 0 fail · taste: council score / 10 (only with --taste)
+ *   guard      no part of any score; failing one in a larger share of replies is a regression too
  *   scenario   100 × Σ(weight × criterion) / Σ weight            (one run)
  *   run        mean of the scenario scores in that run
  *   skill      median of the run scores
@@ -51,7 +52,7 @@ export interface TranscriptEntry {
   model?: string;
   costUsd: number;
   costSource: "measured" | "estimated";
-  criteria: (CriterionResult & { weight: number; points?: number })[];
+  criteria: (CriterionResult & { weight: number; points?: number; guard?: true })[];
   score?: number;
 }
 
@@ -178,15 +179,12 @@ export async function runSkillEvals(input: EvalInput): Promise<EvalResult> {
           continue;
         }
         const result = scoreCriterion(criterion, reply.text);
-        entry.criteria.push({ ...result, weight: criterion.weight });
-        if (result.pass) {
-          const outcome = outcomes[scenario.id] as ScenarioOutcome;
-          outcome.passes[criterion.id] = (outcome.passes[criterion.id] ?? 0) + 1;
-          total += criterion.weight;
-        } else {
-          (outcomes[scenario.id] as ScenarioOutcome).passes[criterion.id] ??= 0;
-        }
-        weights += criterion.weight;
+        const weight = isGuard(criterion) ? 0 : criterion.weight;
+        entry.criteria.push({ ...result, weight, ...(isGuard(criterion) ? { guard: true } : {}) });
+        const outcome = outcomes[scenario.id] as ScenarioOutcome;
+        outcome.passes[criterion.id] = (outcome.passes[criterion.id] ?? 0) + (result.pass ? 1 : 0);
+        if (result.pass) total += weight;
+        weights += weight;
       }
       if (stop) {
         transcript.push(entry);
@@ -354,6 +352,33 @@ export function splitResult(result: EvalResult, split: Split, ids: string[]): Ev
   };
 }
 
+/**
+ * The guards `now` fails in a larger share of replies than `was`, over the same scenarios: one plain
+ * line each, none when it holds. Guards are counted one by one, so failing one less buys nothing.
+ */
+export function worseGuards(
+  was: { scenarios: Record<string, ScenarioOutcome> },
+  now: EvalResult,
+): string[] {
+  /** Guard id to the scenarios that have it. */
+  const guards = new Map<string, Set<string>>();
+  for (const t of now.transcript)
+    for (const c of t.criteria)
+      if (c.guard) guards.set(c.id, (guards.get(c.id) ?? new Set()).add(t.scenario));
+  return [...guards].flatMap(([id, where]) => {
+    const count = (scenarios: Record<string, ScenarioOutcome>) => {
+      const of = [...where].map((s) => scenarios[s]).filter((s) => s !== undefined);
+      const replies = of.reduce((n, s) => n + s.runs.length, 0);
+      return { replies, failed: replies - of.reduce((n, s) => n + (s.passes[id] ?? 0), 0) };
+    };
+    const a = count(was.scenarios);
+    const b = count(now.scenarios);
+    return b.failed * a.replies > a.failed * b.replies
+      ? [`${id} failed in ${b.failed} of ${b.replies} replies, against ${a.failed} of ${a.replies}`]
+      : [];
+  });
+}
+
 export interface Comparison {
   comparable: boolean;
   /** Why the two cannot be compared, when they cannot. */
@@ -366,10 +391,15 @@ export interface Comparison {
   best?: number;
   /** Below that best by more than its noise: a drop that came in small steps. */
   belowBest?: boolean;
+  /** The guards the run fails more often than the baseline did (see `worseGuards`). */
+  guards: string[];
   regressed: boolean;
 }
 
-/** Does `result` score lower than `baseline` beyond noise? Refuses to compare unlike runs. */
+/**
+ * Does `result` score lower than `baseline` beyond noise, or fail a guard more often? Refuses to
+ * compare unlike runs.
+ */
 export function compareToBaseline(baseline: Baseline, result: EvalResult): Comparison {
   const reasons: string[] = [];
   if (result.status !== "complete" || result.score === undefined)
@@ -396,7 +426,14 @@ export function compareToBaseline(baseline: Baseline, result: EvalResult): Compa
     baseline.noise.k,
   );
   if (reasons.length > 0 || result.score === undefined) {
-    return { comparable: false, reasons, baselineScore: baseline.score, noise, regressed: false };
+    return {
+      comparable: false,
+      reasons,
+      baselineScore: baseline.score,
+      noise,
+      guards: [],
+      regressed: false,
+    };
   }
   const delta = round(result.score - baseline.score);
   const best = baseline.best;
@@ -404,6 +441,7 @@ export function compareToBaseline(baseline: Baseline, result: EvalResult): Compa
     ? noiseOf(best.runScores, result.runScores, baseline.noise.floor, baseline.noise.k)
     : 0;
   const belowBest = best ? result.score - best.score < -bestNoise : false;
+  const guards = worseGuards(baseline, result);
   return {
     comparable: true,
     reasons,
@@ -412,7 +450,8 @@ export function compareToBaseline(baseline: Baseline, result: EvalResult): Compa
     delta,
     noise: round(noise),
     ...(best ? { best: best.score, belowBest } : {}),
-    regressed: delta < -noise || belowBest,
+    guards,
+    regressed: delta < -noise || belowBest || guards.length > 0,
   };
 }
 

@@ -21,6 +21,7 @@ import { loadScenarios } from "../src/evals/scenarios.js";
 import { runEvolveCli } from "../src/evolve/cli.js";
 import {
   BETTER,
+  CRANE,
   contextLine,
   decisions,
   evolve,
@@ -32,6 +33,7 @@ import {
   PATTERNS,
   promptLine,
   proposal,
+  type Script,
   SKILL_MD,
   scripted,
   treeState,
@@ -209,6 +211,93 @@ describe("istack evolve decides on the candidate", () => {
     expect(r.last).toMatch(/could not finish.*signed out/);
     expect(decisions(dir).at(-1)).toMatchObject({ candidate: "-", decision: "revert" });
     expect(treeState(dir)).toEqual(before);
+  });
+});
+
+describe("istack evolve and guards, the checks that can only refuse", () => {
+  const BOAST = "The finest crane there is.";
+  const guarded = () =>
+    evolveRepo((files) => {
+      for (const [path, text] of Object.entries(files))
+        if (path.startsWith("evals/demo/"))
+          files[path] =
+            `${text}  - { id: no-boast, kind: excludes, guard: true, why: It does not boast., any: ['finest crane'] }\n`;
+    });
+  /** The replies the composed version would give, plus the boast where `when` says so. */
+  const boasting = (
+    when: (split: string, nth: number) => boolean,
+    dated = true,
+  ): Script["onCall"] =>
+    (() => {
+      const seen: Record<string, number> = {};
+      return (request) => {
+        const split = request.scenarioId.split("-")[0] as string;
+        if (request.system.includes("Always add the date") !== dated) return undefined;
+        if (!/^(pick|keep|holdout)-/.test(request.scenarioId)) return undefined;
+        if (!request.system.includes("Always greet")) return undefined;
+        seen[split] = (seen[split] ?? 0) + 1;
+        if (!when(split, seen[split] as number)) return undefined;
+        const text = ["Hello there.", BOAST, ...(dated ? ["Dated 2026, zone UTC."] : [])];
+        return { kind: "text", text: [...text, "Signed by Demo."].join("\n"), costUsd: 0.01 };
+      };
+    })();
+
+  it("refuses a better score that fails one more often, before paying for the held-back tests", async () => {
+    const dir = guarded();
+    const r = await evolve(dir, {
+      propose: [better],
+      onCall: boasting((s, n) => s === "keep" && n === 1),
+    });
+    expect(r.code).toBe(1);
+    expect(keptBranch(dir)).toBe("");
+    expect(decisions(dir).at(-1)).toMatchObject({
+      decision: "revert",
+      reason: expect.stringMatching(/no-boast failed in 1 of 9 replies, against 0 of 9/),
+    });
+    expect(r.calls.some((c) => c.scenarioId.startsWith("holdout"))).toBe(false);
+  });
+
+  it("refuses one that fails only on the held-back tests", async () => {
+    const dir = guarded();
+    const r = await evolve(dir, {
+      propose: [better],
+      onCall: boasting((s, n) => s === "holdout" && n === 9),
+    });
+    expect(r.code).toBe(1);
+    expect(decisions(dir).at(-1)?.reason).toMatch(/no-boast failed in 1 of 9/);
+  });
+
+  it("refuses one that fails only in the confirm run", async () => {
+    const dir = guarded();
+    const r = await evolve(dir, {
+      propose: [better],
+      onCall: boasting((s, n) => s === "keep" && n === 10),
+    });
+    expect(r.code).toBe(1);
+    expect(keptBranch(dir)).toBe("");
+    expect(r.last).toMatch(/no-boast failed in 1 of 9/);
+  });
+
+  it("gives an edit no points for a guard only the current skill fails", async () => {
+    const dir = guarded();
+    const r = await evolve(dir, {
+      propose: [proposal({ "SKILL.md": CRANE })],
+      onCall: (request, n) =>
+        request.system.includes("owns the crane")
+          ? undefined
+          : boasting((s) => s === "keep", false)?.(request, n),
+    });
+    expect(r.code).toBe(1);
+    expect(decisions(dir).at(-1)).toMatchObject({
+      baseline: "50",
+      candidate: "50",
+      reason: expect.stringMatching(/no gain beyond noise/),
+    });
+  });
+
+  it("keeps a better one that fails a guard no more often", async () => {
+    const r = await evolve(guarded(), { propose: [better] });
+    expect(r.code, r.text).toBe(0);
   });
 });
 

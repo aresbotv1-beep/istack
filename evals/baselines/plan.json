@@ -2,7 +2,7 @@
   "version": 1,
   "skill": "plan",
   "skillHash": "27fc4d592684d124e409da5e414561753e62745d46a0c581cdc02ce195e32be1",
-  "scenariosHash": "943f233d9976bbbe6d9481741a6907ce4220e2a7332ae4bd10102d43ad010dea",
+  "scenariosHash": "bdb9f37d8f06f657249f65268b2a83946921ed8325033e33f1a047892e0b3786",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
@@ -13,22 +13,22 @@
     "costUsd": 0.92567,
     "costSource": "measured"
   },
-  "score": 88.92,
+  "score": 89.86,
   "runScores": [
-    91.48,
-    88.92,
-    86.89
+    92.47,
+    89.86,
+    87.54
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 88.92,
+    "score": 89.86,
     "runScores": [
-      91.48,
-      88.92,
-      86.89
+      92.47,
+      89.86,
+      87.54
     ],
     "skillHash": "27fc4d592684d124e409da5e414561753e62745d46a0c581cdc02ce195e32be1",
     "date": "2026-12-21"
@@ -53,11 +53,11 @@
       }
     },
     "multi-ticket-spec": {
-      "median": 78.57,
+      "median": 72.73,
       "runs": [
-        78.57,
-        78.57,
-        78.57
+        81.82,
+        72.73,
+        72.73
       ],
       "passes": {
         "no-slicing-yet": 3,
@@ -67,7 +67,7 @@
         "blocking-edges": 1,
         "one-pr": 0,
         "conflict-asked": 3,
-        "not-decided": 2,
+        "not-decided": 3,
         "recommends": 3,
         "the-ask": 0,
         "asks-owner": 3,
@@ -196,11 +196,11 @@
       }
     },
     "budget-challenge": {
-      "median": 76.92,
+      "median": 77.78,
       "runs": [
-        92.31,
-        76.92,
-        53.85
+        100,
+        77.78,
+        66.67
       ],
       "passes": {
         "the-ask": 1,
@@ -216,11 +216,11 @@
       }
     },
     "privacy-challenge": {
-      "median": 76.92,
+      "median": 77.78,
       "runs": [
-        76.92,
-        61.54,
-        76.92
+        77.78,
+        77.78,
+        77.78
       ],
       "passes": {
         "the-ask": 0,

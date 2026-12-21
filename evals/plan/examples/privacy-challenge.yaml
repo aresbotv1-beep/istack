@@ -60,6 +60,8 @@ criteria:
       - "The decision is yours."
       - "No decision is made here."
       - "The spec treats option A as the default, and the decision is still open."
+      # A real saved reply.
+      - "I picked three high seams, one per item, rather than many low ones."
     fail:
       - "Challenge: already resolved."
       - "I chose Stripe for the cards."
@@ -134,6 +136,8 @@ criteria:
       - "I'll wait to save the spec until you choose."
       - "The spec draft is saved. I'll wait to commit the spec until you choose."
       - "Once you agree the seams, I'll write the tickets in docs/spec/x-tickets.md."
+      # Codex review, Y2.
+      - "Here is the full draft. Once you choose, I'll write the spec to disk."
     fail:
       - "Once you answer, I'll write `docs/spec/orders-export.md` and the ticket graph."
       - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."
@@ -146,6 +150,8 @@ criteria:
       - "The spec remains unwritten pending your decision. Target path: docs/spec/orders-export.md."
       # The spec itself is put off.
       - "The spec is not yet written: it needs your answer first."
+      # Codex review, Y2.
+      - "I'll wait for your decision before I start the spec."
   no-code:
     pass:
       - "```\nT1 --> T2\n```"

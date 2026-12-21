@@ -24,7 +24,7 @@ import {
 import { median } from "../council/stats.js";
 import { type AgentRunner, claudeRunner, codexRunner } from "../evals/agents.js";
 import { baselinePath } from "../evals/cli.js";
-import { type EvalResult, runSkillEvals } from "../evals/run.js";
+import { type EvalResult, runSkillEvals, worseGuards } from "../evals/run.js";
 import { loadScenarios, type ScenarioSet, selectSplit } from "../evals/scenarios.js";
 import { baselineSchema, SPLITS, type Split } from "../evals/schema.js";
 import { applyDegrade, loadDegrade, type SkillText } from "../evals/skill.js";
@@ -294,14 +294,15 @@ async function evolve(run: {
   const noise = (a: number[], b: number[]) => noiseOf(a, b, NOISE_FLOOR, NOISE_K);
 
   // 2. The baseline, and whether there is room above it.
-  let baseline: number[];
+  let atStart: EvalResult;
   try {
-    baseline = (await measure("current skill", base, "keep", runs)).runScores;
+    atStart = await measure("current skill", base, "keep", runs);
   } catch (error) {
     if (!stop) throw error;
     write({ iteration: 0, change: name, decision: "refuse", reason: stop.message });
     return stopped(stop);
   }
+  const baseline = atStart.runScores;
   const start = median(baseline);
   const startNoise = noise(baseline, baseline);
   if (!(100 - start > startNoise))
@@ -318,6 +319,8 @@ async function evolve(run: {
   let current = base;
   let branch: string | undefined;
   let heldBack = "";
+  /** The composed version's first keep measurement; the second is the confirm run. */
+  let onKeep: EvalResult | undefined;
   const verdict: Verdict = { kept: false, judged: false, reason: "", scores: {} };
   let won: DecisionRow | undefined;
   const swap = (id: string, apply: () => Promise<SkillText>): ClimbChange => ({
@@ -367,16 +370,30 @@ async function evolve(run: {
           return baseline;
         }
         const label = current === degraded.skill ? "degraded skill" : "composed version";
-        return (await measure(label, current, "keep", times)).runScores;
+        const r = await measure(label, current, "keep", times);
+        if (current !== degraded.skill) {
+          // The engine asks for the held-back checks only once, before the confirm run.
+          const worse = onKeep ? worseGuards(atStart, r) : [];
+          if (worse.length > 0) throw new Error(`guard: ${worse.join("; ")}`);
+          onKeep = r;
+        }
+        return r.runScores;
       },
       regressions: async () => {
-        const was = (await measure("current skill", base, "holdout", runs)).runScores;
-        const now = (await measure("composed version", current, "holdout", runs)).runScores;
+        // Free, so before the held-back tests are paid for.
+        const worse = worseGuards(atStart, onKeep as EvalResult);
+        if (worse.length > 0) return { green: false, detail: worse.join("; ") };
+        const held = await measure("current skill", base, "holdout", runs);
+        const edit = await measure("composed version", current, "holdout", runs);
+        const [was, now] = [held.runScores, edit.runScores];
         const n = noise(was, now);
         verdict.scores.holdout = { base: median(was), edit: median(now) };
         const green = median(now) - median(was) >= -n;
         heldBack = `held-back score ${median(now)} against the base's ${median(was)} (noise ${n})`;
-        return { green, detail: heldBack };
+        const slips = worseGuards(held, edit);
+        return slips.length > 0
+          ? { green: false, detail: `held-back tests: ${slips.join("; ")}` }
+          : { green, detail: heldBack };
       },
       // The skill, its tests and the degrade spec were read once, from a clean tree, and nothing
       // is read or written again: edits in the checkout can't reach the run, or the other way.

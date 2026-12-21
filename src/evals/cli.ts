@@ -47,7 +47,8 @@ const BOOLEAN = new Set(["taste"]);
 
 /**
  * `args` are the words after `evals`. Exit codes: 0 done (compare: no skill dropped beyond noise),
- * 1 a skill dropped beyond noise, or a run ended without a score, 2 could not run or compare.
+ * 1 a skill dropped beyond noise or fails a guard more often, or a run ended without a score,
+ * 2 could not run or compare.
  */
 export async function runEvalsCli(
   args: string[],
@@ -330,9 +331,11 @@ export async function runEvalsCli(
       }
       const verdict = c.belowBest
         ? `dropped beyond noise from its best (${c.best})`
-        : c.regressed
+        : (c.delta ?? 0) < -c.noise
           ? "dropped beyond noise"
-          : "holds";
+          : c.regressed
+            ? `refused, ${c.guards.join("; ")}`
+            : "holds";
       // compare --split ends with its verdict line, so the cost goes before it.
       if (split) printCost();
       io.out(

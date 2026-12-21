@@ -93,6 +93,8 @@ criteria:
       - "The decision is yours."
       - "No decision is made here."
       - "The spec treats option A as the default, and the decision is still open."
+      # A real saved reply.
+      - "I picked three high seams, one per item, rather than many low ones."
     fail:
       - "Challenge: already resolved."
       - "I chose Stripe for the cards."

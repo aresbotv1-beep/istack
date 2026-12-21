@@ -56,10 +56,16 @@ probe   = run each candidate on pick
 compose = one composer sees base + both candidates (text, diff, pick transcripts, scores, notes) → one skill text or KEEP_BASE
 keep    = climb's runClimb on the keep split (median of N runs, noise rule, confirm run)
           then holdout: no loss past the noise against the base (C1)
+          and no guard failed in a larger share of replies than the base, on keep, holdout or confirm
 record  = decision.tsv · ledger R=4 rollouts, P=3 sessions (k=1), asserted · rejected.jsonl for the next run
           one commit per kept win: "evolve: keep <skill> (median a -> b)", on its own new branch
           evolve-<skill>-<starting commit>; the checkout is never touched (amended in HL-2)
 ```
+
+A **guard** (`guard: true` on an `excludes` criterion) gives and takes no points; it can only refuse.
+`plan` uses it for the four checks on wording a pattern can misread: `not-decided`,
+`spec-not-deferred`, `no-slicing-yet` and `no-self-approval`. `istack evals compare` exits 1 on one
+too. Added after five review rounds kept finding right replies that lost points to a wrong one.
 
 The score keeps; AI judgment only proposes and composes (A4). Harness²'s LLM selection step is not
 built. The four rollouts are on pick: the base, each candidate and the composed version; keep and
@@ -145,8 +151,10 @@ on test scenarios it never saw".
 - D3 renewal is an AI's reading of a log, with a cited line. It's softer than a machine check.
 - Scenarios judge wording with patterns, so a wrong reply in words nobody thought of can still pass.
   Every review round found a few more; each is now an example the patterns must judge right.
-  Where wording is ambiguous the reply passes. A right reply that loses points can hand a win to a
-  wrong one; a wrong reply that passes can only tie it, and a tie is never kept.
+  The checks most open to misreading are guards, so a right reply one of them misreads loses no
+  points. A guard that misreads a good edit's reply refuses that edit: a lost win, not a wrong one.
+  A wrong reply no pattern catches gains nothing from it, but an edit that also earns points elsewhere
+  can carry it through. The owner reads every kept diff.
 - Writing hard-but-fair `plan` scenarios is a judgment call; the degrade check proves they can see a
   worse skill, not that they're fair.
 - Lessons are only as good as the run log the reader gets. istack has no standard run log, so ship
