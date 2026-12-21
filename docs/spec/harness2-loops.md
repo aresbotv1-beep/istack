@@ -111,7 +111,7 @@ judge fairness and plausible mistakes, not new pattern-gaming replies.
 
 Measured eval cost is about $0.025 a call (plan: $0.15 for 6 calls). One real `evolve plan` run at
 k=1 is about 80 calls plus 3 proposer sessions: roughly $3, with a $5 budget. Baseline refreshes for
-five skills: about $1. Actual so far: about $16.40 in all, against about $4
+five skills: about $1. Actual so far: about $16.70 in all, against about $4
 estimated: most of it went into making the tests fair and sensitive (HL-1 $8.21, HL-5 $4.30). The real
 run on `plan` cost $2.82 over 93 calls.
 
