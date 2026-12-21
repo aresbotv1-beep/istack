@@ -8,6 +8,8 @@ checks:
     run: npm run build
   - name: config
     run: node dist/bin/istack.js config check
+  - name: lessons
+    run: node dist/bin/istack.js lessons check
   - name: test
     run: npm test
   - name: typecheck

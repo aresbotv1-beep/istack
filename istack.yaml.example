@@ -17,6 +17,10 @@ checks:
     run: npm run typecheck
   - name: whitespace
     run: git diff --check
+  # Lessons from past runs (docs/factory/lessons.yaml). Fails on an expired pending or accepted
+  # lesson, a missing evidence line, more than 20 accepted, or a malformed file. No file passes.
+  - name: lessons
+    run: npx istack lessons check
 
 # Files whose change a person can see. Changing any of these requires a before/after pair.
 visibleChange:
