@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -26,18 +27,14 @@ import { type EvalResult, runSkillEvals } from "../evals/run.js";
 import { loadScenarios, type ScenarioSet, selectSplit } from "../evals/scenarios.js";
 import { baselineSchema, SPLITS, type Split } from "../evals/schema.js";
 import { applyDegrade, loadDegrade, loadSkill, type SkillText } from "../evals/skill.js";
+import { improve, type Pool, pickNote, rejectedEdits, type Verdict } from "./improve.js";
+import { ledgerLines, ledgerOf } from "./ledger.js";
 import { EvolveStop, Meter } from "./meter.js";
-import {
-  evidenceOf,
-  maxReplyChars,
-  type Proposal,
-  proposerRequest,
-  readProposal,
-} from "./propose.js";
+import { appendRejected, readRejected, SHOWN_CHARS, SHOWN_EDITS, triedBefore } from "./rejected.js";
 import { git, StartingCommit } from "./tree.js";
 
 export interface EvolveDeps {
-  /** Builds the agent under test, which also proposes. Defaults to the real CLI adapters. */
+  /** Builds the agent under test, which also proposes and composes. Defaults to the real CLI adapters. */
   runner?: (spec: { runner: string; model?: string }) => AgentRunner;
 }
 
@@ -100,10 +97,18 @@ export async function runEvolveCli(
     return fail("start from a clean tree, so what is measured is what is committed");
   const log = resolve(io.cwd, flags.log ?? join(".artifacts", "evolve", name, "decision.tsv"));
   // The raw proposals are paid for, and a rejected one is nowhere else.
-  const proposals = `${log}.proposals.md`;
+  const files: RunFiles = {
+    log,
+    proposals: `${log}.proposals.md`,
+    ledger: `${log}.ledger.json`,
+    // Shared by every run, and by every log in this folder.
+    rejected: join(dirname(log), "rejected.jsonl"),
+  };
+  if (basename(log).toLowerCase() === basename(files.rejected))
+    return usage(io, "--log can't be rejected.jsonl: that file keeps the edits of every run");
 
   try {
-    for (const given of [log, proposals]) {
+    for (const given of Object.values(files)) {
       if (lstatSync(given, { throwIfNoEntry: false })?.isSymbolicLink())
         return fail(`${given} is a link; give the log a path of its own`);
       // Judge the folder the file would really land in, not a link to it.
@@ -119,11 +124,21 @@ export async function runEvolveCli(
     const runner = () => buildRunner(name, flags.runner, io, deps);
     mkdirSync(dirname(log), { recursive: true });
     writeFileSync(log, DECISION_TSV_HEADER);
-    writeFileSync(proposals, "");
-    return await evolve({ io, skill, from, runner, runs, budget, log, proposals });
+    writeFileSync(files.proposals, "");
+    rmSync(files.ledger, { force: true });
+    // Fails here, before anything is paid for, when the log can't be added to.
+    appendFileSync(files.rejected, "");
+    return await evolve({ io, skill, from, runner, runs, budget, files });
   } catch (error) {
     return fail((error as Error).message);
   }
+}
+
+interface RunFiles {
+  log: string;
+  proposals: string;
+  ledger: string;
+  rejected: string;
 }
 
 async function evolve(run: {
@@ -133,19 +148,46 @@ async function evolve(run: {
   runner: () => AgentRunner;
   runs: number;
   budget: number;
-  log: string;
-  proposals: string;
+  files: RunFiles;
 }): Promise<number> {
-  const { io, skill: base, from, runs } = run;
+  const { io, skill: base, from, runs, files } = run;
   const name = base.name;
   const write = (row: Row) =>
     // The engine's type wants a baseline; its formatter prints "-" for a missing one.
-    appendFileSync(run.log, decisionTsvRow(row as DecisionRow));
+    appendFileSync(files.log, decisionTsvRow(row as DecisionRow));
   let meter: Meter | undefined;
-  /** Every ending goes through here: the spend, the log, then the outcome as the last line. */
+  /** Nothing is proposed until the refusals are past, so until then no pick run is expected. */
+  const pool: Pool = { invalid: [], candidates: [], expected: { rollouts: 0, sessions: 0 } };
+  const ledger = (spend: Meter) => ledgerOf(spend, pool.expected, sets.pick.scenarios.length);
+  /** For a file that only records what happened: failing to write it changes no outcome. */
+  const save = (what: string, write: () => void) => {
+    try {
+      write();
+    } catch (error) {
+      io.out(`${what} could not be written: ${(error as Error).message}`);
+    }
+  };
+  /**
+   * Every ending goes through here: the ledger, the log, then the outcome as the last line. A win
+   * had its ledger checked before its commit was made.
+   */
   const end = (code: number, outcome: string): number => {
-    if (meter) io.out(meter.summary());
-    io.out(`log: ${run.log}`);
+    if (meter) {
+      const l = ledger(meter);
+      for (const line of ledgerLines(l)) io.out(line);
+      io.out(meter.summary());
+      save("the ledger", () =>
+        writeFileSync(
+          files.ledger,
+          `${JSON.stringify({ skill: name, commit: from.head, date: today(), ...l }, null, 2)}\n`,
+        ),
+      );
+      if (l.problem && code !== 2) {
+        code = 2;
+        outcome = `could not finish, nothing kept: ${l.problem}`;
+      }
+    }
+    io.out(`log: ${files.log}`);
     (code === 2 ? io.err : io.out)(`evolve ${name}: ${oneLine(outcome)}`);
     return code;
   };
@@ -156,7 +198,7 @@ async function evolve(run: {
   const stopped = (stop: EvolveStop): number => {
     if (stop.kind === "budget")
       return end(1, `stopped at the budget, nothing kept: ${stop.message}`);
-    if (stop.kind === "agent") return end(2, `could not finish, nothing kept: ${stop.message}`);
+    if (stop.kind !== "keep-base") return end(2, `could not finish, nothing kept: ${stop.message}`);
     return end(1, `nothing kept: ${stop.message}`);
   };
 
@@ -179,9 +221,20 @@ async function evolve(run: {
     ScenarioSet
   >;
 
-  const spend = new Meter(run.runner(), run.budget);
+  const earlier = readRejected(files.rejected, name, all.scenarios);
+  if (earlier.skipped > 0)
+    io.out(
+      `rejected log: skipped ${earlier.skipped} line${earlier.skipped === 1 ? "" : "s"} that could not be read as an edit`,
+    );
+  if (earlier.entries.length > 0)
+    io.out(
+      `rejected log: showing ${Math.min(SHOWN_EDITS, earlier.entries.length)} of ${earlier.entries.length} earlier edits (the newest, at most ${SHOWN_EDITS}, each cut at ${SHOWN_CHARS} characters)`,
+    );
+
+  const spend = new Meter(run.runner(), run.budget, (reason) =>
+    io.out(`an agent call failed (${oneLine(reason)}), trying once more`),
+  );
   meter = spend;
-  const agent = spend.evalRunner();
   /** Set by the first thing that ends the run early; the log then gets this plain reason. */
   let stop: EvolveStop | undefined;
   const halt = (kind: EvolveStop["kind"], reason: string): EvolveStop => {
@@ -195,7 +248,12 @@ async function evolve(run: {
     split: Split,
     times: number,
   ): Promise<EvalResult> => {
-    const r = await runSkillEvals({ skill, scenarios: sets[split], runner: agent, runs: times });
+    const r = await runSkillEvals({
+      skill,
+      scenarios: sets[split],
+      runner: spend.evalRunner(split),
+      runs: times,
+    });
     if (spend.stop) throw halt("budget", spend.stop.message);
     if (r.status !== "complete") throw halt("agent", `an agent call failed: ${r.reason}`);
     io.out(`${label} on ${split}: ${r.score} (${r.runScores.join(", ")})`);
@@ -222,13 +280,13 @@ async function evolve(run: {
       reason: `no room to improve: the keep score is ${start} of 100, and a gain must be more than ${startNoise}`,
     });
 
-  // 3. The climb: the degraded skill must score worse, then one move, the proposal. Every skill is
-  // measured from memory, so apply and revert touch no file. The proposer is only asked when the
-  // move is applied, which is after the sensitivity check passed.
+  // 3. The climb: the degraded skill must score worse, then one move, the composed version. Every
+  // skill is measured from memory, so apply and revert touch no file. The proposers are only asked
+  // when the move is applied, which is after the sensitivity check passed.
   let current = base;
-  let candidate: Extract<Proposal, { kind: "candidate" }> | undefined;
   let branch: string | undefined;
   let heldBack = "";
+  const verdict: Verdict = { kept: false, judged: false, reason: "", scores: {} };
   let won: DecisionRow | undefined;
   const swap = (id: string, apply: () => Promise<SkillText>): ClimbChange => ({
     id,
@@ -241,32 +299,23 @@ async function evolve(run: {
       current = base;
     },
   });
-  const propose = async (): Promise<SkillText> => {
-    const pick = await measure("current skill", base, "pick", 1);
-    const evidence = evidenceOf(sets.pick.scenarios, pick.transcript);
-    let problem: string | undefined;
-    for (const attempt of [1, 2]) {
-      const reply = await spend
-        .propose(proposerRequest(base, evidence, problem), maxReplyChars(base))
-        .catch((error: Error) => {
-          // The meter only throws when the budget turns the call down.
-          throw halt("budget", error.message);
-        });
-      if (reply.kind === "error") throw halt("agent", `the proposer call failed: ${reply.message}`);
-      appendFileSync(run.proposals, `# Proposal ${attempt}\n\n${reply.text.trimEnd()}\n\n`);
-      const read = readProposal(reply.text, base, all.scenarios);
-      if (read.kind === "keep-base") throw halt("keep-base", `KEEP_BASE: ${read.reason}`);
-      if (read.kind === "candidate") {
-        io.out(`proposal: changes ${read.changed.join(", ")}`);
-        if (read.notes) io.out(read.notes);
-        candidate = read;
-        return read.skill;
-      }
-      problem = read.error;
-      io.out(`proposal ${attempt} is not valid: ${problem}`);
-    }
-    throw halt("keep-base", `KEEP_BASE: both proposals were invalid, the last because ${problem}`);
-  };
+  const propose = async (): Promise<SkillText> =>
+    (
+      await improve({
+        base,
+        scenarios: all.scenarios,
+        pool,
+        tried: triedBefore(earlier.entries),
+        meter: spend,
+        probe: (label, skill) => measure(label, skill, "pick", 1),
+        halt,
+        say: io.out,
+        saveRaw: (title, reply) =>
+          appendFileSync(files.proposals, `# ${title}\n\n${reply.trimEnd()}\n\n`),
+      }).catch((error: Error) => {
+        throw halt("error", error.message);
+      })
+    ).skill;
 
   let first = true;
   const result = await runClimb({
@@ -285,13 +334,14 @@ async function evolve(run: {
           first = false;
           return baseline;
         }
-        const label = current === degraded.skill ? "degraded skill" : "proposed skill";
+        const label = current === degraded.skill ? "degraded skill" : "composed version";
         return (await measure(label, current, "keep", times)).runScores;
       },
       regressions: async () => {
         const was = (await measure("current skill", base, "holdout", runs)).runScores;
-        const now = (await measure("proposed skill", current, "holdout", runs)).runScores;
+        const now = (await measure("composed version", current, "holdout", runs)).runScores;
         const n = noise(was, now);
+        verdict.scores.holdout = { base: median(was), edit: median(now) };
         const green = median(now) - median(was) >= -n;
         heldBack = `held-back score ${median(now)} against the base's ${median(was)} (noise ${n})`;
         return { green, detail: heldBack };
@@ -301,26 +351,54 @@ async function evolve(run: {
       fingerprint: async () => all.hash,
       restored: async () => true,
       commit: async (_change, summary) => {
-        const kept = candidate as NonNullable<typeof candidate>;
+        const kept = pool.composed as NonNullable<typeof pool.composed>;
+        const { problem } = ledger(spend);
+        if (problem) throw new Error(problem);
         const message = summary.replace(/^climb:/, "evolve:");
         branch = from.keep(kept.skill, kept.changed, message);
       },
     },
     record: (row) => {
       // A keep is only true once its commit exists; until then the row waits.
-      if (row.decision === "keep") won = { ...row, reason: `${row.reason}; ${heldBack}` };
-      else write(stop ? { ...row, reason: stop.message } : row);
+      const note = pickNote(pool);
+      const told = (reason: string) => ({ ...row, reason: note ? `${reason}; ${note}` : reason });
+      if (row.decision === "keep") won = told(`${row.reason}; ${heldBack}`);
+      else write(told(stop?.message ?? row.reason));
+      if (row.iteration === 0) return;
+      if (row.candidateMedian !== undefined)
+        verdict.scores.keep = { base: row.baselineMedian, edit: row.candidateMedian };
+      // Never the message of a failed call: it can name a hidden test.
+      if (stop?.kind === "budget") verdict.reason = "not judged: the run stopped at its budget";
+      else if (stop?.kind === "agent")
+        verdict.reason = "not judged: an agent call failed and the run ended";
+      else if (row.candidateMedian === undefined)
+        verdict.reason = "not judged: the run could not finish";
+      else {
+        verdict.judged = true;
+        verdict.reason = row.reason;
+      }
     },
   }).catch((error: Error) => {
     if (!won) throw error;
     write({ ...won, decision: "revert", reason: `won, but was not committed: ${error.message}` });
+    verdict.judged = false;
+    verdict.reason =
+      "not judged to the end: the composed version beat the current skill, but could not be committed";
     return error;
   });
+  verdict.kept = branch !== undefined;
+  save("the rejected-edit log", () =>
+    appendRejected(
+      files.rejected,
+      rejectedEdits(pool, verdict, { skill: name, commit: from.head, date: today() }),
+      all.scenarios,
+    ),
+  );
 
   if (result instanceof Error)
     return end(
       2,
-      `could not finish, nothing kept: the proposal won, but was not committed: ${result.message}`,
+      `could not finish, nothing kept: the composed version won, but was not committed: ${result.message}`,
     );
   if (won && branch) {
     const to = result.finalMedian;
@@ -395,6 +473,10 @@ function realPath(path: string): string {
   const folder = dirname(path);
   if (folder === path) return path;
   return join(existsSync(folder) ? realpathSync(folder) : realPath(folder), basename(path));
+}
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
 }
 
 function oneLine(text: string): string {

@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { SkillText } from "../evals/skill.js";
 
 interface GitExtras {
@@ -37,6 +37,26 @@ function must(cwd: string, args: string[], extras?: GitExtras): string {
   return r.stdout;
 }
 
+/** `edit` against `base` as a unified diff, made in a temporary folder. */
+export function diffOf(base: SkillText, edit: SkillText): string {
+  const temp = mkdtempSync(join(tmpdir(), "istack-evolve-diff-"));
+  try {
+    for (const [side, skill] of Object.entries({ base, edit }))
+      for (const f of skill.files) {
+        const path = join(temp, side, f.path);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, f.text);
+      }
+    const args = ["diff", "--no-index", "--no-color", "--no-ext-diff", "--no-textconv"];
+    const r = git(temp, [...args, "--no-prefix", "base", "edit"]);
+    // Exit 1 means they differ.
+    if (r.code > 1) throw new Error(`git diff exited ${r.code}: ${r.stderr}`);
+    return r.stdout;
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+}
+
 /**
  * The commit a run started from. A win becomes one commit on it, on a new branch of its own. The
  * owner's branch, index and files are never touched, so a run can't disturb work going on in the
@@ -46,7 +66,7 @@ export class StartingCommit {
   private constructor(
     private readonly cwd: string,
     private readonly dir: string,
-    private readonly head: string,
+    readonly head: string,
     /** Mode of each skill file, by its path under `cwd`. */
     private readonly modes: ReadonlyMap<string, string>,
   ) {}

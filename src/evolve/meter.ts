@@ -1,50 +1,70 @@
 import type { AgentReply, AgentRequest, AgentRunner } from "../evals/agents.js";
+import type { Split } from "../evals/schema.js";
 
 /** Why a run ended without a verdict on the candidate. */
 export class EvolveStop extends Error {
   constructor(
-    readonly kind: "budget" | "agent" | "keep-base",
+    readonly kind: "budget" | "agent" | "error" | "keep-base",
     message: string,
   ) {
     super(message);
   }
 }
 
+/** Where the money goes: the three splits' eval calls, and the two kinds of session. */
+export const STAGES = ["pick", "propose", "compose", "keep", "holdout"] as const;
+export type Stage = (typeof STAGES)[number];
+
+export interface StageSpend {
+  calls: number;
+  /** Of those calls, the ones made again: a call that failed, or a version that was invalid. */
+  retries: number;
+  usd: number;
+}
+
 /** Calls before the measured average replaces the runner's flat price. */
 const ENOUGH_CALLS = 3;
 /** A written token costs about five times a read one with every provider istack runs. */
 const OUTPUT_WEIGHT = 5;
-/** Room for the proposer thinking longer than its share of characters suggests. */
-const PROPOSER_MARGIN = 1.5;
+/** Room for a session thinking longer than its share of characters suggests. */
+const SESSION_MARGIN = 1.5;
 
 /**
  * One dollar cap over every call of a run. A call only starts when what it is expected to cost
  * still fits. The runner's flat price is a guess, more than twice the real one, that cut a real
  * run off early; so once a few eval calls are in, their measured average is what gets reserved. A
  * cap can still be passed by the part of one call that costs more than its reserve, never by more.
+ *
+ * A call that fails is made once more, so one outage doesn't lose a paid run. Both are paid for.
  */
 export class Meter {
   spentUsd = 0;
   calls = 0;
+  readonly stages = Object.fromEntries(
+    STAGES.map((stage) => [stage, { calls: 0, retries: 0, usd: 0 }]),
+  ) as Record<Stage, StageSpend>;
   /** Set once a call was turned down for want of budget. */
   stop: EvolveStop | undefined;
   private readonly sources = new Set<"measured" | "estimated">();
   private evals = { calls: 0, usd: 0, size: 0 };
-  private lastProposerUsd = 0;
+  /** The most a session cost so far, per unit of size. */
+  private sessionRate = 0;
 
   constructor(
     private readonly runner: AgentRunner,
-    private readonly budgetUsd: number,
+    readonly budgetUsd: number,
+    /** Told why a call failed, before it is made again. */
+    private readonly onRetry: (reason: string) => void = () => {},
   ) {}
 
-  /** The runner under test, every call metered. `runSkillEvals` gets this one. */
-  evalRunner(): AgentRunner {
+  /** The runner under test for one split, every call metered. `runSkillEvals` gets this one. */
+  evalRunner(stage: Split): AgentRunner {
     return {
       ...this.runner,
       run: async (request) => {
         const { calls, usd } = this.evals;
         const reserve = calls >= ENOUGH_CALLS ? usd / calls : this.runner.costUsdPerCall;
-        const { reply, usd: cost } = await this.call(request, reserve);
+        const { reply, usd: cost } = await this.call(stage, request, reserve);
         if (reply.kind === "text") {
           this.evals.calls += 1;
           this.evals.usd += cost;
@@ -56,29 +76,50 @@ export class Meter {
   }
 
   /**
-   * The proposer reads all the evidence and writes a whole skill, so its reserve scales the eval
-   * calls' measured price by how much more it reads and writes. A retry costs what the first did.
+   * A proposer or composer call. It reads all the evidence and writes a whole skill, so its reserve
+   * scales a measured price by how much it reads and writes: the eval calls' at first, then also
+   * the dearest session's. `again` marks the second try after an invalid version.
    */
-  async propose(request: AgentRequest, expectedReplyChars: number): Promise<AgentReply> {
+  async session(
+    stage: "propose" | "compose",
+    request: AgentRequest,
+    expectedReplyChars: number,
+    again = false,
+  ): Promise<AgentReply> {
     const { usd, size: seen } = this.evals;
-    const scaled =
-      seen > 0
-        ? (usd / seen) * size(request, expectedReplyChars) * PROPOSER_MARGIN
-        : this.runner.costUsdPerCall;
-    const reserve = Math.max(scaled, this.lastProposerUsd);
-    const { reply, usd: cost } = await this.call(request, reserve);
-    this.lastProposerUsd = cost;
+    const mine = size(request, expectedReplyChars);
+    const rate = Math.max(seen > 0 ? (usd / seen) * SESSION_MARGIN : 0, this.sessionRate);
+    const reserve = rate > 0 ? rate * mine : this.runner.costUsdPerCall;
+    const { reply, usd: cost } = await this.call(stage, request, reserve, again);
+    this.sessionRate = Math.max(this.sessionRate, cost / mine);
     return reply;
   }
 
+  get costSource(): "measured" | "estimated" | "mixed" {
+    return this.sources.size === 2 ? "mixed" : ([...this.sources][0] ?? "measured");
+  }
+
   summary(): string {
-    const source = this.sources.size === 2 ? "mixed" : ([...this.sources][0] ?? "measured");
-    return `spend: $${this.spentUsd.toFixed(2)} of $${this.budgetUsd.toFixed(2)} over ${this.calls} agent calls (${source})`;
+    return `spend: $${this.spentUsd.toFixed(2)} of $${this.budgetUsd.toFixed(2)} over ${this.calls} agent calls (${this.costSource})`;
   }
 
   private async call(
+    stage: Stage,
     request: AgentRequest,
     reserveUsd: number,
+    again = false,
+  ): Promise<{ reply: AgentReply; usd: number }> {
+    const first = await this.once(stage, request, reserveUsd, again);
+    if (first.reply.kind !== "error") return first;
+    this.onRetry(first.reply.message);
+    return this.once(stage, request, Math.max(reserveUsd, first.usd), true);
+  }
+
+  private async once(
+    stage: Stage,
+    request: AgentRequest,
+    reserveUsd: number,
+    again: boolean,
   ): Promise<{ reply: AgentReply; usd: number }> {
     if (this.spentUsd + reserveUsd > this.budgetUsd + 1e-9) {
       this.stop = new EvolveStop(
@@ -94,6 +135,9 @@ export class Meter {
     const usd = measured ? (reply.costUsd as number) : reserveUsd;
     this.spentUsd += usd;
     this.calls += 1;
+    this.stages[stage].calls += 1;
+    this.stages[stage].usd += usd;
+    if (again) this.stages[stage].retries += 1;
     this.sources.add(measured ? "measured" : "estimated");
     return { reply, usd };
   }

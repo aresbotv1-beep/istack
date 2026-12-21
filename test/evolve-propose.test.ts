@@ -19,7 +19,7 @@ title: t
 purpose: p
 prompt: "- ${KEEP_LINE}"
 context: [{ path: a.md, text: "${OLD_LINE}" }]
-criteria: [{ id: c, kind: includes, why: w, any: [x] }]`,
+criteria: [{ id: c, kind: includes, why: w, any: [x, 'sent (by|on) \\w+'] }]`,
     "k.yaml",
   ),
 ];
@@ -103,6 +103,11 @@ describe("reading a proposal", () => {
         "SKILL.md": `${SKILL_MD}* ${KEEP_LINE.replace("the ledger", "the\n  ledger")}\n`,
       }),
       /copies a line/,
+    ],
+    [
+      "a test's search pattern",
+      proposal({ "SKILL.md": `${BETTER}- Say sent (by|on) \\w+.\n` }),
+      /search pattern/,
     ],
   ])("rejects %s without quoting the reply or a hidden scenario", (_name, reply, message) => {
     const r = read(reply as string);

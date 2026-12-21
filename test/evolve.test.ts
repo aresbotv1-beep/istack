@@ -20,6 +20,7 @@ import {
   evolve,
   evolveRepo,
   git,
+  keptBranch,
   NARROW,
   PATTERNS,
   promptLine,
@@ -30,8 +31,6 @@ import {
 } from "./fixtures/evolve/repo.js";
 
 const better = proposal({ "SKILL.md": BETTER });
-const keptBranch = (dir: string) =>
-  git(dir, "branch", "--list", "evolve-*", "--format=%(refname:short)").trim();
 
 describe("istack evolve refuses before a proposer is paid for", () => {
   it("with fewer than 3 scenarios in a split, before any agent call", async () => {
@@ -116,9 +115,10 @@ describe("istack evolve decides on the candidate", () => {
     expect(treeState(dir)).toEqual(before);
     expect(decisions(dir).map((d) => d.decision)).toEqual(["revert", "keep"]);
     expect(r.last).toMatch(/kept on branch evolve-demo-\w+ \(median 50 -> 100\)/);
-    // 9 base, 9 degraded, 3 pick, 9 candidate, 18 held-back, 9 confirm: nothing is paid twice.
-    expect(r.evalCalls()).toBe(57);
-    expect(r.text).toContain("spend: $0.62 of $5.00");
+    // 9 base, 9 degraded, 3 pick each for the base, the candidate and the composed version, then
+    // 9 keep, 18 held-back and 9 confirm for the composed one: nothing is paid twice.
+    expect(r.evalCalls()).toBe(63);
+    expect(r.text).toContain("spend: $0.78 of $5.00");
   });
 
   it.each([
@@ -142,7 +142,7 @@ describe("istack evolve decides on the candidate", () => {
     const before = treeState(dir);
     const r = await evolve(dir, { propose: ["KEEP_BASE\nThe skill is fine."] });
     expect(r.code).toBe(1);
-    expect(r.proposerInputs()).toHaveLength(1);
+    expect(r.proposerInputs()).toHaveLength(2);
     expect(decisions(dir)).toMatchObject([
       { decision: "revert" },
       { decision: "revert", reason: expect.stringMatching(/^KEEP_BASE/) },
@@ -155,10 +155,12 @@ describe("istack evolve decides on the candidate", () => {
     const before = treeState(dir);
     const r = await evolve(dir, {
       propose: [better],
-      onCall: (_request, n) => (n === 30 ? { kind: "error", message: "signed out" } : undefined),
+      // Two in a row: a single failure is tried again.
+      onCall: (_request, n) =>
+        n === 34 || n === 35 ? { kind: "error", message: "signed out" } : undefined,
     });
     expect(r.code).toBe(2);
-    expect(r.calls).toHaveLength(30);
+    expect(r.calls).toHaveLength(35);
     expect(r.last).toMatch(/could not finish.*signed out/);
     expect(decisions(dir).at(-1)).toMatchObject({ candidate: "-", decision: "revert" });
     expect(treeState(dir)).toEqual(before);
@@ -169,7 +171,9 @@ describe("istack evolve --budget", () => {
   it.each([
     ["while measuring the current skill", 0.08],
     ["before the proposer", 0.26],
-    ["while measuring the candidate", 0.45],
+    ["before the composer", 0.45],
+    ["while measuring the composed version", 0.5],
+    ["on the held-back tests", 0.6],
   ])("stops %s with the tree identical", async (_name, budget) => {
     const dir = evolveRepo();
     const before = treeState(dir);
@@ -184,13 +188,13 @@ describe("istack evolve --budget", () => {
   });
 
   it("reserves what calls really cost, not the flat guess", async () => {
-    // The whole run costs $0.62. A flat $0.06 reserved per call would stop it five calls early.
-    const r = await evolve(evolveRepo(), { propose: [better] }, ["--budget", "0.62"]);
+    // The whole run costs $0.78. A flat $0.06 reserved per call would stop it five calls early.
+    const r = await evolve(evolveRepo(), { propose: [better] }, ["--budget", "0.78"]);
     expect(r.code, r.text).toBe(0);
   });
 
   it("reserves the proposer from measured prices too", async () => {
-    // $0.058 in all; the flat $0.06 for the proposer alone would stop it at $0.021.
+    // $0.066 in all; the flat $0.06 for the proposer alone would stop it at $0.021.
     const script = { propose: [better], evalCost: 0.001, proposerCost: 0.001 };
     const r = await evolve(evolveRepo(), script, ["--budget", "0.07"]);
     expect(r.code, r.text).toBe(0);
@@ -205,9 +209,9 @@ describe("istack evolve checks the proposal", () => {
     const before = treeState(dir);
     const r = await evolve(dir, { propose: [renamed] });
     expect(r.code).toBe(1);
-    expect(r.proposerInputs()).toHaveLength(2);
-    expect(r.proposerInputs()[0]).not.toMatch(/frontmatter name changed/);
-    expect(r.proposerInputs()[1]).toMatch(/frontmatter name changed/);
+    expect(r.inputs("INV")).toHaveLength(2);
+    expect(r.inputs("INV")[0]).not.toMatch(/frontmatter name changed/);
+    expect(r.inputs("INV")[1]).toMatch(/frontmatter name changed/);
     expect(decisions(dir).at(-1)).toMatchObject({
       decision: "revert",
       reason: expect.stringMatching(/^KEEP_BASE.*frontmatter name changed/),
@@ -225,7 +229,7 @@ describe("istack evolve checks the proposal", () => {
     // not be shown.
     const leaky = proposal({ "SKILL.md": `${SKILL_MD}- ${promptLine("keep-2")}\n` });
     const r = await evolve(evolveRepo(), { propose: [leaky, better] });
-    const inputs = r.proposerInputs();
+    const inputs = r.inputs("INV");
     expect(inputs).toHaveLength(2);
     expect(inputs[1]).toMatch(/turned down: it copies a line/);
     for (const input of inputs) {
