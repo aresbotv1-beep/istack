@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
   chownSync,
@@ -11,6 +11,7 @@ import {
   statSync,
   symlinkSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -731,5 +732,113 @@ describe("M5: no write can produce a record check rejects", () => {
         ).toBe(0);
       }
     }
+  }, 60_000); // About 900 real, flushed writes: slow on a busy disk.
+});
+
+// Last round: P1, P2, the rest of M1, P3.
+
+describe("P1: a short write never replaces the file", () => {
+  // Exactly 512 bytes, so a write cut off at 512 leaves a valid file with the new lesson missing.
+  function padded(cwd: string): { path: string; before: string } {
+    const path = join(cwd, "lessons.yml");
+    const make = (n: number) =>
+      `lessons:\n  - id: L1\n    status: backlog\n    cue: c\n    lesson: l\n    evidence: ${"e".repeat(n)}\n    added: 2026-12-01\n    expires: 2026-12-31\n    confirmed: []\n`;
+    const before = make(512 - make(0).length);
+    expect(Buffer.byteLength(before)).toBe(512);
+    writeFileSync(path, before);
+    return { path, before };
+  }
+
+  it("refuses when the system cuts the write short (a real file-size limit)", () => {
+    const cwd = dir();
+    const { path, before } = padded(cwd);
+    const add = [
+      "add",
+      "--file",
+      "lessons.yml",
+      "--cue",
+      "next",
+      "--lesson",
+      "l",
+      "--evidence",
+      "x".repeat(2000),
+      "--today",
+      "2026-12-20",
+    ];
+    const r = spawnSync(
+      "sh",
+      ["-c", 'ulimit -f 1; exec "$@"', "sh", process.execPath, CLI, "lessons", ...add],
+      { cwd, encoding: "utf8" },
+    );
+    expect(r.status, r.stdout + r.stderr).toBe(1);
+    expect(r.stderr).toMatch(/could not write lessons\.yml: /);
+    expect(r.stderr).not.toMatch(STACK);
+    expect(readFileSync(path, "utf8")).toBe(before);
+    expect(readdirSync(cwd)).toEqual(["lessons.yml"]);
+  });
+
+  it("keeps writing after a partial write until every byte is on disk", () => {
+    const cwd = dir();
+    const { path } = padded(cwd);
+    const r = runWith(addArgs("lessons.yml", "2026-12-20"), cwd, {
+      write: (fd, bytes, offset, length) => writeSync(fd, bytes, offset, Math.min(length, 100)),
+    });
+    expect(r.code, r.err).toBe(0);
+    expect(lessonsOf(path).map((l) => l.id)).toEqual(["L1", "L2"]);
+  });
+
+  it("refuses when a write stops making progress, on the file or on the lock", () => {
+    for (const limit of [512, 0]) {
+      const cwd = dir();
+      const { path, before } = padded(cwd);
+      const r = runWith(addArgs("lessons.yml", "2026-12-20"), cwd, {
+        write: (fd, bytes, offset, length) => {
+          const room = Math.min(length, limit - offset);
+          return room > 0 ? writeSync(fd, bytes, offset, room) : 0;
+        },
+      });
+      expect(r.code, `limit ${limit}`).toBe(1);
+      expect(r.err, `limit ${limit}`).toMatch(
+        /could not (write|lock) lessons\.yml: only \d+ of \d+ bytes/,
+      );
+      expect(readFileSync(path, "utf8")).toBe(before);
+      expect(readdirSync(cwd), `limit ${limit}`).toEqual(["lessons.yml"]);
+    }
+  });
+});
+
+describe("P2: a dangling symlink is not a missing file", () => {
+  it("fails check and list, while a file that is simply absent still passes", async () => {
+    const cwd = dir();
+    mkdirSync(join(cwd, "docs/factory"), { recursive: true });
+    expect((await run(["check", "--today", "2028-01-10"], cwd)).code).toBe(0);
+    symlinkSync("gone.yaml", join(cwd, "docs/factory/lessons.yaml"));
+    for (const verb of ["check", "list"]) {
+      const r = await run([verb, "--today", "2028-01-10"], cwd);
+      expect(r.code, verb).toBe(1);
+      expect(r.err, verb).toMatch(/docs\/factory\/lessons\.yaml is a symlink to a missing file/);
+    }
+  });
+});
+
+describe("M1: the reserved endings are checked on the resolved path", () => {
+  it("refuses .tmp and .lock behind a trailing slash or dot", async () => {
+    for (const name of ["notes.tmp/", "notes.lock//", "notes.tmp/."]) {
+      const cwd = dir();
+      const r = await run(addArgs(name, "2028-01-10"), cwd);
+      expect(r.code, name).toBe(2);
+      expect(r.err, name).toMatch(/--file cannot end in \.tmp or \.lock/);
+      expect(readdirSync(cwd), name).toEqual([]);
+    }
+  });
+});
+
+describe("P3: the first add keeps a comment on a bare lessons key", () => {
+  it("keeps '# ours'", async () => {
+    const cwd = dir();
+    writeFileSync(join(cwd, "c.yml"), "lessons: # ours\n");
+    expect((await run(addArgs("c.yml", "2028-01-10"), cwd)).code).toBe(0);
+    expect(readFileSync(join(cwd, "c.yml"), "utf8")).toMatch(/# ours/);
+    expect(lessonsOf(join(cwd, "c.yml"))).toHaveLength(1);
   });
 });

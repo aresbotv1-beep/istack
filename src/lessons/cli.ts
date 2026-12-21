@@ -1,7 +1,13 @@
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { CliIo } from "../cli.js";
-import { readLessonsFile, refuseSymlink, withLock, writeLessonsFile } from "./file.js";
+import {
+  readLessonsFile,
+  refuseSymlink,
+  type WriteBytes,
+  withLock,
+  writeLessonsFile,
+} from "./file.js";
 import {
   addLesson,
   type ChangeResult,
@@ -31,6 +37,8 @@ export interface LessonsDeps {
   rename?: (from: string, to: string) => void;
   /** Replaces the fchown that keeps the file's owner; tests use it to make that fail. */
   chown?: (fd: number, uid: number, gid: number) => void;
+  /** Replaces each low-level write; tests use it to make writes fall short. */
+  write?: WriteBytes;
 }
 
 const USAGE = [
@@ -80,13 +88,14 @@ export function runLessonsCli(args: string[], io: CliIo, deps: LessonsDeps = {})
   const today = str("today") ?? (deps.now?.() ?? new Date()).toISOString().slice(0, 10);
   if (!isDay(today)) return usage(io, "--today is a date like 2026-12-20");
   const shown = str("file") ?? LESSONS_PATH;
-  // Writes use <file>.lock and <file>.<pid>.<hex>.tmp; a lessons file must never be one of those.
-  if (/\.(tmp|lock)$/i.test(shown))
+  const path = resolve(io.cwd, shown);
+  // Writes use <file>.lock and <file>.<pid>.<hex>.tmp; a lessons file must never be one of
+  // those. Checked on the resolved path, so "notes.tmp/" is caught too.
+  if (/\.(tmp|lock)$/i.test(path))
     return usage(
       io,
       "--file cannot end in .tmp or .lock (istack lessons uses those names for its own files)",
     );
-  const path = resolve(io.cwd, shown);
 
   if (command === "check" || command === "list") {
     if (positionals.length > 0) return usage(io);
@@ -159,11 +168,12 @@ export function runLessonsCli(args: string[], io: CliIo, deps: LessonsDeps = {})
       const written = writeLessonsFile(path, shown, result.text, {
         rename: deps.rename,
         chown: deps.chown,
+        write: deps.write,
       });
       if (!written.ok) return { ok: false, code: 1, lines: [written.message] };
       return { ok: true, lesson: result.lesson };
     },
-    { waitMs: deps.lockWaitMs },
+    { waitMs: deps.lockWaitMs, write: deps.write },
   );
   if (!locked.ok) {
     io.err(locked.message);

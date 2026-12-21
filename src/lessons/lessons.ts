@@ -327,7 +327,13 @@ function open(
   if (!read.ok) return { ok: false, kind: "invalid", problems: read.problems };
   const { doc } = parsed;
   if (!isMap(doc.contents)) doc.contents = doc.createNode({ lessons: [] });
-  else if (!isSeq(doc.get("lessons"))) doc.set("lessons", doc.createNode([]));
+  else if (!isSeq(doc.get("lessons"))) {
+    // A bare `lessons:` key; its comment moves to the list that replaces the empty value.
+    const empty = doc.get("lessons", true);
+    const list = doc.createNode([]);
+    if (isNode(empty)) list.commentBefore = empty.comment ?? empty.commentBefore;
+    doc.set("lessons", list);
+  }
   return { ok: true, doc, lessons: read.lessons };
 }
 

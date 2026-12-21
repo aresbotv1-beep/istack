@@ -3,6 +3,7 @@ import {
   closeSync,
   fchmodSync,
   fchownSync,
+  fsyncSync,
   lstatSync,
   mkdirSync,
   openSync,
@@ -31,7 +32,15 @@ export function readLessonsFile(path: string, shown: string): Outcome<string | n
     bytes = readFileSync(path);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
-    if (code === "ENOENT") return { ok: true, value: null };
+    if (code === "ENOENT") {
+      // A link to nothing is a broken lessons file, not a repo without one.
+      if (isSymlink(path))
+        return {
+          ok: false,
+          message: `${shown} is a symlink to a missing file; fix or remove the link`,
+        };
+      return { ok: true, value: null };
+    }
     if (code === "EISDIR")
       return { ok: false, message: `could not read ${shown}: it is a directory` };
     return { ok: false, message: `could not read ${shown}: ${(error as Error).message}` };
@@ -45,21 +54,41 @@ export function readLessonsFile(path: string, shown: string): Outcome<string | n
 
 /** A write would replace a symlink with a plain file, so writes through one are refused. */
 export function refuseSymlink(path: string, shown: string): Outcome {
-  try {
-    if (lstatSync(path).isSymbolicLink())
-      return {
-        ok: false,
-        message: `${shown} is a symlink; istack lessons will not write through it (point --file at the real file)`,
-      };
-  } catch {
-    // Missing is fine: the write creates it.
-  }
+  if (isSymlink(path))
+    return {
+      ok: false,
+      message: `${shown} is a symlink; istack lessons will not write through it (point --file at the real file)`,
+    };
   return { ok: true, value: undefined };
+}
+
+function isSymlink(path: string): boolean {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false; // Nothing there.
+  }
+}
+
+/** One write call, as fs.writeSync: returns how many bytes it took, which may be fewer than asked. */
+export type WriteBytes = (fd: number, bytes: Buffer, offset: number, length: number) => number;
+
+/** Write every byte, or throw. A short write is continued, never ignored. */
+function writeAll(fd: number, text: string, write: WriteBytes = writeSync): void {
+  const bytes = Buffer.from(text, "utf8");
+  let done = 0;
+  while (done < bytes.length) {
+    const wrote = write(fd, bytes, done, bytes.length - done);
+    if (!(wrote > 0)) throw new Error(`only ${done} of ${bytes.length} bytes could be written`);
+    done += wrote;
+  }
 }
 
 export interface LockOptions {
   /** How long to wait for another writer to finish. */
   waitMs?: number;
+  /** Defaults to fs.writeSync; tests replace it to make writes fall short. */
+  write?: WriteBytes;
 }
 
 /**
@@ -88,17 +117,28 @@ export function withLock<T>(
     };
   }
   for (;;) {
+    let fd: number | undefined;
     try {
-      const fd = openSync(lock, "wx");
-      try {
-        writeSync(fd, token);
-      } finally {
-        closeSync(fd);
-      }
-      break;
+      fd = openSync(lock, "wx");
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST")
         return { ok: false, message: `could not lock ${shown}: ${(error as Error).message}` };
+    }
+    if (fd !== undefined) {
+      try {
+        writeAll(fd, token, options.write);
+        break;
+      } catch (error) {
+        // This run just created the lock, so it may remove it; without its token nobody else could.
+        try {
+          unlinkSync(lock);
+        } catch {
+          // Already gone.
+        }
+        return { ok: false, message: `could not lock ${shown}: ${(error as Error).message}` };
+      } finally {
+        closeSync(fd);
+      }
     }
     if (Date.now() >= deadline)
       return {
@@ -123,6 +163,8 @@ function sleep(ms: number): void {
 }
 
 export interface WriteOptions {
+  /** Defaults to fs.writeSync; tests replace it to make writes fall short. */
+  write?: WriteBytes;
   /** Defaults to fs.renameSync; tests replace it to make the final step fail. */
   rename?: (from: string, to: string) => void;
   /** Defaults to fs.fchownSync; tests replace it to make keeping the owner fail. */
@@ -132,7 +174,7 @@ export interface WriteOptions {
 /**
  * Write beside the target, then rename over it, so a reader never sees half a file. Call it only
  * while holding the lock. The temp file has a name unique to this write, is created exclusively
- * (so it is ours), takes the target's owner, group and mode (or the write is refused rather than
+ * (so it is ours), holds every byte before the rename, takes the target's owner, group and mode (or the write is refused rather than
  * change them), and is removed on every failure.
  */
 export function writeLessonsFile(
@@ -162,7 +204,8 @@ export function writeLessonsFile(
         // After chown, which may clear set-id bits.
         fchmodSync(fd, owner.mode);
       }
-      writeSync(fd, text);
+      writeAll(fd, text, options.write);
+      fsyncSync(fd);
     } finally {
       closeSync(fd);
     }
