@@ -34,7 +34,7 @@ import {
   proposerRequest,
   readProposal,
 } from "./propose.js";
-import { git, SkillTree } from "./tree.js";
+import { git, StartingCommit } from "./tree.js";
 
 export interface EvolveDeps {
   /** Builds the agent under test, which also proposes. Defaults to the real CLI adapters. */
@@ -97,7 +97,7 @@ export async function runEvolveCli(
   const status = git(io.cwd, ["status", "--porcelain"]);
   if (status.code !== 0) return fail(`not a git working tree: ${status.stderr}`);
   if (status.stdout.trim() !== "")
-    return fail("start from a clean tree, so a kept version is one commit of the skill alone");
+    return fail("start from a clean tree, so what is measured is what is committed");
   const log = resolve(io.cwd, flags.log ?? join(".artifacts", "evolve", name, "decision.tsv"));
   // The raw proposals are paid for, and a rejected one is nowhere else.
   const proposals = `${log}.proposals.md`;
@@ -115,12 +115,12 @@ export async function runEvolveCli(
         return fail(`${path} is inside the repo and not git-ignored; put it under .artifacts/`);
     }
     const skill = loadSkill(io.cwd, name);
-    const tree = SkillTree.open(io.cwd, skill);
+    const from = StartingCommit.open(io.cwd, skill);
     const runner = () => buildRunner(name, flags.runner, io, deps);
     mkdirSync(dirname(log), { recursive: true });
     writeFileSync(log, DECISION_TSV_HEADER);
     writeFileSync(proposals, "");
-    return await evolve({ io, skill, tree, runner, runs, budget, log, proposals });
+    return await evolve({ io, skill, from, runner, runs, budget, log, proposals });
   } catch (error) {
     return fail((error as Error).message);
   }
@@ -129,14 +129,14 @@ export async function runEvolveCli(
 async function evolve(run: {
   io: CliIo;
   skill: SkillText;
-  tree: SkillTree;
+  from: StartingCommit;
   runner: () => AgentRunner;
   runs: number;
   budget: number;
   log: string;
   proposals: string;
 }): Promise<number> {
-  const { io, skill: base, tree, runs } = run;
+  const { io, skill: base, from, runs } = run;
   const name = base.name;
   const write = (row: Row) =>
     // The engine's type wants a baseline; its formatter prints "-" for a missing one.
@@ -198,8 +198,6 @@ async function evolve(run: {
     const r = await runSkillEvals({ skill, scenarios: sets[split], runner: agent, runs: times });
     if (spend.stop) throw halt("budget", spend.stop.message);
     if (r.status !== "complete") throw halt("agent", `an agent call failed: ${r.reason}`);
-    const drift = tree.drift();
-    if (drift) throw halt("agent", drift);
     io.out(`${label} on ${split}: ${r.score} (${r.runScores.join(", ")})`);
     return r;
   };
@@ -229,7 +227,7 @@ async function evolve(run: {
   // move is applied, which is after the sensitivity check passed.
   let current = base;
   let candidate: Extract<Proposal, { kind: "candidate" }> | undefined;
-  let commit: string | undefined;
+  let branch: string | undefined;
   let heldBack = "";
   let won: DecisionRow | undefined;
   const swap = (id: string, apply: () => Promise<SkillText>): ClimbChange => ({
@@ -298,20 +296,14 @@ async function evolve(run: {
         heldBack = `held-back score ${median(now)} against the base's ${median(was)} (noise ${n})`;
         return { green, detail: heldBack };
       },
-      fingerprint: async () =>
-        `${loadScenarios(io.cwd, name).hash} ${degradedSkill(io.cwd, base).skill.hash}`,
-      // Nothing is written before the keep, so any difference is someone else's edit.
-      restored: async () => {
-        const drift = tree.drift();
-        if (drift) halt("agent", drift);
-        return !drift;
-      },
+      // The skill, its tests and the degrade spec were read once, from a clean tree, and nothing
+      // is read or written again: edits in the checkout can't reach the run, or the other way.
+      fingerprint: async () => all.hash,
+      restored: async () => true,
       commit: async (_change, summary) => {
         const kept = candidate as NonNullable<typeof candidate>;
         const message = summary.replace(/^climb:/, "evolve:");
-        const made = tree.keep(kept.skill, kept.changed, message);
-        commit = made.commit;
-        for (const note of made.notes) io.out(note);
+        branch = from.keep(kept.skill, kept.changed, message);
       },
     },
     record: (row) => {
@@ -330,7 +322,7 @@ async function evolve(run: {
       2,
       `could not finish, nothing kept: the proposal won, but was not committed: ${result.message}`,
     );
-  if (won && commit) {
+  if (won && branch) {
     const to = result.finalMedian;
     let unlogged = "";
     try {
@@ -340,11 +332,9 @@ async function evolve(run: {
       unlogged = `, but its row in the log could not be written: ${(error as Error).message}`;
     }
     io.out("the commit holds exactly what was measured, so this repo's commit hooks did not run");
-    io.out(`the ${name} baseline is now stale: run \`istack evals baseline --skill ${name}\``);
-    return end(
-      0,
-      `kept in ${commit.slice(0, 7)} (median ${won.baselineMedian} -> ${to})${unlogged}`,
-    );
+    io.out(`review it: git diff ${branch}~ ${branch}`);
+    io.out(`after merging it, run \`istack evals baseline --skill ${name}\``);
+    return end(0, `kept on branch ${branch} (median ${won.baselineMedian} -> ${to})${unlogged}`);
   }
   if (stop) return stopped(stop);
   if (result.status === "insensitive") return end(1, `refused: ${result.reason}`);

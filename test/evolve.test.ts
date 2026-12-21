@@ -21,7 +21,6 @@ import {
   evolveRepo,
   git,
   NARROW,
-  NOTES_MD,
   PATTERNS,
   promptLine,
   proposal,
@@ -31,6 +30,8 @@ import {
 } from "./fixtures/evolve/repo.js";
 
 const better = proposal({ "SKILL.md": BETTER });
+const keptBranch = (dir: string) =>
+  git(dir, "branch", "--list", "evolve-*", "--format=%(refname:short)").trim();
 
 describe("istack evolve refuses before a proposer is paid for", () => {
   it("with fewer than 3 scenarios in a split, before any agent call", async () => {
@@ -100,18 +101,21 @@ describe("istack evolve refuses before a proposer is paid for", () => {
 });
 
 describe("istack evolve decides on the candidate", () => {
-  it("keeps a better one as exactly one commit of the skill's files", async () => {
+  it("keeps a better one as exactly one commit on a new branch, the checkout untouched", async () => {
     const dir = evolveRepo();
-    const start = git(dir, "rev-parse", "HEAD").trim();
+    const before = treeState(dir);
     const r = await evolve(dir, { propose: [better] });
     expect(r.code, r.text).toBe(0);
-    expect(git(dir, "log", "--format=%s", `${start}..HEAD`).trim()).toBe(
+    const branch = keptBranch(dir);
+    expect(git(dir, "log", "--format=%s", `HEAD..${branch}`).trim()).toBe(
       "evolve: keep demo (median 50 -> 100)",
     );
-    expect(git(dir, "diff", "--name-only", start, "HEAD").trim()).toBe("skills/demo/SKILL.md");
-    expect(treeState(dir)).toMatchObject({ status: "", files: { "SKILL.md": BETTER } });
+    expect(git(dir, "diff", "--name-only", "HEAD", branch).trim()).toBe("skills/demo/SKILL.md");
+    expect(git(dir, "show", `${branch}:skills/demo/SKILL.md`)).toBe(BETTER);
+    expect(git(dir, "ls-tree", branch, "skills/demo/SKILL.md")).toMatch(/^100644 /);
+    expect(treeState(dir)).toEqual(before);
     expect(decisions(dir).map((d) => d.decision)).toEqual(["revert", "keep"]);
-    expect(r.last).toMatch(/kept.*median 50 -> 100/);
+    expect(r.last).toMatch(/kept on branch evolve-demo-\w+ \(median 50 -> 100\)/);
     // 9 base, 9 degraded, 3 pick, 9 candidate, 18 held-back, 9 confirm: nothing is paid twice.
     expect(r.evalCalls()).toBe(57);
     expect(r.text).toContain("spend: $0.62 of $5.00");
@@ -259,7 +263,7 @@ it("the real plan tests give the proposer no hidden test line through a criterio
   expect(whys.filter((why) => /\\[bdswBDSW]|\(\?|\[\^/.test(why))).toEqual([]);
 });
 
-describe("istack evolve writes only at the keep", () => {
+describe("istack evolve never touches the checkout", () => {
   /** Git runs this one hook for every ref update, however the commit was made. */
   const onRefUpdate = (dir: string, state: string, script: string) => {
     const hook = join(dir, ".git/hooks/reference-transaction");
@@ -267,14 +271,17 @@ describe("istack evolve writes only at the keep", () => {
     chmodSync(hook, 0o755);
   };
 
-  it("changes nothing when git refuses the commit, and logs no keep", async () => {
+  it("logs no keep when git refuses the branch, and names the commit so the win isn't lost", async () => {
     const dir = evolveRepo();
     onRefUpdate(dir, "prepared", "echo 'hook says no' >&2\nexit 1");
     const before = treeState(dir);
     const r = await evolve(dir, { propose: [better] });
     expect(r.code).toBe(2);
-    expect(r.last).toMatch(/not committed.*hook says no/);
+    expect(r.last).toMatch(/hook says no/);
+    const commit = /git branch \S+ ([0-9a-f]{40})/.exec(r.last)?.[1] as string;
+    expect(git(dir, "show", `${commit}:skills/demo/SKILL.md`)).toBe(BETTER);
     expect(treeState(dir)).toEqual(before);
+    expect(git(dir, "branch", "--list", "evolve-*")).toBe("");
     expect(decisions(dir).map((d) => d.decision)).toEqual(["revert", "revert"]);
   });
 
@@ -288,110 +295,52 @@ describe("istack evolve writes only at the keep", () => {
       writeFileSync(hook, "#!/bin/sh\necho extra > extra.txt\ngit add extra.txt\nexit 1\n");
       chmodSync(hook, 0o755);
     }
-    const start = treeState(dir).head;
+    const before = treeState(dir);
     const r = await evolve(dir, { propose: [better] });
     expect(r.code, r.text).toBe(0);
-    expect(git(dir, "show", "HEAD:skills/demo/SKILL.md")).toBe(BETTER);
-    expect(git(dir, "diff", "--name-only", start, "HEAD").trim()).toBe("skills/demo/SKILL.md");
-    expect(existsSync(join(dir, "extra.txt"))).toBe(false);
+    expect(git(dir, "show", `${keptBranch(dir)}:skills/demo/SKILL.md`)).toBe(BETTER);
+    expect(treeState(dir)).toEqual(before);
     expect(r.text).toMatch(/hooks did not run/);
   });
 
-  it("finishes the keep when Ctrl-C lands during the commit", async () => {
+  it("keeps on the starting commit while the owner works on in the same checkout", async () => {
     const dir = evolveRepo();
-    onRefUpdate(dir, "committed", `kill -INT ${process.pid}`);
-    const r = await evolve(dir, { propose: [better] });
-    expect(r.code, r.text).toBe(0);
-    expect(treeState(dir)).toMatchObject({ status: "", files: { "SKILL.md": BETTER } });
-  });
-
-  it("leaves an edit saved during the commit, and says so", async () => {
-    const dir = evolveRepo();
-    onRefUpdate(dir, "committed", "echo '- mine' >> skills/demo/SKILL.md");
-    const r = await evolve(dir, { propose: [better] });
-    expect(r.code, r.text).toBe(0);
-    expect(git(dir, "show", "HEAD:skills/demo/SKILL.md")).toBe(BETTER);
-    expect(readFileSync(join(dir, "skills/demo/SKILL.md"), "utf8")).toBe(`${SKILL_MD}- mine\n`);
-    expect(r.text).toMatch(/SKILL\.md was edited.*left as it is/);
-  });
-
-  it.each([
-    [
-      "HEAD moved",
-      (dir: string) => git(dir, "commit", "-q", "--allow-empty", "-m", "someone else"),
-      /HEAD moved/,
-    ],
-    [
-      "the branch was switched",
-      (dir: string) => git(dir, "switch", "-q", "-c", "other-task"),
-      /branch was switched/,
-    ],
-    [
-      "the skill was edited",
-      (dir: string) => appendFileSync(join(dir, "skills/demo/notes.md"), "- a new rule\n"),
-      /notes\.md changed/,
-    ],
-    [
-      "a rule was staged",
-      (dir: string) => {
-        appendFileSync(join(dir, "skills/demo/notes.md"), "- a staged rule\n");
-        git(dir, "add", "skills/demo/notes.md");
-        writeFileSync(join(dir, "skills/demo/notes.md"), NOTES_MD);
-      },
-      /notes\.md changed/,
-    ],
-    [
-      "a test was edited",
-      (dir: string) => appendFileSync(join(dir, "evals/demo/keep-1.yaml"), "# edited\n"),
-      /keep-1\.yaml changed/,
-    ],
-  ])("refuses to write when %s during the run", async (_name, meddle, reason) => {
-    const dir = evolveRepo();
-    const r = await evolve(dir, {
-      propose: [better],
-      onCall: (_request, n) => {
-        if (n === 58) meddle(dir);
-        return undefined;
-      },
-    });
-    expect(r.code).toBe(2);
-    expect(r.last).toMatch(reason);
-    expect(readFileSync(join(dir, "skills/demo/SKILL.md"), "utf8")).toBe(SKILL_MD);
-    expect(git(dir, "log", "--all", "--format=%s")).not.toMatch(/evolve:/);
-  });
-
-  it("stops when a test is edited during the very first measurement", async () => {
-    const dir = evolveRepo();
+    const start = treeState(dir).head;
+    let working: ReturnType<typeof treeState> | undefined;
     const r = await evolve(dir, {
       propose: [better],
       onCall: (_request, n) => {
         if (n === 1) appendFileSync(join(dir, "evals/demo/keep-1.yaml"), "# edited\n");
-        return undefined;
-      },
-    });
-    expect(r.code).toBe(2);
-    expect(r.last).toMatch(/keep-1\.yaml changed/);
-    expect(git(dir, "log", "--format=%s")).not.toMatch(/evolve:/);
-    expect(readFileSync(join(dir, "evals/demo/keep-1.yaml"), "utf8")).toMatch(/# edited/);
-  });
-
-  it("keeps through someone's staged edit elsewhere, and leaves that edit staged", async () => {
-    const dir = evolveRepo();
-    const r = await evolve(dir, {
-      propose: [better],
-      onCall: (_request, n) => {
-        if (n === 58) {
-          appendFileSync(join(dir, "README.md"), "mine\n");
-          git(dir, "add", "README.md");
+        if (n === 40) {
+          git(dir, "switch", "-q", "-c", "other-task");
+          git(dir, "commit", "-q", "-am", "someone else");
+          appendFileSync(join(dir, "skills/demo/SKILL.md"), "- staged\n");
+          git(dir, "add", "-A");
+          appendFileSync(join(dir, "skills/demo/SKILL.md"), "- saved\n");
+          working = treeState(dir);
         }
         return undefined;
       },
     });
     expect(r.code, r.text).toBe(0);
-    expect(git(dir, "show", "--name-only", "--format=", "HEAD").trim()).toBe(
-      "skills/demo/SKILL.md",
-    );
-    expect(git(dir, "diff", "--cached", "--name-only").trim()).toBe("README.md");
+    const branch = keptBranch(dir);
+    expect(git(dir, "rev-parse", `${branch}^`).trim()).toBe(start);
+    expect(git(dir, "diff", "--name-only", start, branch).trim()).toBe("skills/demo/SKILL.md");
+    expect(git(dir, "show", `${branch}:skills/demo/SKILL.md`)).toBe(BETTER);
+    expect(treeState(dir)).toEqual(working);
+    expect(git(dir, "show", ":skills/demo/SKILL.md")).toBe(`${SKILL_MD}- staged\n`);
+    expect(git(dir, "branch", "--show-current").trim()).toBe("other-task");
+  });
+
+  it("gives a second win from the same commit its own branch", async () => {
+    const dir = evolveRepo();
+    await evolve(dir, { propose: [better] });
+    const first = git(dir, "rev-parse", keptBranch(dir));
+    const r = await evolve(dir, { propose: [proposal({ "SKILL.md": `${BETTER}- Be brief.\n` })] });
+    expect(r.code, r.text).toBe(0);
+    const branches = git(dir, "branch", "--list", "evolve-*", "--format=%(refname:short)");
+    expect(branches.trim().split("\n")).toHaveLength(2);
+    expect(git(dir, "rev-parse", branches.split("\n")[0] as string)).toBe(first);
   });
 
   it("says the win was kept when only the log can't be written", async () => {
@@ -408,7 +357,9 @@ describe("istack evolve writes only at the keep", () => {
       },
     });
     expect(r.code).toBe(0);
-    expect(r.last).toMatch(/kept in .*median 50 -> 100.*row in the log could not be written/);
+    expect(r.last).toMatch(
+      /kept on branch .*median 50 -> 100.*row in the log could not be written/,
+    );
   });
 });
 
