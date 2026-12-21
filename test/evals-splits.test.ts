@@ -297,6 +297,60 @@ describe("a split's score comes from the whole-skill baseline", () => {
     }
   });
 
+  it("compare --split on a fresh run ends with its verdict; whole-skill compare still ends with the cost (re-check G4)", async () => {
+    const cwd = repo();
+    const lines: string[] = [];
+    const good = runner(() => "good");
+    expect(await runEvalsCli(["baseline", "--skill", "demo"], io(cwd, lines), deps(good))).toBe(0);
+    lines.length = 0;
+    expect(
+      await runEvalsCli(
+        ["compare", "--skill", "demo", "--split", "keep"],
+        io(cwd, lines),
+        deps(good),
+      ),
+    ).toBe(0);
+    expect(lines.at(-1)).toMatch(/^demo \(keep\): holds — 100 vs baseline 100/);
+    expect(lines.filter((l) => l.startsWith("cost: "))).toHaveLength(1);
+    lines.length = 0;
+    expect(await runEvalsCli(["compare", "--skill", "demo"], io(cwd, lines), deps(good))).toBe(0);
+    expect(lines.at(-2)).toMatch(/^demo: holds — 100 vs baseline 100/);
+    expect(lines.at(-1)).toMatch(/^cost: /);
+  });
+
+  it("compare --from refuses a whole run scored on older scenarios, even when the baseline is as old (re-check G5)", async () => {
+    const cwd = repo();
+    const lines: string[] = [];
+    const good = runner(() => "good");
+    expect(
+      await runEvalsCli(
+        ["baseline", "--skill", "demo", "--out", "all.json"],
+        io(cwd, lines),
+        deps(good),
+      ),
+    ).toBe(0);
+    // The scenarios change after both were made: the saved run and the baseline share the old hash.
+    writeFileSync(
+      join(cwd, "evals/demo/01-a-pick.yaml"),
+      scenario("a-pick", "pick").replace("['good']", "['great']"),
+    );
+    for (const skill of ["demo", "all"]) {
+      lines.length = 0;
+      expect(
+        await runEvalsCli(
+          ["compare", "--skill", skill, "--from", "all.json"],
+          io(cwd, lines),
+          deps(good),
+        ),
+        skill,
+      ).toBe(2);
+      const text = lines.join("\n");
+      expect(text, skill).toMatch(/other scenarios or splits than the checkout/);
+      expect(text, skill).not.toMatch(/^## /m);
+      expect(text, skill).not.toMatch(/holds/);
+    }
+  });
+
   it("baseline --split is refused: a baseline covers every split", async () => {
     const cwd = repo();
     const lines: string[] = [];

@@ -160,39 +160,59 @@ export async function runEvalsCli(
   const results: EvalResult[] = [];
   let spent = 0;
   let exit = 0;
+  let costPrinted = false;
+  const printCost = () => {
+    if (saved || costPrinted) return;
+    costPrinted = true;
+    io.out(
+      `cost: $${spent.toFixed(4)} (${[...new Set(results.map((r) => r.costSource))].join(", ")})`,
+    );
+  };
+
+  // Every saved result is checked before anything is printed. To be compared it must have been
+  // scored on the scenarios and splits as they are now: a whole run (a split is read out of it),
+  // or, with --split, a run of exactly that split. A baseline that is just as old does not make a
+  // stale run current (reviews F1 and G5).
+  const savedByName = new Map<string, EvalResult>();
+  for (const name of saved ? skills : []) {
+    const found = saved?.find((r) => r.skill === name);
+    if (!found) {
+      io.err(`${from} has no result for ${name}`);
+      return 2;
+    }
+    let result = found;
+    if (command === "compare") {
+      try {
+        const all = loadScenarios(io.cwd, name);
+        const whole = result.scenariosHash === all.hash;
+        let current = whole;
+        if (split) {
+          const ids = selectSplit(all, split).scenarios.map((s) => s.id);
+          const scored = Object.keys(result.scenarios ?? {});
+          current ||=
+            result.scenariosHash === splitHash(all.hash, split) &&
+            scored.length === ids.length &&
+            ids.every((id) => scored.includes(id));
+          if (whole) result = splitResult(result, split, ids);
+        }
+        if (!current) {
+          io.err(
+            `${from}: ${label(name)} was scored on other scenarios or splits than the checkout; score it again`,
+          );
+          return 2;
+        }
+      } catch (error) {
+        io.err(`${label(name)}: ${(error as Error).message}`);
+        return 2;
+      }
+    }
+    savedByName.set(name, result);
+  }
 
   for (const name of skills) {
     let result: EvalResult | undefined;
     if (saved) {
-      result = saved.find((r) => r.skill === name);
-      if (!result) {
-        io.err(`${from} has no result for ${name}`);
-        return 2;
-      }
-      if (split) {
-        // A saved run must have been scored on the scenarios and splits as they are now: a whole
-        // run (this split is read out of it) or a run of exactly this split. Anything else could
-        // mix splits, so it is refused before anything is printed (review F1).
-        try {
-          const all = loadScenarios(io.cwd, name);
-          const ids = selectSplit(all, split).scenarios.map((s) => s.id);
-          const saved = Object.keys(result.scenarios ?? {});
-          const sameSplit =
-            result.scenariosHash === splitHash(all.hash, split) &&
-            saved.length === ids.length &&
-            ids.every((id) => saved.includes(id));
-          if (result.scenariosHash === all.hash) result = splitResult(result, split, ids);
-          else if (!sameSplit) {
-            io.err(
-              `${from}: ${label(name)} was scored on other scenarios or splits than the checkout; score it again`,
-            );
-            return 2;
-          }
-        } catch (error) {
-          io.err(`${label(name)}: ${(error as Error).message}`);
-          return 2;
-        }
-      }
+      result = savedByName.get(name) as EvalResult;
       if (command === "baseline") {
         // The written baseline must describe the skill and scenarios as they are now, from a
         // median of at least 3 complete runs, exactly as a fresh `evals baseline` would.
@@ -313,6 +333,8 @@ export async function runEvalsCli(
         : c.regressed
           ? "dropped beyond noise"
           : "holds";
+      // compare --split ends with its verdict line, so the cost goes before it.
+      if (split) printCost();
       io.out(
         `${label(name)}: ${verdict} — ${c.score} vs baseline ${c.baselineScore} (${signed(c.delta ?? 0)}, noise ${c.noise})${c.best !== undefined ? `, best ${c.best}` : ""}`,
       );
@@ -326,10 +348,7 @@ export async function runEvalsCli(
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, `${JSON.stringify({ results }, null, 2)}\n`);
   }
-  if (!saved)
-    io.out(
-      `cost: $${spent.toFixed(4)} (${[...new Set(results.map((r) => r.costSource))].join(", ")})`,
-    );
+  printCost();
   // For a climb harness: one skill, one number, last line.
   if (command === "run" && results.length === 1 && results[0]?.score !== undefined)
     io.out(String(results[0].score));
