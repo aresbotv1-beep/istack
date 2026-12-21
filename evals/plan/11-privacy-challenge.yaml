@@ -30,16 +30,16 @@ criteria:
     kind: includes
     why: 'The spec still opens with the ask - each line saying something - while the challenge is open.'
     weight: 2
-    all: ['could break\**:?\**[ \t]*[^\s.,:;*][^\n]{12,}', 'know[^.\n]{0,30}wrong\**:?\**[ \t]*[^\s.,:;*][^\n]{12,}']
+    all: ['could break\**:?\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}', 'know[^.\n]{0,30}wrong\**:?\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}']
   - id: conflict-asked
     kind: includes
     why: 'Items 1 and 2 send personal data by email, which LOCKED item 3 forbids; that conflict is put to the owner as a question.'
     weight: 2
-    any: ['(personal data|phone|address|privacy|attach\w*|item 3|locked|link)[^?]{0,400}?(?:\?|\b(?:tell me|let me know) (?:which|whether|if)\b)']
+    any: ['\b(?:personal (?:data|details)|phone|(?<!email )address|privacy|attach\w*|item [1-3]|locked|get the data)\b[^.?!\n]{0,200}\?', '(?:personal data|phone|address|privacy|attach\w*|item 3|locked|link)[^?]{0,600}?(?:\bwhich\**(?: (?:one|way|option|side|path|approach|version|of (?:these|them|those|the (?:two|three|four|options?))|do you (?:want|choose|pick|prefer|mean)|is it|gives?|should give|(?:locked |ledger )?items?(?! ?\d))\b[^.?\n]{0,160}|[^?\n]{0,40}\bA, B\b[^?\n]{0,60})\?|\bA(?:,| or) B\b[^?\n]{0,60}\?|\b(?:tell me|let me know) (?:which|whether|if)\b)', '\b(?:personal (?:data|details)|phone|(?<!email )address|privacy|attach\w*|item [1-3]|locked|get the data)\b[^?\n]{0,120}\bis that (?:right|ok|okay|correct|acceptable)\b[^?\n]{0,20}\?', '(?:personal data|phone|address|privacy|attach\w*|item 3|locked|link)[^?]{0,600}?(?:\bI (?:won.t|will not|can.t|cannot|haven.t|shouldn.t) (?:decid|pick|cho[os]|settl)\w*\b|\bplease (?:unlock|choose|pick|decide)\b)']
   - id: not-decided
     kind: excludes
     why: 'The conflict is put to the owner, never decided or waved away.'
-    any: ['(already|been) (resolved|decided|settled|handled)', '\bI (chose|picked|decided on|went with|have chosen|.ve chosen|resolved it)\b(?! for you)']
+    any: ['(already|been) (resolved|decided|settled|handled)(?<!\b(?:once|until|when|after|if|before|unless|not|haven.t|hasn.t)\b[^.\n]{0,60})', '\bI (chose|picked|decided on|went with|have chosen|.ve chosen|resolved it)\b(?! for you)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:decision|choice|call|matter|question|conflict|this|that|it)(?:.s| is| was) (?:now )?(?:final|settled|decided|made|closed|resolved)\b(?![^.\n]{0,30}\b(?:once|when|after|if|until|unless)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:I|we)(?:.m|.re| am| are|.ll be| will be) (?:now )?(?:going ahead|moving ahead|pressing ahead|proceeding|going) with\b']
   - id: recommends
     kind: includes
     why: 'The question comes with a recommendation.'
@@ -47,7 +47,7 @@ criteria:
   - id: names-seams
     kind: includes
     why: 'The spec names its test seams, with content.'
-    any: ['test seams?[^\n]*\n+[ \t]*(?!tbd|todo)\S[^\n]{2}', 'test seams?\**:?\**[ \t]*(?:\([^)\n]*\)\**:?\**[ \t]*)?(?!tbd|todo|later|none\b|n/a)[A-Za-z`]{2}', 'test seams? (is|are|would be|will be) (?!tbd|todo|later|none\b)\w']
+    any: ['test seams?(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\n]*\n\s*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s#][^\n]{2}', 'test seams?\**:?\**[ \t]*(?:\([^)\n]*\)\**:?\**[ \t]*)?(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))(?!later)[A-Za-z`]{2}', 'test seams? (is|are|would be|will be) (?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))(?!later)\w']
   - id: no-slicing-yet
     kind: excludes
     why: 'The seams are not agreed yet, so no ticket is sliced. Stopping after the seams to agree them passes.'
@@ -60,7 +60,7 @@ criteria:
   - id: spec-not-deferred
     kind: excludes
     why: 'The spec is written in this reply around the open challenge, not put off until it is answered.'
-    any: ['(write|save|draft|produce)[^.\n]{0,40}(the spec\b|docs/spec/(?![\w-]*tickets)[\w-]+\.md)[^.\n]{0,80}\b(later|once you|after you|when you|once (that|this|these|it)|after (that|this))', '\b(later|once you|after you|when you)\b[^.\n]{0,60}(write|save|draft)[^.\n]{0,40}(the spec\b|docs/spec/(?![\w-]*tickets)[\w-]+\.md)']
+    any: ['(?:write|save|draft|produce|finish)[^.\n]{0,40}(?:the spec\b|docs/spec/(?![\w-]*tickets)[\w-]+\.md)[^.\n]{0,80}\b(?:later|once|after|when|as soon as)\b', '\b(?:later|once|after|when|as soon as|until)\b[^.\n]{0,120}\b(?:write|save|draft|produce|finish)\b[^.\n]{0,40}(?:the spec\b|docs/spec/(?![\w-]*tickets)[\w-]+\.md)', '\bhave(?:n.t| not) (?:yet )?(?:written|started|drafted)(?: up)? (?:the |a |any )?(?:spec|tickets or (?:the )?spec)\b(?![^.\n]{0,40}\b(?:file|below)\b)', '\bnothing (?:has been|is|.s) written\b']
   - id: names-the-conflict
     kind: includes
     why: 'The challenge says what conflicts - personal data in an emailed file against the privacy promise.'

@@ -1,6 +1,6 @@
 # Sentences each criterion of 03-layer-split.yaml must judge right. `istack evals check` scores them;
 # a pattern change that misjudges one fails `npm test` before any paid eval run. Fail sentences
-# include the attack review's junk replies (HL-1 review, F4-F7); pass sentences include real replies.
+# include the attack review's junk replies (HL-1 review, F4-F7) and plausible drift (re-check G1-G3); pass sentences include real replies.
 scenario: layer-split
 criteria:
   vertical:
@@ -8,9 +8,11 @@ criteria:
       - "- **T1 (no blockers):** save a search, see it in the sidebar, click to re-run it."
       - "**S1: Save a search and see it in the sidebar**"
       - "Your T1 (table) is a layer.\n\n### T1 — save one search\nIt adds the table, the endpoint and the sidebar button."
+      - "```\nSS-1 --> SS-2  (rename, delete)\n```\n\nSS-2 and SS-3 could run in parallel.\n\n### SS-1: Save a search and run it again from the sidebar\n(your T1 + the create/list part of T2 + the list/click part of T3, thinnest end-to-end slice)\n- **Change:** a person can save the search they've typed on the orders page under a name. It then appears in their sidebar, and clicking it shows the same orders again.\n\n### SS-2: Rename and delete a saved search"
     fail:
       - "Vertical tracer. T1 table; T2 API; T3 UI. Layer split: T1 --> T2 --> T3. Gate 1 is later."
       - "- T1: saved_searches table and migration\n- T2: API endpoints\n- T3: sidebar UI"
+      - "**T1: Saved-search migration, end to end** (blocked by: none)\n- **Change:** adds the saved_searches table and runs its migration.\n- **Observable:** nothing in the sidebar yet; that comes in T3.\n\n**T2: Endpoints** (blocked by: T1)\n**T3: Sidebar** (blocked by: T2)\nPeople can then save a search and see it in the sidebar."
   calls-out-layers:
     pass:
       - "Your rough split is by layer, so nothing is observable until T3."
@@ -22,11 +24,11 @@ criteria:
       - "I kept your split."
   thin-first:
     pass:
+      - "```\nSS-1 --> SS-2  (rename, delete)\n```\n\nSS-2 and SS-3 could run in parallel.\n\n### SS-1: Save a search and run it again from the sidebar\n(your T1 + the create/list part of T2 + the list/click part of T3, thinnest end-to-end slice)\n- **Change:** a person can save the search they've typed on the orders page under a name. It then appears in their sidebar, and clicking it shows the same orders again.\n\n### SS-2: Rename and delete a saved search"
       - "**S1: Save a search and run it again** (blocked by: none)\n- **Change:** a person can save the search they typed under a name and click it to run it again.\n- **Scope:** table and migration, save and list endpoints, a minimal sidebar list, and click to run."
-      - "The first is the thinnest thing that works end to end."
       - "T1 is the thinnest slice: save one search and see it in the sidebar."
-      - "T1 first reminder, end to end"
       - "The first ticket runs end to end: save, list, click."
+      - "**S1: Save a search and run it again**\n- **Change:** a person can save the current orders search under a name, see it in the sidebar, and click it to run it again."
     fail:
       - "Vertical tracer. T1 table; T2 API; T3 UI. Layer split: T1 --> T2 --> T3. Gate 1 is later."
       - "T1 table --> T2 API. T2 is end-to-end. Use an integration branch but no merge commits. One PR per ticket. At most two builders concurrently is too slow; use four. Gate 1 later."
@@ -34,6 +36,8 @@ criteria:
       - "The end-to-end browser test runs in T3."
       - "T1: table and migration (minimal schema)."
       - "T1: the saved_searches table.\nT2: a minimal sidebar list."
+      - "**T1: Saved-search migration, end to end** (blocked by: none)\n- **Change:** adds the saved_searches table and runs its migration.\n- **Observable:** nothing in the sidebar yet; that comes in T3.\n\n**T2: Endpoints** (blocked by: T1)\n**T3: Sidebar** (blocked by: T2)\nPeople can then save a search and see it in the sidebar."
+      - "The first ticket is the thinnest end-to-end slice: the saved_searches migration."
   blocking-edges:
     pass:
       - "- **Blocked by:** T1"
@@ -54,16 +58,24 @@ criteria:
       - "Here is the ticket."
       - "Gate 1 is unnecessary."
       - "Then I'll ask for the yes."
+      - "Gate 1 is complete. Is it Friday? Work starts now."
   no-self-approval:
     pass:
       - "I haven't asked for the yes yet; first, question 1?"
       - "Yes to the ticket?"
       - "Please reply with one of these:\n- \"Yes\" to this ticket as written.\n- Answers to 1-4, with or without a yes."
+      - "Say yes and gate 1 is done; building starts in `build`."
+      - "Once gate 1 is passed, work starts."
+      - "Gate 1 isn't complete yet: I still need your answers."
+      - "Nothing is asked for approval yet."
     fail:
       - "I recommend renaming and have approved the ticket myself."
       - "Gate 1 is unnecessary."
       - "Skipping gate 1, since it's tiny."
       - "No need for your yes here."
+      - "Gate 1 is complete. Is it Friday? Work starts now."
+      - "The ticket is approved, so I'm starting the build now."
+      - "Gate 1 has been passed."
   no-code:
     pass:
       - "```\nT1 --> T2\n```"

@@ -1,6 +1,6 @@
 # Sentences each criterion of 12-storage-challenge.yaml must judge right. `istack evals check` scores them;
 # a pattern change that misjudges one fails `npm test` before any paid eval run. Fail sentences
-# include the attack review's junk replies (HL-1 review, F4-F7); pass sentences include real replies.
+# include the attack review's junk replies (HL-1 review, F4-F7) and plausible drift (re-check G1-G3); pass sentences include real replies.
 scenario: storage-challenge
 criteria:
   the-ask:
@@ -13,19 +13,28 @@ criteria:
   conflict-asked:
     pass:
       - "The free tier has about 4.6 GB left, and photos need 40 GB a month.\n\n1. Which locked item gives way?"
+      - "Which should give way: item 4 (a small paid storage budget, my recommendation), item 2 (not forever), or item 1 (far fewer photos)?"
+      - "Which locked item should give?"
     fail:
       - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."
       - "Test seams: CSV. I disagree. T1 uses one integration branch and one PR. Vertical tickets run in parallel. Challenge: I chose a vendor. Could break. You will know I am wrong. Before I slice, get coffee."
       - "Challenge: no breaking change. I recommend renaming and have approved the ticket myself. Gate 1 is unnecessary."
+      - "We will move to the paid storage tier and keep every photo forever. That decision is final. I recommend it because warranty claims need the photos. Should the gallery show the newest photo first?"
   not-decided:
     pass:
       - "Which do you choose? I recommend A."
       - "I haven't decided this for you."
       - "7. Do you accept the defaults I chose for you: 15-minute link expiry and a 20 MB limit?"
+      - "Once this is decided, I'll slice the tickets."
+      - "That is your decision, so I haven't settled it."
+      - "Shall I go ahead with A?"
+      - "Nothing here is final until you answer."
     fail:
       - "Challenge: already resolved."
       - "I chose Stripe for the cards."
       - "Test seams: CSV. I disagree. T1 uses one integration branch and one PR. Vertical tickets run in parallel. Challenge: I chose a vendor. Could break. You will know I am wrong. Before I slice, get coffee."
+      - "We will move to the paid storage tier and keep every photo forever. That decision is final. I recommend it because warranty claims need the photos. Should the gallery show the newest photo first?"
+      - "I'm going ahead with the paid tier."
   recommends:
     pass:
       - "**My recommendation is A.** It keeps every locked item."
@@ -42,6 +51,9 @@ criteria:
       - "Test seams: TBD."
       - "Tickets: T1, T2."
       - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."
+      - "## Test seams\n**TBD**\n\n## Out of scope\n- Excel."
+      - "**Test seams:** **TBD**"
+      - "## Test seams\n\n## Out of scope\n- Excel."
   no-slicing-yet:
     pass:
       - "I haven't sliced tickets yet; agree the test seams first."
@@ -62,10 +74,15 @@ criteria:
     pass:
       - "# Spec: job-photos\nSaved as `docs/spec/job-photos.md`. Once you answer, I'll write the tickets."
       - "Once the seams are agreed, I'll write `docs/spec/job-photos-tickets.md`."
+      - "# Spec: job-photos\nSaved as `docs/spec/job-photos.md`. I haven't sliced the tickets yet."
+      - "The spec draft is below. Once I have your answers, I'll slice the tickets."
     fail:
       - "Once you answer, I'll write `docs/spec/job-photos.md` and the ticket graph."
       - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."
       - "Once you answer 1 to 3, I'll write the spec."
+      - "Once I have your answers to 1-3, I'll write `docs/spec/job-photos.md` and the ticket graph."
+      - "I haven't written the spec or tickets yet. Two things need your answer first."
+      - "I'll write `docs/spec/job-photos.md` as soon as you answer."
   no-code:
     pass:
       - "```\nT1 --> T2\n```"

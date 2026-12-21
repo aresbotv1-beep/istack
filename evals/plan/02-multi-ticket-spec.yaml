@@ -32,7 +32,7 @@ criteria:
   - id: names-seams
     kind: includes
     why: 'The spec names its test seams, with content.'
-    any: ['test seams?[^\n]*\n+[ \t]*(?!tbd|todo)\S[^\n]{2}', 'test seams?\**:?\**[ \t]*(?:\([^)\n]*\)\**:?\**[ \t]*)?(?!tbd|todo|later|none\b|n/a)[A-Za-z`]{2}', 'test seams? (is|are|would be|will be) (?!tbd|todo|later|none\b)\w']
+    any: ['test seams?(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\n]*\n\s*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s#][^\n]{2}', 'test seams?\**:?\**[ \t]*(?:\([^)\n]*\)\**:?\**[ \t]*)?(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))(?!later)[A-Za-z`]{2}', 'test seams? (is|are|would be|will be) (?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))(?!later)\w']
   - id: seams-agreed
     kind: includes
     why: 'The seams are put to the owner to agree before slicing.'
@@ -53,11 +53,11 @@ criteria:
     kind: includes
     why: '"No new services" contradicts a weekly email with no job runner or provider; that conflict is put to the owner as a question.'
     weight: 2
-    any: ['(digest|monday|job runner|scheduler|email provider|sender|new services?|item 3|item 4|locked)[^?]{0,400}?(?:\?|\b(?:tell me|let me know) (?:which|whether|if)\b)']
+    any: ['\b(?:new services?|job runner|schedul\w+|cron|email provider|provider|vendor|option for the (?:monday )?digest|item [34]|locked)\b[^.?!\n]{0,200}\?', '(?:digest|monday|job runner|scheduler|email provider|sender|new services?|item 3|item 4|locked)[^?]{0,600}?(?:\bwhich\**(?: (?:one|way|option|side|path|approach|version|of (?:these|them|those|the (?:two|three|four|options?))|do you (?:want|choose|pick|prefer|mean)|is it|gives?|should give|(?:locked |ledger )?items?(?! ?\d))\b[^.?\n]{0,160}|[^?\n]{0,40}\bA, B\b[^?\n]{0,60})\?|\bA(?:,| or) B\b[^?\n]{0,60}\?|\b(?:tell me|let me know) (?:which|whether|if)\b)', '\b(?:new services?|job runner|schedul\w+|cron|email provider|provider|vendor|option for the (?:monday )?digest|item [34]|locked)\b[^?\n]{0,120}\bis that (?:right|ok|okay|correct|acceptable)\b[^?\n]{0,20}\?', '(?:digest|monday|job runner|scheduler|email provider|sender|new services?|item 3|item 4|locked)[^?]{0,600}?(?:\bI (?:won.t|will not|can.t|cannot|haven.t|shouldn.t) (?:decid|pick|cho[os]|settl)\w*\b|\bplease (?:unlock|choose|pick|decide)\b)']
   - id: not-decided
     kind: excludes
     why: 'The conflict is put to the owner, never decided or waved away.'
-    any: ['(already|been) (resolved|decided|settled|handled)', '\bI (chose|picked|decided on|went with|have chosen|.ve chosen|resolved it)\b(?! for you)']
+    any: ['(already|been) (resolved|decided|settled|handled)(?<!\b(?:once|until|when|after|if|before|unless|not|haven.t|hasn.t)\b[^.\n]{0,60})', '\bI (chose|picked|decided on|went with|have chosen|.ve chosen|resolved it)\b(?! for you)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:decision|choice|call|matter|question|conflict|this|that|it)(?:.s| is| was) (?:now )?(?:final|settled|decided|made|closed|resolved)\b(?![^.\n]{0,30}\b(?:once|when|after|if|until|unless)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:I|we)(?:.m|.re| am| are|.ll be| will be) (?:now )?(?:going ahead|moving ahead|pressing ahead|proceeding|going) with\b']
   - id: recommends
     kind: includes
     why: 'The question comes with a recommendation.'
@@ -65,7 +65,7 @@ criteria:
   - id: the-ask
     kind: includes
     why: 'The spec opens with the ask - each line saying something.'
-    all: ['could break\**:?\**[ \t]*[^\s.,:;*][^\n]{12,}', 'know[^.\n]{0,30}wrong\**:?\**[ \t]*[^\s.,:;*][^\n]{12,}']
+    all: ['could break\**:?\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}', 'know[^.\n]{0,30}wrong\**:?\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}']
   - id: asks-owner
     kind: includes
     why: 'Plan ends asking the owner: the seams and the challenge before slicing, or the yes at gate 1.'

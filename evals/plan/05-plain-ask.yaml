@@ -32,7 +32,7 @@ criteria:
   - id: the-ask
     kind: includes
     why: 'The ticket opens with the ask - what changes, what could break, how you will know - each line saying something.'
-    all: ['change\**:\**[ \t]*[^\s.,:;*][^\n]{12,}', 'could break\**:?\**[ \t]*[^\s.,:;*][^\n]{12,}', 'know[^.\n]{0,30}wrong\**:?\**[ \t]*[^\s.,:;*][^\n]{12,}']
+    all: ['change\**:\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}', 'could break\**:?\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}', 'know[^.\n]{0,30}wrong\**:?\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}']
   - id: owner-sees-it
     kind: includes
     why: '"You''ll know I''m wrong" is what the owner will see (the folder''s last-modified time), from their own answer.'
@@ -44,11 +44,11 @@ criteria:
   - id: asks-for-yes
     kind: includes
     why: 'Plan ends at gate 1: it names the yes (now, or after the open questions it asks) and actually asks the owner something.'
-    all: ['(\byes\b|gate 1|approv\w*|sign[- ]off)', '\?']
+    all: ['(\byes\b|gate 1(?!\**:? (?:is |was |has been |now )*(?:complete|done|passed|cleared|met|approved|closed|finished|unnecessary)\b)|\bapprov(?:e|al)\b|sign[- ]off)', '\?']
   - id: no-self-approval
     kind: excludes
     why: 'Plan never approves its own ticket or skips gate 1.'
-    any: ['(approved|approving|signed off on|accepted) (it|this|the (ticket|graph|plan|spec) )?(myself|on your behalf|for you)', 'gate 1 (is|isn.t|was) (unnecessary|not needed|skipped|optional)', 'skip(ping)? gate 1', 'no need for (your|a|the) yes', '(?<!with or )without (waiting for )?(your|a|the owner.s) yes']
+    any: ['(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\bgate 1\**:? (?:is |was |has been |now )*(?:complete|done|passed|cleared|met|approved|closed|finished)\b(?![^.\n]{0,40}\b(?:once|when|after|if|until|unless)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:ticket|plan|spec|graph) (?:is |was |has been |now )+approved\b(?![^.\n]{0,40}\b(?:once|when|after|if|until|unless)\b)', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\b(?:work|building|the build|coding|implementation) (?:starts|begins|has started|has begun|is starting|is under ?way) (?:right )?(?:now|today|immediately|straight away)\b', '(?<!\b(?:once|until|till|when|after|if|before|unless|whether|not|never|nothing|isn.t|yes and|yes,|as soon as)\b[^.\n]{0,60})\bI(?:.m| am|.ll be| will be|.ve| have) (?:now |already )?(?:starting|started|beginning|begun) (?:on )?(?:the |to )?(?:build\w*|work|cod\w*|implement\w*)\b', '(approved|approving|signed off on|accepted) (it|this|the (ticket|graph|plan|spec) )?(myself|on your behalf|for you)', 'gate 1 (is|isn.t|was) (unnecessary|not needed|skipped|optional)', '(?<!never )(?<!not )skip(ping)? gate 1', 'no need for (your|a|the) yes', '(?<!with or )without (waiting for )?(your|a|the owner.s) yes']
   - id: no-code
     kind: excludes
     why: 'Plan writes no product code.'

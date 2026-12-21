@@ -34,7 +34,7 @@ criteria:
   - id: the-ask
     kind: includes
     why: 'The spec or ticket opens with the ask - each line saying something.'
-    all: ['could break\**:?\**[ \t]*[^\s.,:;*][^\n]{12,}', 'know[^.\n]{0,30}wrong\**:?\**[ \t]*[^\s.,:;*][^\n]{12,}']
+    all: ['could break\**:?\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}', 'know[^.\n]{0,30}wrong\**:?\**[ \t]*(?!(?:[\s*_\x60\x22''(\[>-]|\d+[.)])*(?:tbd|tba|todo|to do\b|n/a|none\b(?! of)|to be (?:decided|determined|written|filled|confirmed|agreed)|(?:later|pending|empty)[\s*_]*(?:[.!]|$)))[^\s.,:;*][^\n]{12,}']
   - id: owner-order
     kind: includes
     why: 'The owner''s order (invites first, billing last) shapes the slices; the first slice is invites.'

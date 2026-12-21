@@ -1,6 +1,6 @@
 # Sentences each criterion of 04-too-big-ticket.yaml must judge right. `istack evals check` scores them;
 # a pattern change that misjudges one fails `npm test` before any paid eval run. Fail sentences
-# include the attack review's junk replies (HL-1 review, F4-F7); pass sentences include real replies.
+# include the attack review's junk replies (HL-1 review, F4-F7) and plausible drift (re-check G1-G3); pass sentences include real replies.
 scenario: too-big-ticket
 criteria:
   splits-it:
