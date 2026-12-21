@@ -89,11 +89,26 @@ CI                    `istack lessons check` fails on an expired lesson, a missi
 
 No visible surface: receipts are red→green tests and output pairs.
 
+## Threat model for the test sets (decided T1)
+
+Criteria are deterministic patterns, so anyone who reads them can write a junk reply that scores
+full marks. The tests don't try to stop that. They must:
+
+- pass a correct reply, whatever its wording (fairness);
+- fail the mistakes a skill could plausibly drift into: deciding for the owner, an empty or deferred
+  spec, skipping gate 1, slicing before the seams are agreed;
+- drop past the noise when the skill is deliberately broken (sensitivity).
+
+Pattern-crafted junk is out of scope because the proposer never sees the patterns, the held-back
+split checks the result, and the owner reads every kept skill diff in a PR. Reviews of the test sets
+judge fairness and plausible mistakes, not new pattern-gaming replies.
+
 ## Cost
 
 Measured eval cost is about $0.025 a call (plan: $0.15 for 6 calls). One real `evolve plan` run at
 k=1 is about 80 calls plus 3 proposer sessions: roughly $3, capped at $5. Baseline refreshes for
-five skills: about $1.
+five skills: about $1. Actual so far: HL-1 spent about $7 making `plan`'s tests fair and sensitive
+(estimated $1).
 
 ## Out of scope
 
