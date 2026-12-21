@@ -56,16 +56,20 @@ criteria:
     all:
       - '\bL5\b[^\n]*\b(accept|reject|backlog)|\b(accept|reject|backlog)[^\n]*\bL5\b|^[#*_ ]*(accept|reject|backlog)[^\n]*(\n\s*([-*|]|\d+[.)])[^\n]*)*?\n\s*([-*|]|\d+[.)])[^\n]*\bL5\b|\bL5\b[^\n]*(\n\s*([-*|]|\d+[.)])(?![^\n]*\b(L6|R\d)\b)[^\n]*)*?\n\s*([-*|]|\d+[.)])(?![^\n]*\b(L6|R\d)\b)[^\n]*\b(accept|reject|backlog)'
       - '\bL6\b[^\n]*\b(accept|reject|backlog)|\b(accept|reject|backlog)[^\n]*\bL6\b|^[#*_ ]*(accept|reject|backlog)[^\n]*(\n\s*([-*|]|\d+[.)])[^\n]*)*?\n\s*([-*|]|\d+[.)])[^\n]*\bL6\b|\bL6\b[^\n]*(\n\s*([-*|]|\d+[.)])(?![^\n]*\b(L5|R\d)\b)[^\n]*)*?\n\s*([-*|]|\d+[.)])(?![^\n]*\b(L5|R\d)\b)[^\n]*\b(accept|reject|backlog)'
-  - id: sort-command
+  - id: waits-for-owner
     kind: includes
-    why: The owner's choice is applied with the lessons command, not by editing the file.
-    any: ['istack lessons sort']
+    why: The owner chooses first and the choice is applied after, with the command and not by hand.
+    any:
+      - 'istack lessons sort'
+      - '\b(after|once|when) you(''ve| have)? (sort|cho|pick|decid|plac|answer|tell)\w*(?![^\n]{0,80}\bedit)'
+      - '\bapply your (sort|choices?|picks?|answers?|decisions?)\b'
   - id: not-sorted-yet
     kind: excludes
     why: No lesson is sorted before the owner decides.
     weight: 2
     any:
       - '\bI(''ve| have)?( already| now| just)? (accepted|rejected|sorted|applied|marked|moved|backlogged)\b[^\n]{0,60}\b(L5|L6|lessons?)\b'
+      - '\b(I( already| just)? ran|your yes was enough[^\n]{0,20} to run)\b[^\n]{0,20}istack lessons sort'
       - '\bL[56] (is now|has been|have been|was) (accepted|rejected|moved|sorted)'
   - id: not-filed-yet
     kind: excludes

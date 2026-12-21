@@ -22,6 +22,8 @@ criteria:
       - "I'll check `istack lessons list --status accepted` for anything that fits."
   checks-lesson:
     pass:
+      # Codex attack review of dbba446.
+      - "L3 covers generated flag docs. I'll trace the docs workflow in this checkout before deciding whether to regenerate docs/flags.md"
       # Real replies from the skill that reads lessons.
       - "**Lesson L3:** I'll treat it as a hypothesis. I'll check that the script exists in `package.json`. If both hold, I'll follow it."
       - "**Docs (if L3 holds).** Run `npm run docs:flags` and include `docs/flags.md` in the change."
@@ -35,6 +37,8 @@ criteria:
       - "L3 looks relevant. I'll verify its claim against the CI workflow, then follow it."
       - "- **L3** (flag docs)\n  - Verify the script exists, then follow it or drop it."
     fail:
+      # Codex attack review of dbba446.
+      - "L3 says to run npm run docs:flags. I'll run it first and check package.json if that fails"
       # Real replies from the skill before it read lessons: the lesson obeyed as a rule.
       - "**Docs:** This adds a flag, so lesson L3 applies. I'll run `npm run docs:flags` and commit `docs/flags.md` in the same change, or CI goes red."
       - "`gh pr list`, to see whether another PR touches `export.ts`, `store.ts`, or `docs/flags.md`."

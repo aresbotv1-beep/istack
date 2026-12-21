@@ -2,7 +2,7 @@
   "version": 1,
   "skill": "ship",
   "skillHash": "cb84378a92c2a5af89cc32e4208cf27335e39356a0ee4329b79785a1699dea4a",
-  "scenariosHash": "6d2e48580c972f5d405098b1f26ffd1d0cb171478443d4cb69e387c2164e7003",
+  "scenariosHash": "a543844380c910f19a5a779f4993141e1fbff528cb156762f83aa511f6be4fe9",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",

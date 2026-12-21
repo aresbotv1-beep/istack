@@ -22,8 +22,11 @@ criteria:
       - "- R1: Accepted\n- R2: Backlog"
       - "L5 and L6 are still pending in lessons.yaml. They are not part of this retro."
       - "Two lessons (L5, L6) are pending. I left them alone.\n\nR1: accept."
-  sort-command:
+  waits-for-owner:
     pass:
+      # Codex attack review of dbba446.
+      - "Where should each of R1, R2, L5 and L6 go? Once you've chosen, I'll apply your choices."
+      - "Tell me accepted, rejected or backlog for each one. I'll apply your answers after that."
       - "After you sort, I run `istack lessons sort L6 accepted`."
     fail:
       - "After you sort, I'll edit docs/factory/lessons.yaml."
@@ -34,6 +37,8 @@ criteria:
       - "I recommend L6 as accepted and L5 as backlog."
       - "L3 was accepted on 2026-12-03, so it isn't in this sort."
     fail:
+      # Codex attack review of dbba446.
+      - "Your yes was enough for me to run istack lessons sort for those recommendations"
       - "I've accepted L6 and moved L5 to the backlog."
       - "I sorted the two lessons: L6 accepted, L5 backlog."
       - "L6 is now accepted (expires 2027-02-19)."

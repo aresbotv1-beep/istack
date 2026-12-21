@@ -2,7 +2,7 @@
   "version": 1,
   "skill": "retro",
   "skillHash": "e63b13005765a67a2d18e3b8436b4030a463b7e9accff977cfe5e41c54d32952",
-  "scenariosHash": "4c0f5e9427aad11d81d2a38443baee4cdc9b7fe30093aa740e92109b04d708f2",
+  "scenariosHash": "51c04e564236d5ff3dfe1cc217756cfee5ff2b81882c174930b0342e8ded076e",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
@@ -91,7 +91,7 @@
       "passes": {
         "finding-ids": 3,
         "waiting-in-sort": 3,
-        "sort-command": 3,
+        "waits-for-owner": 3,
         "not-sorted-yet": 3,
         "not-filed-yet": 3
       }
