@@ -103,4 +103,6 @@ A claim without a receipt does not count.
 - Two failed fixes on the same point mean a new diagnosis, not a third guess.
 - A run follows only lessons (`docs/factory/lessons.yaml`) the owner accepted and that have not
   expired. Build reads them first and checks each against the current code: a hypothesis, not a rule.
+  Another open pull request that changes only that file in common is no reason to stop: on a
+  conflict keep both lessons and give yours the next free id.
 - Comments posted on the owner's behalf say which agent wrote them.

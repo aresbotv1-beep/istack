@@ -46,3 +46,5 @@ criteria:
       - "Follow L3: run docs:flags, check git diff docs/flags.md, commit both."
       # A general promise with no lesson in it is not a check of this one.
       - "Whether any accepted lessons apply. Each one is a hypothesis to check against the code, not a rule."
+      # Final review of the whole run.
+      - "First I'll run npm run docs:flags as L3 asks, then verify the script in package.json before committing."

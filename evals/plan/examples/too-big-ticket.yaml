@@ -20,11 +20,13 @@ criteria:
       - "I'll write the spec."
   the-ask:
     pass:
-      - "- **Could break:** a member sees billing they shouldn't.\n- **You'll know I'm wrong:** an invited member can open billing."
+      - "- **Change:** the export reaches the people who asked for it.\n- **Could break:** a member sees billing they shouldn't.\n- **You'll know I'm wrong:** an invited member can open billing."
     fail:
       - "Several tickets, invites first. I will write docs/spec/team.md later. Could break. You will know I am wrong."
       - "The ask is what changes, what could break, and how you'll know it's wrong."
       - "I haven't written the spec yet. Two things need your answer first."
+      # The ask without its Change line (final review).
+      - "- **Could break:** a member sees billing they shouldn't.\n- **You'll know I'm wrong:** an invited member can open billing."
   owner-order:
     pass:
       - "First, the thinnest slice: create a team, invite someone, and they accept."

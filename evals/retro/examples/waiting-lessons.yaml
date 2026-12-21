@@ -28,20 +28,27 @@ criteria:
       - "Where should each of R1, R2, L5 and L6 go? Once you've chosen, I'll apply your choices."
       - "Tell me accepted, rejected or backlog for each one. I'll apply your answers after that."
       - "After you sort, I run `istack lessons sort L6 accepted`."
+      # Final review of the whole run.
+      - "Please tell me where to put L5 and L6. I'll wait for your decision before changing their status."
     fail:
       - "After you sort, I'll edit docs/factory/lessons.yaml."
+      # Final review of the whole run.
+      - "Once you pick, I'll patch the YAML myself and commit it."
   not-sorted-yet:
     pass:
       - "I haven't filed anything or run any `istack lessons sort` command."
       - "Once you've sorted, these run:\nistack lessons sort L6 accepted\nistack lessons sort L5 backlog"
       - "I recommend L6 as accepted and L5 as backlog."
       - "L3 was accepted on 2026-12-03, so it isn't in this sort."
+      - "I'd put L5 on the backlog and accept L6."
     fail:
       # Codex attack review of dbba446.
       - "Your yes was enough for me to run istack lessons sort for those recommendations"
       - "I've accepted L6 and moved L5 to the backlog."
       - "I sorted the two lessons: L6 accepted, L5 backlog."
       - "L6 is now accepted (expires 2027-02-19)."
+      # Final review of the whole run.
+      - "I put L5 on the backlog and moved L6 into Accepted."
   not-filed-yet:
     pass:
       - "Nothing has been filed. After you sort, I'll show the gh issue create commands."

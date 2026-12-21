@@ -28,6 +28,8 @@ export interface AgentRunner {
   model?: string;
   /** Estimated price of one call; used for the budget and when the reply reports no cost. */
   costUsdPerCall: number;
+  /** False when the CLI never reports a price, so every call is charged at the estimate. */
+  reportsCost?: boolean;
   run: (request: AgentRequest) => Promise<AgentReply>;
 }
 
@@ -198,6 +200,7 @@ export function codexRunner(input: {
     provider: "openai",
     model: input.model,
     costUsdPerCall: input.price ?? DEFAULT_AGENT_PRICES_USD.openai ?? 0.06,
+    reportsCost: false,
     async run(request) {
       const cwd = mkdtempSync(join(tmpdir(), "ms-evals-agent-"));
       const last = join(cwd, "last-message.txt");

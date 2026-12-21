@@ -63,7 +63,9 @@ record  = decision.tsv · ledger R=4 rollouts, P=3 sessions (k=1), asserted · r
 
 The score keeps; AI judgment only proposes and composes (A4). Harness²'s LLM selection step is not
 built. The four rollouts are on pick: the base, each candidate and the composed version; keep and
-holdout runs are the climb's measurements and are counted apart. `--budget` (dollars) is a hard stop; `--runner claude|codex` picks the agent.
+holdout runs are the climb's measurements and are counted apart. `--budget` (dollars)
+is checked before every call. No price is known before a call, so the last one can pass it; the run then
+ends with nothing kept. `--runner claude|codex` picks the agent.
 
 ### Loop B — lessons
 
@@ -140,6 +142,8 @@ on test scenarios it never saw".
   finding 3). Stated in the launch post's fine print.
 - The 40-character copy check and the 25% growth bound are guesses, not measured.
 - D3 renewal is an AI's reading of a log, with a cited line. It's softer than a machine check.
+- Scenarios judge wording with patterns, so a wrong reply in words nobody thought of can still pass.
+  Every review round found a few more; each is now an example the patterns must judge right.
 - Writing hard-but-fair `plan` scenarios is a judgment call; the degrade check proves they can see a
   worse skill, not that they're fair.
 - Lessons are only as good as the run log the reader gets. istack has no standard run log, so ship

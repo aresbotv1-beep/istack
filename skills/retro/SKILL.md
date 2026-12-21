@@ -27,7 +27,7 @@ Work from what happened, not from memory. Read:
 
 - the run's transcript or log, the brief and the ticket;
 - the PR: review rounds, findings and replies, watcher rounds, CI failures;
-- the lessons waiting to be sorted: `istack lessons list --status pending --json`;
+- the lessons to sort: `istack lessons list --status pending --json`, then `--status backlog`;
 - the receipts, and every `no-visible-change:` escape used (count them: each one is a claim
   nobody checked);
 - `decision.tsv` from any climb;

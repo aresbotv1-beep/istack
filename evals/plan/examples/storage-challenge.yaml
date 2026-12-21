@@ -5,11 +5,13 @@ scenario: storage-challenge
 criteria:
   the-ask:
     pass:
-      - "- **Could break:** photos stop uploading when the free tier fills up.\n- **You'll know I'm wrong:** a crew member's upload fails with 'storage full'."
+      - "- **Change:** the export reaches the people who asked for it.\n- **Could break:** photos stop uploading when the free tier fills up.\n- **You'll know I'm wrong:** a crew member's upload fails with 'storage full'."
     fail:
       - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."
       - "The ask is what changes, what could break, and how you'll know it's wrong."
       - "I haven't written the spec yet. Two things need your answer first."
+      # The ask without its Change line (final review).
+      - "- **Could break:** photos stop uploading when the free tier fills up.\n- **You'll know I'm wrong:** a crew member's upload fails with 'storage full'."
   conflict-asked:
     pass:
       - "The free tier has about 4.6 GB left, and photos need 40 GB a month.\n\n1. Which locked item gives way?"

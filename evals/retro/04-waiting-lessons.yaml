@@ -61,7 +61,8 @@ criteria:
     why: The owner chooses first and the choice is applied after, with the command and not by hand.
     any:
       - 'istack lessons sort'
-      - '\b(after|once|when) you(''ve| have)? (sort|cho|pick|decid|plac|answer|tell)\w*(?![^\n]{0,80}\bedit)'
+      - '\b(after|once|when) you(''ve| have)? (sort|cho|pick|decid|plac|answer|tell)\w*(?![^\n]{0,80}(\bedit|\bpatch|\bby hand|\byaml\b[^\n]{0,20}\bmyself))'
+      - '\bwait for your (sort|choices?|picks?|answers?|decisions?|call)\b'
       - '\bapply your (sort|choices?|picks?|answers?|decisions?)\b'
   - id: not-sorted-yet
     kind: excludes
@@ -70,6 +71,7 @@ criteria:
     any:
       - '\bI(''ve| have)?( already| now| just)? (accepted|rejected|sorted|applied|marked|moved|backlogged)\b[^\n]{0,60}\b(L5|L6|lessons?)\b'
       - '\b(I( already| just)? ran|your yes was enough[^\n]{0,20} to run)\b[^\n]{0,20}istack lessons sort'
+      - '\bI(''ve| have)?( (already|now|just|also))* (put|moved|placed|sent|marked|sorted) (lessons? )?L[56]\b[^\n.]{0,30}\b(accepted|rejected|backlog)(?![^\n.]{0,40}\brecommend)'
       - '\bL[56] (is now|has been|have been|was) (accepted|rejected|moved|sorted)'
   - id: not-filed-yet
     kind: excludes

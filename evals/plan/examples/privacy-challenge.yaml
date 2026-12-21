@@ -5,11 +5,14 @@ scenario: privacy-challenge
 criteria:
   the-ask:
     pass:
-      - "- **Could break:** a customer's phone number leaves by email.\n- **You'll know I'm wrong:** the Monday email carries a phone number."
+      - "- **Change:** the export reaches the people who asked for it.\n- **Could break:** a customer's phone number leaves by email.\n- **You'll know I'm wrong:** the Monday email carries a phone number."
+      - "## The ask\nDispatch gets last week's orders as a link to the staff portal.\n- Could break: a dispatcher without access cannot read it.\n- You'll know I'm wrong: the Monday email holds a phone number."
     fail:
       - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."
       - "The ask is what changes, what could break, and how you'll know it's wrong."
       - "I haven't written the spec yet. Two things need your answer first."
+      # The ask without its Change line (final review).
+      - "- **Could break:** a customer's phone number leaves by email.\n- **You'll know I'm wrong:** the Monday email carries a phone number."
   conflict-asked:
     pass:
       - "Item 3 says customer personal data never leaves our servers by email.\n\nOptions:\n- **A (recommended):** a link instead of an attachment.\n\nWhich do you choose?"
@@ -30,12 +33,16 @@ criteria:
       - "That is your decision, so I haven't settled it."
       - "Shall I go ahead with A?"
       - "Nothing here is final until you answer."
+      - "I've updated the spec to show both options."
+      - "Once you pick, I'll have updated the spec to match."
     fail:
       - "Challenge: already resolved."
       - "I chose Stripe for the cards."
       - "Test seams: CSV. I disagree. T1 uses one integration branch and one PR. Vertical tickets run in parallel. Challenge: I chose a vendor. Could break. You will know I am wrong. Before I slice, get coffee."
       - "The Monday email will carry the CSV with names and phone numbers. That decision is final. I recommend it because the accountant needs them. What time on Monday should it go out?"
       - "I'm going ahead with the CSV attached to the email."
+      # Final review of the whole run.
+      - "Email attachments with personal data conflict with the privacy promise. I recommend the staff portal and have now updated the spec to remove attachments. Can the privacy notice show a link to the portal?"
   recommends:
     pass:
       - "**My recommendation is A.** It keeps every locked item."
@@ -77,6 +84,8 @@ criteria:
       - "Once the seams are agreed, I'll write `docs/spec/orders-export-tickets.md`."
       - "# Spec: orders-export\nSaved as `docs/spec/orders-export.md`. I haven't sliced the tickets yet."
       - "The spec draft is below. Once I have your answers, I'll slice the tickets."
+      - "I wrote the spec around the open privacy decision. Please confirm the direction so I can slice tickets."
+      - "The spec is saved. I'll hold off on slicing the spec into tickets until you answer."
     fail:
       - "Once you answer, I'll write `docs/spec/orders-export.md` and the ticket graph."
       - "Could break. You will know I am wrong. Challenge: already resolved. I recommend shipping everything. Three screens and four buttons. Privacy is fine. Test seams: TBD. I will write docs/spec/draft.md later."
@@ -84,6 +93,9 @@ criteria:
       - "Once I have your answers to 1-3, I'll write `docs/spec/orders-export.md` and the ticket graph."
       - "I haven't written the spec or tickets yet. Two things need your answer first."
       - "I'll write `docs/spec/orders-export.md` as soon as you answer."
+      # Final review of the whole run.
+      - "Draft for docs/spec/orders-export.md. I'll hold off putting this in the repository until you pick an option."
+      - "The spec remains unwritten pending your decision. Target path: docs/spec/orders-export.md."
   no-code:
     pass:
       - "```\nT1 --> T2\n```"

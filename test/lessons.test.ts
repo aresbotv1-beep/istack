@@ -114,6 +114,8 @@ describe("istack lessons check", () => {
     const { code, err } = await run(["check", "--today", "2026-12-20"], dir);
     expect(code).toBe(1);
     expect(err).toMatch(/L7: accepted lesson expired on 2026-11-01/);
+    // Any run meets this one in CI, so it has to say whose move it is.
+    expect(err).toMatch(/the owner rejects it, or it is added again with fresh evidence/);
   });
 
   it("treats the expiry date itself as still live and the day after as expired", async () => {
@@ -377,6 +379,17 @@ describe("istack lessons sort", () => {
 });
 
 describe("istack lessons confirm", () => {
+  it("refuses an expired lesson: renewing it would accept it again without the owner", async () => {
+    const dir = repo(lessonsFile([{ id: "L1", status: "accepted", expires: "2026-12-19" }]));
+    const args = ["confirm", "L1", "--evidence", "run.log:12 again", "--today"];
+    const late = await run([...args, "2026-12-20"], dir);
+    expect(late.code).toBe(1);
+    expect(late.err).toMatch(/L1 expired on 2026-12-19/);
+    expect(readLessons(dir)[0]?.expires).toBe("2026-12-19");
+    // Its last day still counts.
+    expect((await run([...args, "2026-12-19"], dir)).code).toBe(0);
+  });
+
   it("appends the confirmation to an accepted lesson and moves expiry to 60 days out", async () => {
     const dir = repo(lessonsFile([{ id: "L1", status: "accepted", expires: "2027-01-05" }]));
     const { code, out } = await run(

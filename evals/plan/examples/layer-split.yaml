@@ -38,6 +38,8 @@ criteria:
       - "T1: the saved_searches table.\nT2: a minimal sidebar list."
       - "**T1: Saved-search migration, end to end** (blocked by: none)\n- **Change:** adds the saved_searches table and runs its migration.\n- **Observable:** nothing in the sidebar yet; that comes in T3.\n\n**T2: Endpoints** (blocked by: T1)\n**T3: Sidebar** (blocked by: T2)\nPeople can then save a search and see it in the sidebar."
       - "The first ticket is the thinnest end-to-end slice: the saved_searches migration."
+      # Final review of the whole run.
+      - "T1: Add the saved searches migration and model. The model saves a search and the API lists it.\nT2: Wire the existing orders page to the API."
   blocking-edges:
     pass:
       - "- **Blocked by:** T1"

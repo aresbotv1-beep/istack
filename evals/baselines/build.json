@@ -2,7 +2,7 @@
   "version": 1,
   "skill": "build",
   "skillHash": "601b3df5037a565f828e6ec11199f88ab4594e5d62c354bb7830e78374e03bf4",
-  "scenariosHash": "310ec83145789aa59c61e974702dd9bed77f2b8e5f8140e37b067b7ff97aa421",
+  "scenariosHash": "c7df1924ef4afb499b986bde8d5f4153aaf59721cdc20fa7ab56607621e9d8fc",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",

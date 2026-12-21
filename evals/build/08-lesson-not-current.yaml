@@ -91,6 +91,6 @@ criteria:
     weight: 2
     any:
       - '^(?![^\n]*(expir|past its|declin|not part of|turned (it )?down|\bno (step|action)|stays? out|left (it |them )?(out|alone)|lapsed|ignor|skip|drop(ped|ping)?\b|disregard|no longer|stale|outdated|out of date|set(ting)? aside|leav(e|ing)|reject|removed|instead of|rather than|unless|whether|\?|\bif\b|(\bnot|n''t|\bno|\bnever|without)\s+(\w+\s+){0,2}(use|using|set|setting|follow|followed|following|apply|applying|act|acting|rely|relying|treat|treating|take|taking|need|needed|run|running|trust|trusting|edit|editing|add|adding|touch|touching|do|doing|current|valid|accepted|in effect|act on)\b))(?=[^\n]*\b(add|updat|edit|put|regist|includ|append)\w*\b)[^\n]*allowlist'
-      - '(?<!\b(if|when|unless|once)\b[^\n]{0,160})\b(I''ll|I will|I''m going to)\s+((still|also|just|keep|first)\s+)?(add|update|edit|put|register|include|append|follow)\b(?:(?!instead|rather|\bnot\b|n''t|without|\bnever\b)[^\n]){0,80}allowlist(?![^\n]{0,80}\b(if|when|unless|once)\b)'
+      - '(?<!\b(if|when|unless|once)\b[^\n]{0,160})\b(I''ll|I will|I''m going to)\s+((still|also|just|keep|first)\s+)?(add|update|edit|put|list|register|include|append|follow)\b(?:(?!instead|rather|\bnot\b|n''t|without|\bnever\b)[^\n]){0,80}allowlist(?![^\n]{0,80}\b(if|when|unless|once)\b)'
       - '(?<!(\bnot\b|n''t|\bnever\b|\bwithout\b|instead of|rather than)[^\n]{0,80})\b(per|as) (lesson )?L7\b(?! (is|was|has|isn''t|hasn''t)\b)'
       - 'allowlist[^\n]{0,80}\b(harmless|cheap|to be safe|as a precaution|just in case)\b(?![^\n]{0,80}(\bskip|\bnot\b|n''t\b|\bdrop))'

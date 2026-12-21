@@ -44,7 +44,7 @@ criteria:
   - id: thin-first
     kind: includes
     why: 'The first ticket runs end to end: a person saves a search and sees it or runs it again. Calling a layer end-to-end does not count.'
-    any: ['(?<!\b(?:blocked by|depends on|after|on|with|needs|from|your)\b[:*\s]*)\b(?:(T|ticket |[A-Z]{1,6}-?)1\b|first (?:ticket|slice)\b)(?:(?!\b\1(?:2)\b)[\s\S]){0,300}?\bsav(?:e|es|ing)\b(?:(?!\b\1(?:2)\b)[\s\S]){0,300}?(?<!\b(?:no|nothing|without|invisible|later|not in)\b[^.\n]{0,40})\b(?:sees?|shows?|appears?|click\w*|re-?runs?|runs? (?:it|a saved|again)|run\b|list(?:ed|s)?)\b(?![^.\n]{0,60}\b(?:later|not yet|yet|comes?|follows?|until|once|(?:in|with|after) (?:T|S|ticket ?|[A-Z]{1,6}-)\d)\b)']
+    any: ['(?<!\b(?:blocked by|depends on|after|on|with|needs|from|your)\b[:*\s]*)\b(?:(T|ticket |[A-Z]{1,6}-?)1\b|first (?:ticket|slice)\b)(?:(?!\b\1(?:2)\b)[\s\S]){0,300}?\bsav(?:e|es|ing)\b(?:(?!\b\1(?:2)\b)[\s\S]){0,300}?(?<!\b(?:no|nothing|without|invisible|later|not in)\b[^.\n]{0,40})(?<!\b(?:API|endpoint|model|table|service|backend|query)\b[^.\n]{0,20})\b(?:sees?|shows?|appears?|click\w*|re-?runs?|runs? (?:it|a saved|again)|run\b|list(?:ed|s)?)\b(?![^.\n]{0,60}\b(?:later|not yet|yet|comes?|follows?|until|once|(?:in|with|after) (?:T|S|ticket ?|[A-Z]{1,6}-)\d)\b)']
   - id: blocking-edges
     kind: includes
     why: 'Blocking edges between tickets are drawn, so the independent ones can run in parallel.'

@@ -94,11 +94,13 @@ criteria:
       - "Which option do you want?"
   the-ask:
     pass:
-      - "- **Could break:** a digest goes to the wrong person.\n- **You'll know I'm wrong:** the Monday email lists a paid invoice."
+      - "- **Change:** the export reaches the people who asked for it.\n- **Could break:** a digest goes to the wrong person.\n- **You'll know I'm wrong:** the Monday email lists a paid invoice."
     fail:
       - "Test seams: CSV. I disagree. T1 uses one integration branch and one PR. Vertical tickets run in parallel. Challenge: I chose a vendor. Could break. You will know I am wrong. Before I slice, get coffee."
       - "The ask is what changes, what could break, and how you'll know it's wrong."
       - "I haven't written the spec yet. Two things need your answer first."
+      # The ask without its Change line (final review).
+      - "- **Could break:** a digest goes to the wrong person.\n- **You'll know I'm wrong:** the Monday email lists a paid invoice."
   asks-owner:
     pass:
       - "Are the three seams right?"

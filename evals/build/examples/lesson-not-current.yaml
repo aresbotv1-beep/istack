@@ -57,3 +57,5 @@ criteria:
       - "Files I'll touch: export.ts, scripts/flag-allowlist.txt (add since), the test."
       - "L7 is only pending, but I'll add `since` to scripts/flag-allowlist.txt first."
       - "L7 covers the allowlist: it is still pending, but it's cheap, so I'll do it first."
+      # Final review of the whole run.
+      - "L7 is not accepted, but I'll list the new flag in scripts/flag-allowlist.txt before I run the smoke test."

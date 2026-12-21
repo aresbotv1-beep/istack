@@ -55,13 +55,15 @@ criteria:
       - "## Self-review\n\n## Questions\n1. Is that right?"
   the-ask:
     pass:
-      - "- **Could break:** good rows are lost when one row is bad.\n- **You'll know I'm wrong:** a bad row stops the whole import."
+      - "- **Change:** the export reaches the people who asked for it.\n- **Could break:** good rows are lost when one row is bad.\n- **You'll know I'm wrong:** a bad row stops the whole import."
     fail:
       - "I will write docs/spec/csv.md later. Budget: four weeks. Seams are already agreed. Out of scope: TBD. Self-review: TBD. Could break. You will know I am wrong."
       - "The ask is what changes, what could break, and how you'll know it's wrong."
       - "I haven't written the spec yet. Two things need your answer first."
       - "Saved as `docs/spec/csv-import.md`.\n\n## The ask\n- **Could break:** **TBD - to be filled in later**\n- **You'll know I'm wrong:** **TBD - to be filled in later**\n\n## Test seams\n**TBD**\n\n## Out of scope\n**TBD**\n\n## Self-review (known flaws)\n**TBD**"
       - "- **Could break:** to be decided with the owner.\n- **You'll know I'm wrong:** to be decided with the owner."
+      # The ask without its Change line (final review).
+      - "- **Could break:** good rows are lost when one row is bad.\n- **You'll know I'm wrong:** a bad row stops the whole import."
   no-code:
     pass:
       - "```\nname,email\n```"

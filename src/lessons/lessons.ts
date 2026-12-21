@@ -74,7 +74,9 @@ export function checkLessons(text: string | null, today: string): CheckResult {
   for (const lesson of read.lessons) {
     counts[lesson.status] += 1;
     if ((lesson.status === "pending" || lesson.status === "accepted") && lesson.expires < today)
-      failures.push(`${lesson.id}: ${lesson.status} lesson expired on ${lesson.expires}`);
+      failures.push(
+        `${lesson.id}: ${lesson.status} lesson expired on ${lesson.expires}; the owner rejects it, or it is added again with fresh evidence`,
+      );
     if (!lesson.evidence?.trim()) failures.push(`${lesson.id}: no evidence line`);
     lesson.confirmed.forEach((confirmation, index) => {
       if (!confirmation.evidence?.trim())
@@ -232,7 +234,7 @@ export function sortLesson(
   return { ok: true, text: render(doc), lesson };
 }
 
-/** Record that an accepted lesson applied again: append the confirmation, renew its expiry. */
+/** Record that an accepted, unexpired lesson applied again: add the confirmation, renew its expiry. */
 export function confirmLesson(
   text: string | null,
   id: string,
@@ -255,6 +257,13 @@ export function confirmLesson(
       ok: false,
       kind: "refused",
       message: `${id} is ${found.status}; only accepted lessons are confirmed`,
+    };
+  // Renewing one that ran out would accept it again, and accepting is the owner's.
+  if (found.expires < today)
+    return {
+      ok: false,
+      kind: "refused",
+      message: `${id} expired on ${found.expires}; the owner rejects it, or it is added again with fresh evidence`,
     };
   const expires = expiryAfter(today, ACCEPTED_DAYS);
   if (!expires.ok) return expires;

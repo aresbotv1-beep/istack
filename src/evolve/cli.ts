@@ -215,7 +215,7 @@ async function evolve(run: {
 
   // 1. The free refusals: no agent has been called yet.
   let all: ScenarioSet;
-  let degraded: { id: string; skill: SkillText };
+  let degraded: Degraded;
   const tests = mkdtempSync(join(tmpdir(), "istack-evolve-tests-"));
   try {
     from.copy([join("evals", name), join("evals", "degraded")], tests);
@@ -251,7 +251,18 @@ async function evolve(run: {
       `rejected log: showing ${Math.min(SHOWN_EDITS, earlier.entries.length)} of ${earlier.entries.length} earlier edits (the newest, at most ${SHOWN_EDITS}, each cut at ${SHOWN_CHARS} characters)`,
     );
 
-  const spend = new Meter(run.runner(), run.budget, (reason) =>
+  const agent = run.runner();
+  if (agent.reportsCost === false) {
+    // Keep: the base, the degraded skill and the composed version twice. Held back: base, version.
+    const n = (s: Split) => sets[s].scenarios.length;
+    const evals = runs * (4 * n("keep") + 2 * n("holdout")) + 4 * n("pick");
+    const usd = evals * agent.costUsdPerCall;
+    const price = `${agent.id} reports no prices, so a win is charged ${evals} eval calls at $${agent.costUsdPerCall.toFixed(2)} ($${usd.toFixed(2)}), plus three larger sessions`;
+    if (usd > run.budget)
+      return refuse({ change: name, reason: `${price}; give it a higher --budget` });
+    io.out(`${price}; the budget is $${run.budget.toFixed(2)}`);
+  }
+  const spend = new Meter(agent, run.budget, (reason) =>
     io.out(`an agent call failed (${oneLine(reason)}), trying once more`),
   );
   meter = spend;
@@ -438,6 +449,13 @@ async function evolve(run: {
     io.out("the commit holds exactly what was measured, so this repo's commit hooks did not run");
     io.out(`review it: git diff ${branch}~ ${branch}`);
     io.out(`after merging it, run \`istack evals baseline --skill ${name}\``);
+    try {
+      applyDegrade((pool.composed as NonNullable<typeof pool.composed>).skill, degraded.spec);
+    } catch (error) {
+      io.out(
+        `${degraded.file} no longer applies to it (${(error as Error).message}): fix that file too, or the next run is refused`,
+      );
+    }
     return end(0, `kept on branch ${branch} (median ${won.baselineMedian} -> ${to})${unlogged}`);
   }
   if (stop) return stopped(stop);
@@ -446,8 +464,15 @@ async function evolve(run: {
   return end(1, `nothing kept: ${result.rows.at(-1)?.reason}`);
 }
 
+interface Degraded {
+  id: string;
+  skill: SkillText;
+  file: string;
+  spec: ReturnType<typeof loadDegrade>;
+}
+
 /** The skill made worse by its spec in evals/degraded. Throws when it has none that works. */
-function degradedSkill(cwd: string, skill: SkillText): { id: string; skill: SkillText } {
+function degradedSkill(cwd: string, skill: SkillText): Degraded {
   const dir = join(cwd, "evals", "degraded");
   const files = existsSync(dir)
     ? readdirSync(dir)
@@ -472,7 +497,12 @@ function degradedSkill(cwd: string, skill: SkillText): { id: string; skill: Skil
     }
     if (worse.hash === skill.hash)
       throw new Error(`evals/degraded/${file} changes nothing in ${skill.name}`);
-    return { id: file.replace(/\.json$/, ""), skill: worse };
+    return {
+      id: file.replace(/\.json$/, ""),
+      skill: worse,
+      file: `evals/degraded/${file}`,
+      spec,
+    };
   }
   throw new Error(
     [`no degrade spec for ${skill.name} in evals/degraded`, ...unreadable].join("; "),

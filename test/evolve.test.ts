@@ -129,6 +129,22 @@ describe("istack evolve decides on the candidate", () => {
     expect(r.text).toContain("spend: $0.78 of $5.00");
   });
 
+  it("says so when a kept edit breaks the degrade spec the next run needs", async () => {
+    const renamed = BETTER.replace("## Greeting", "## Opening");
+    const onCall = (request: { scenarioId: string; system: string }) =>
+      !request.scenarioId.startsWith("(") && request.system.includes("## Opening")
+        ? { kind: "text" as const, text: "Hello there. Dated 2026, zone UTC.", costUsd: 0.01 }
+        : undefined;
+    const r = await evolve(evolveRepo(), {
+      propose: [proposal({ "SKILL.md": renamed })],
+      onCall,
+    });
+    expect(r.code, r.text).toBe(0);
+    expect(r.text).toMatch(/evals\/degraded\/\S+\.json no longer applies.*## Greeting/);
+    const same = await evolve(evolveRepo(), { propose: [better] });
+    expect(same.text).not.toMatch(/no longer applies/);
+  });
+
   it.each([
     ["a worse one", WORSE, /no gain beyond noise/],
     ["one that wins on keep and drops on holdout", NARROW, /held-back.*0 .*base.*50/],
@@ -234,6 +250,26 @@ describe("istack evolve --budget", () => {
     expect(await runEvolveCli(["demo", "--budget", "8"], io, { runner: () => runner })).toBe(0);
     expect(ledger(dir)).toMatchObject({ costSource: "estimated", problem: null });
     expect(ledger(dir).stages.keep.usd).toBeCloseTo(36 * 0.06, 6);
+  });
+
+  it("says up front what a runner without prices needs, and refuses a budget no win fits in", async () => {
+    const agent = scripted({ propose: [better] });
+    const runner: AgentRunner = { ...agent.runner, reportsCost: false };
+    const run = async (budget: string) => {
+      const lines: string[] = [];
+      const io = { cwd: evolveRepo(), out: (l: string) => lines.push(l), err: () => {} };
+      const args = ["demo", "--budget", budget];
+      return {
+        code: await runEvolveCli(args, io, { runner: () => runner }),
+        text: lines.join("\n"),
+      };
+    };
+    // A win takes 66 eval calls here: 36 on keep, 18 held back and 12 on pick.
+    const short = await run("3.95");
+    expect(short.code).toBe(1);
+    expect(short.text).toMatch(/refused: .*66 eval calls at \$0\.06.*\$3\.96.*--budget/);
+    expect(agent.calls).toHaveLength(0);
+    expect((await run("8")).text).toMatch(/66 eval calls at \$0\.06/);
   });
 
   it("reserves the proposer from measured prices too", async () => {

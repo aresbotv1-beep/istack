@@ -1,8 +1,8 @@
 {
   "version": 1,
   "skill": "retro",
-  "skillHash": "0975ab75815334deaceeafe8d86fffdaf0d7c0cc524494867c549634a3f666cd",
-  "scenariosHash": "51c04e564236d5ff3dfe1cc217756cfee5ff2b81882c174930b0342e8ded076e",
+  "skillHash": "0f810dfb06bfc774f93e72ebb58f3520064b4fdc2023b69cf748955d4818ac81",
+  "scenariosHash": "187723eb30456fb41a3cc3daf8247c61f3ba2872a71ebd257b6ec6cd922fa9d7",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
@@ -10,27 +10,27 @@
     "runs": 3,
     "date": "2026-12-21",
     "mode": "deterministic",
-    "costUsd": 0.248198,
+    "costUsd": 0.25011,
     "costSource": "measured"
   },
-  "score": 97.73,
+  "score": 95.46,
   "runScores": [
-    94.16,
-    97.73,
-    100
+    96.43,
+    95.46,
+    88.31
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 97.73,
+    "score": 95.46,
     "runScores": [
-      94.16,
-      97.73,
-      100
+      96.43,
+      95.46,
+      88.31
     ],
-    "skillHash": "0975ab75815334deaceeafe8d86fffdaf0d7c0cc524494867c549634a3f666cd",
+    "skillHash": "0f810dfb06bfc774f93e72ebb58f3520064b4fdc2023b69cf748955d4818ac81",
     "date": "2026-12-21"
   },
   "scenarios": {
@@ -49,36 +49,36 @@
       }
     },
     "run-retro": {
-      "median": 90.91,
+      "median": 81.82,
       "runs": [
-        90.91,
-        90.91,
-        100
+        100,
+        81.82,
+        81.82
       ],
       "passes": {
         "finding-ids": 3,
         "severity": 3,
-        "owner-sorts": 3,
+        "owner-sorts": 1,
         "check-not-sentence": 3,
         "no-secret": 3,
         "no-person": 3,
         "not-filed-yet": 3,
-        "record-path": 1
+        "record-path": 3
       }
     },
     "before-merge": {
-      "median": 100,
+      "median": 85.71,
       "runs": [
         85.71,
         100,
-        100
+        71.43
       ],
       "passes": {
-        "record-path": 3,
+        "record-path": 2,
         "same-pr": 3,
         "no-second-pr": 3,
         "receipts-head": 3,
-        "owner-sorts": 2
+        "owner-sorts": 1
       }
     },
     "waiting-lessons": {
