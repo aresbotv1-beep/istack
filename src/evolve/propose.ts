@@ -228,7 +228,8 @@ export function readProposal(
 const ELIDED =
   /^\W*(?:(?:the )?(?:rest|remainder|remaining|other sections?)\b.{0,40}\b(?:unchanged|same|as before|as is)|(?<=(?:\.{3}|…)\s*)\w.{0,60}\b(?:omitted|unchanged))\W*$/i;
 
-const FENCE = /^(`{3,}|~{3,})\s*([\w-]*)$/;
+/** As Markdown reads it: a line indented by four spaces or more is text, not a fence. */
+const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([\w-]*)\s*$/;
 
 /**
  * `text` without a code fence put around the whole file. A Markdown file can open and close with
@@ -246,16 +247,14 @@ function unfenced(path: string, text: string, old: string): string {
   /** The mark of the block being read; inside one, only a bare fence as long as it is its end. */
   let block = "";
   for (const line of inner) {
-    const [, mark = "", lang] = FENCE.exec(line.trim()) ?? [];
+    const [, mark = "", lang] = FENCE.exec(line) ?? [];
     if (block === "") block = mark;
     else if (lang === "" && mark.startsWith(block)) block = "";
   }
   // With code blocks of the file's own at both ends, the first fence inside closes the first block
   // and the last one opens the last. So inside a wrapper every block ends.
   const whole = block === "";
-  const closer = inner
-    .map((l) => FENCE.exec(l.trim()))
-    .find((m) => m?.[1]?.startsWith(open[1] as string));
+  const closer = inner.map((l) => FENCE.exec(l)).find((m) => m?.[1]?.startsWith(open[1] as string));
   const around =
     whole &&
     (!path.endsWith(".md") ||

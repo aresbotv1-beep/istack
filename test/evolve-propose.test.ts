@@ -63,6 +63,13 @@ describe("reading a proposal", () => {
       }),
     ],
     [
+      "with an indented fence inside that is only text",
+      proposal({
+        "SKILL.md": BETTER,
+        "notes.md": fence("# Title\n\nStart the block with:\n\n    ```receipts\n", "markdown"),
+      }),
+    ],
+    [
       "closed by a longer one",
       proposal({ "SKILL.md": `${fence(BETTER, "markdown").trimEnd()}\`\n` }),
     ],
