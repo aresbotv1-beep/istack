@@ -111,6 +111,8 @@ it, or a wrong one pass?
 - Keep through climb's `runClimb` on the keep split, confirm run on; then the held-back check: no loss past the noise against the base (C1, P2).
 - `decision.tsv`; one commit per kept win, `evolve: keep <skill> (median a -> b)`; `--budget` stops
   cleanly with no half-applied edit.
+- Amended after the HL-2 attack reviews: the commit goes on its own new branch and the checkout is
+  never touched, so a run can't clash with other work there or commit to the default branch.
 
 ## Out of scope
 - The two scoped proposers, the composer, the rejected-edit log and the spend ledger (HL-3).
@@ -171,10 +173,13 @@ Codex gpt-6.2-sol. It checks in particular that no proposer input can contain a 
 - A rejected-edit log `.artifacts/evolve/<skill>/rejected.jsonl` (diff, reason, notes) that the next
   run's proposers read.
 - A spend ledger: R = 4 rollouts and P = 3 sessions at k=1, asserted (a mismatch fails the run).
-  Spend is printed per stage.
+  Spend is printed per stage. The rollouts are the pick runs of the base, both candidates and the
+  composed version.
 - `skills/climb/SKILL.md` gains a short `evolve` section: when to use it, the refusals, and that the
   owner reviews the diff.
-- The real run: `istack evolve plan --budget 5` on a scratch branch. Its `decision.tsv`, ledger and
+- Added from the HL-2 review: a failed agent call is retried once, so one outage doesn't lose a
+  paid run.
+- The real run: `istack evolve plan --budget 5`; a win lands on its own branch. Its `decision.tsv`, ledger and
   rejected log go in the PR as receipts. A kept edit is not merged here.
 
 ## Out of scope

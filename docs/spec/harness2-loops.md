@@ -57,11 +57,13 @@ compose = one composer sees base + both candidates (text, diff, pick transcripts
 keep    = climb's runClimb on the keep split (median of N runs, noise rule, confirm run)
           then holdout: no loss past the noise against the base (C1)
 record  = decision.tsv · ledger R=4 rollouts, P=3 sessions (k=1), asserted · rejected.jsonl for the next run
-          one commit per kept win: "evolve: keep <skill> (median a -> b)"
+          one commit per kept win: "evolve: keep <skill> (median a -> b)", on its own new branch
+          evolve-<skill>-<starting commit>; the checkout is never touched (amended in HL-2)
 ```
 
 The score keeps; AI judgment only proposes and composes (A4). Harness²'s LLM selection step is not
-built. `--budget` (dollars) is a hard stop; `--runner claude|codex` picks the agent.
+built. The four rollouts are on pick: the base, each candidate and the composed version; keep and
+holdout runs are the climb's measurements and are counted apart. `--budget` (dollars) is a hard stop; `--runner claude|codex` picks the agent.
 
 ### Loop B — lessons
 
@@ -124,6 +126,13 @@ five skills: about $1. Actual so far: HL-1 spent about $7 making `plan`'s tests 
 None. **C1 decided (P2):** a kept result must win past the noise on the keep set and must not
 lose past the noise on the held-back set. The launch post line now reads "and doesn't get worse
 on test scenarios it never saw".
+
+## Open disputes (for the owner at gate 2)
+
+- **H1, HL-2 review.** The proposer gets each failed criterion's id and `why`, as the ticket says.
+  Codex: a carelessly written `why` could quote a pattern or a hidden line, so evolve should check
+  for that. Builder: a `why` is written to be read, and matching patterns against it would refuse
+  ordinary words ("recommend"). A test checks the real `plan` tests instead.
 
 ## Self-review: known flaws
 
