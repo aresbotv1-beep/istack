@@ -1,0 +1,88 @@
+/**
+ * The pictures a PR body opens with. In body.json a visual claim names its PNG with `file`; the
+ * body shows it as `![C1 before: …](./before.png)`, which `gh --attach` swaps for the uploaded URL.
+ */
+import { isPictureOf, pictureAlt, type Side, shownImages } from "../receipts/pictures.js";
+import type { FieldError } from "../result.js";
+
+export interface AttachedPicture {
+  path: string;
+  sha256: string;
+  /** Where the picture was named, for error messages (e.g. receipts.claims.0.before). */
+  field: string;
+}
+
+export interface PreparedPictures {
+  /** Markdown for every claim whose pictures the author's evidence does not already show. */
+  markdown: string;
+  attach: AttachedPicture[];
+  errors: FieldError[];
+}
+
+type Fields = Record<string, unknown>;
+const isRecord = (v: unknown): v is Fields =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+export function preparePictures(claims: unknown[], evidence: string): PreparedPictures {
+  const shown = shownImages(evidence);
+  const attach: AttachedPicture[] = [];
+  const errors: FieldError[] = [];
+  const tables: string[] = [];
+
+  for (const [index, claim] of claims.entries()) {
+    if (!isRecord(claim) || claim.kind !== "visual") continue;
+    const id = String(claim.id ?? "");
+    const statement = String(claim.statement ?? "")
+      .replace(/[[\]`|<>\\\s]+/g, " ")
+      .trim();
+    const pictures: Partial<Record<Side, string>> = {};
+    let alreadyShown = true;
+    for (const side of ["before", "after"] as const) {
+      const image = claim[side];
+      if (!isRecord(image)) continue;
+      const field = `receipts.claims.${index}.${side}`;
+      const src = pictureSource(image.file, image.url);
+      if (!src.ok) {
+        errors.push({ path: field, message: src.reason });
+        continue;
+      }
+      if (src.path) attach.push({ path: src.path, sha256: String(image.sha256 ?? ""), field });
+      pictures[side] = `![${pictureAlt(id, side)}: ${statement}](${src.src})`;
+      alreadyShown &&= shown.some((i) => i.src === src.src && isPictureOf(i, id, side, src.url));
+    }
+    if (pictures.after && !alreadyShown) {
+      const before = pictures.before ?? "New screen";
+      tables.push(
+        `**${statement}**\n\n| Before | After |\n|---|---|\n| ${before} | ${pictures.after} |`,
+      );
+    }
+  }
+  return { markdown: tables.join("\n\n"), attach, errors };
+}
+
+type Source =
+  | { ok: true; src: string; path?: string; url?: string }
+  | { ok: false; reason: string };
+
+function pictureSource(file: unknown, url: unknown): Source {
+  if (file === undefined && typeof url === "string") return { ok: true, src: url, url };
+  if (typeof file !== "string" || url !== undefined) {
+    return {
+      ok: false,
+      reason:
+        'name the picture once: "file" for a PNG to upload, or "url" when it is already on GitHub',
+    };
+  }
+  // The path becomes a Markdown target and a shell argument, so keep it plain and relative.
+  if (
+    !/^[\w.-]+(\/[\w.-]+)*$/.test(file.replace(/^\.\//, "")) ||
+    file.replace(/^\.\//, "").startsWith("-")
+  ) {
+    return {
+      ok: false,
+      reason: `"${file}" must be a relative path of letters, digits, ".", "_" and "-"`,
+    };
+  }
+  const path = `./${file.replace(/^\.\//, "")}`;
+  return { ok: true, src: path, path };
+}

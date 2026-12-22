@@ -72,8 +72,9 @@ It prints `<sha256>  <path>`. The capture pins the viewport and pixel ratio, sto
 and transitions, hides the caret, asks for reduced motion, freezes `Date.now()`, fixes locale and
 timezone, and waits for network idle and web fonts. Use `--mask` for regions that change on every
 load for reasons unrelated to the change (avatars, random ids, ads). If before and after hash the
-same, the picture shows no change: find out why before claiming one. Upload each PNG where the
-PR can render it and keep the URL next to its hash.
+same, the picture shows no change: find out why before claiming one. Keep each PNG and
+its hash: `ship` shows both in the PR body and uploads them. The receipts check fails a pair a
+reader cannot see there.
 
 ## 3. Never capture secrets
 
@@ -123,15 +124,16 @@ Collect the claims into a JSON file:
       "green": { "sha": "<sha>", "exitCode": 0 } },
     { "id": "c2", "kind": "visual", "statement": "save button visible on small screens",
       "surface": "http://localhost:3000/settings",
-      "before": { "sha256": "<hash>", "url": "<uploaded url>" },
-      "after": { "sha256": "<hash>", "url": "<uploaded url>" } }
+      "before": { "sha256": "<hash>", "file": "before.png" },
+      "after": { "sha256": "<hash>", "file": "after.png" } }
   ]
 }
 ```
 
 Claim kinds: `red-green` (behavior), `visual` (pictures; `before` may be `"absent"`), `output`
 (a command's output before and after, for changes with no screen). A change with nothing visible
-says why in `noVisibleChange`.
+says why in `noVisibleChange`. `file` is the local PNG: `ship` puts it in the PR body and uploads
+it. A picture already on GitHub uses `url` instead.
 
 ```sh
 istack prove receipts --from claims.json

@@ -6,6 +6,8 @@ import {
   RECEIPT_BODY_STEP_PREFIX,
   VERIFIER_OPT_OUT_STEP,
 } from "../ci-checks.js";
+import { extractReceipts } from "../receipts/extract.js";
+import { unshownPictures } from "../receipts/pictures.js";
 import type { CheckState, Conversation, NamedCheck, PrSnapshot, RequiredCheck } from "./decide.js";
 
 export type Exec = (
@@ -599,6 +601,8 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
     pr.reviews,
     ...pr.reviewThreads.nodes.map((t) => t.comments),
   ];
+  const receipts = extractReceipts(pr.body ?? "");
+  const unshown = receipts.ok ? unshownPictures(receipts.receipts, pr.body ?? "") : [];
   return {
     number: pr.number,
     url: pr.url,
@@ -622,6 +626,7 @@ export function snapshotFromGraphql(json: unknown): PrSnapshot {
     mergeQueue: pr.mergeQueueEntry ? "queued" : "none",
     truncated: pages.some((p) => p.pageInfo?.hasNextPage === true),
     ...(waitingOn.length > 0 ? { waitingOn } : {}),
+    ...(unshown.length > 0 ? { unshownPictures: unshown } : {}),
   };
 }
 

@@ -137,7 +137,8 @@ describe("a before picture is the red receipt for a visible change", () => {
     const text = body("honest-visual.md");
     const json = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
     json.claims = json.claims.filter((c: { kind: string }) => c.kind === "visual");
-    const visualOnly = `## Evidence\n\n\`\`\`receipts\n${JSON.stringify(json, null, 2)}\n\`\`\`\n`;
+    const pictures = text.slice(0, text.indexOf("```receipts"));
+    const visualOnly = `${pictures}\`\`\`receipts\n${JSON.stringify(json, null, 2)}\n\`\`\`\n`;
     const result = checkReceipts({
       body: visualOnly,
       headSha: HEAD,

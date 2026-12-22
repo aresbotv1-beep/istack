@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   accessSync,
@@ -19,7 +20,12 @@ import { discoverJudges, execJudge } from "../council/judges.js";
 import { renderCouncilScores } from "../council/markdown.js";
 import { type Judge, runCouncil } from "../council/run.js";
 import { type CouncilLog, councilLogSchema } from "../council/schema.js";
-import { matchVisibleFiles } from "../receipts/check.js";
+import {
+  matchVisibleFiles,
+  visibleChangeFromConfig,
+  visibleChangeVerdict,
+} from "../receipts/check.js";
+import type { Receipts } from "../receipts/schema.js";
 import { toFieldErrors } from "../result.js";
 import { runReview } from "../review/ledger.js";
 import { renderOpenDisputes, renderReviewerVerdicts } from "../review/markdown.js";
@@ -28,6 +34,7 @@ import { reviewInputSchema } from "../review/schema.js";
 import { decide } from "../watch/decide.js";
 import { type Exec, ghSnapshot } from "../watch/gh.js";
 import { PR_BODY_VISIBLE_TARGET, renderPrBody } from "./body.js";
+import type { AttachedPicture } from "./pictures.js";
 
 export interface ShipDeps {
   /** Runs gh for `ship watch`. Defaults to the real gh on PATH. */
@@ -41,7 +48,7 @@ export interface ShipDeps {
 const USAGE = [
   "usage: istack ship reviewer --builder <provider> [--delegate-task <p1,p2>]",
   "       istack ship review --from <review.json> [--format md|json]",
-  "       istack ship body --from <body.json>",
+  "       istack ship body --from <body.json> [--base <ref>]",
   "       istack ship watch --repo <owner/name> --pr <number>",
   "       istack ship council --after <png> --control <png> [--before <png>] --head <sha>",
   "                               --changed <files.txt> --log <council.json>",
@@ -308,13 +315,72 @@ function body(flags: Map<string, string>, io: CliIo): number {
     for (const e of result.errors) io.err(`  ${e.path || "(input)"}: ${e.message}`);
     return 1;
   }
+  const problems = [
+    ...wrongPictures(result.attach, io.cwd),
+    ...unprovenVisibleChange(result.receipts, flags.get("base"), io.cwd),
+  ];
+  if (problems.length > 0) {
+    io.err("refusing to render the PR body:");
+    for (const problem of problems) io.err(`  ${problem}`);
+    return 1;
+  }
   io.out(result.body);
+  if (result.attach.length > 0) {
+    const paths = [...new Set(result.attach.map((p) => p.path))];
+    io.err(`upload the pictures with the PR: ${paths.map((p) => `--attach ${p}`).join(" ")}`);
+  }
   if (result.visibleChars > PR_BODY_VISIBLE_TARGET) {
     io.err(
       `warning: the visible body is ${result.visibleChars.toLocaleString("en-US")} characters; aim for ${PR_BODY_VISIBLE_TARGET.toLocaleString("en-US")} or fewer (put detail in the folded blocks or a linked file)`,
     );
   }
   return 0;
+}
+
+/** Pictures that are missing, or are not the file the receipt hashed. */
+function wrongPictures(attach: AttachedPicture[], cwd: string): string[] {
+  return attach.flatMap(({ path, sha256, field }) => {
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(resolve(cwd, path));
+    } catch {
+      return [`${field}: no picture at ${path}`];
+    }
+    const actual = createHash("sha256").update(bytes).digest("hex");
+    return actual === sha256 ? [] : [`${field}: ${path} hashes to ${actual}, not ${sha256}`];
+  });
+}
+
+/**
+ * The receipts check's visible-change rule, before the PR exists: compares receipts.head with the
+ * base branch, using the base's istack.yaml. Outside a git repository there is nothing to compare.
+ */
+function unprovenVisibleChange(
+  receipts: Receipts,
+  baseFlag: string | undefined,
+  cwd: string,
+): string[] {
+  const git = (...args: string[]) =>
+    spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  if (git("rev-parse", "--is-inside-work-tree").status !== 0) {
+    return baseFlag === undefined ? [] : ["--base: not inside a git repository"];
+  }
+  const commit = (ref: string) => {
+    const found = git("rev-parse", "--verify", "--quiet", "--end-of-options", `${ref}^{commit}`);
+    return found.status === 0 ? found.stdout.trim() : undefined;
+  };
+  const baseRef = baseFlag ?? "origin/HEAD";
+  const base = commit(baseRef);
+  if (!base) return [`cannot tell what changed: no commit at ${baseRef}; pass --base <ref>`];
+  const head = commit(receipts.head);
+  if (!head) return [`receipts.head: no commit ${receipts.head} in this repository`];
+  const diff = git("diff", "--name-only", "--no-renames", "-z", `${base}...${head}`);
+  if (diff.status !== 0) return [`cannot tell what changed: ${diff.stderr.trim()}`];
+  const config = git("show", `${base}:istack.yaml`);
+  const { visibleChange } = visibleChangeFromConfig(config.status === 0 ? config.stdout : null);
+  const files = matchVisibleFiles(diff.stdout.split("\0").filter(Boolean), visibleChange);
+  const verdict = visibleChangeVerdict(receipts, files);
+  return verdict.ok ? [] : [verdict.reason];
 }
 
 async function watch(flags: Map<string, string>, io: CliIo, deps: ShipDeps): Promise<number> {

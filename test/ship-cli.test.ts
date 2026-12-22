@@ -1,4 +1,6 @@
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -93,6 +95,126 @@ describe("istack ship", () => {
     const result = await run(["body", "--from", "body.json"], dir);
     expect(result.code).toBe(1);
     expect(result.err).toMatch(/mergeDanger\.door/);
+  });
+
+  describe("body: before/after pictures", () => {
+    const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+    const visual = (overrides: Record<string, unknown> = {}) => ({
+      id: "C1",
+      kind: "visual",
+      statement: "Save is blue | and [bold]",
+      surface: "/settings",
+      before: { sha256: sha256("old"), file: "before.png" },
+      after: { sha256: sha256("new"), file: "shots/after.png" },
+      ...overrides,
+    });
+    const withClaims = (claims: unknown[], head = "abc1234", evidence = "It is blue now.") => ({
+      ...body,
+      evidence,
+      receipts: { head, claims },
+    });
+    function pictureDir(input: unknown) {
+      const dir = dirWith({ "body.json": input, "before.png": "old" });
+      mkdirSync(join(dir, "shots"));
+      writeFileSync(join(dir, "shots", "after.png"), "new");
+      return dir;
+    }
+
+    it("puts the pair in Evidence by itself and prints the flags that upload it", async () => {
+      const result = await run(["body", "--from", "body.json"], pictureDir(withClaims([visual()])));
+      expect(result.err).toContain("--attach ./before.png --attach ./shots/after.png");
+      expect(result.code).toBe(0);
+      const evidence = result.out.split("## Evidence")[1]?.split("## Not tested")[0];
+      expect(evidence).toContain(
+        "| ![C1 before: Save is blue and bold](./before.png) | ![C1 after: Save is blue and bold](./shots/after.png) |",
+      );
+      const receipts = extractReceipts(result.out);
+      expect(receipts.ok && receipts.receipts.claims[0]).toMatchObject({
+        before: { sha256: sha256("old") },
+      });
+      expect(result.out).not.toContain('"file"');
+    });
+
+    it("does not repeat a pair the evidence already shows", async () => {
+      const shown = "![C1 before](./before.png) ![C1 after](./shots/after.png)";
+      const dir = pictureDir(withClaims([visual()], undefined, shown));
+      const { out } = await run(["body", "--from", "body.json"], dir);
+      expect(out.match(/!\[C1 after/g)).toHaveLength(1);
+    });
+
+    it("says a brand-new screen has no before", async () => {
+      const dir = pictureDir(withClaims([visual({ before: "absent" })]));
+      const { out } = await run(["body", "--from", "body.json"], dir);
+      expect(out).toContain("| New screen | ![C1 after");
+    });
+
+    it.each([
+      ["a missing file", { after: { sha256: sha256("new"), file: "gone.png" } }, /no picture at/],
+      ["the wrong file", { before: { sha256: sha256("other"), file: "before.png" } }, /hashes to/],
+      ["no file or url", { after: { sha256: sha256("new") } }, /name the picture once/],
+      [
+        "an absolute path",
+        { after: { sha256: sha256("new"), file: "/tmp/a.png" } },
+        /relative path/,
+      ],
+      ["a flag as a path", { after: { sha256: sha256("new"), file: "--x.png" } }, /relative path/],
+      ["shell in a path", { after: { sha256: sha256("new"), file: "a.png; ls" } }, /relative path/],
+    ])("refuses %s and prints no body", async (_name, overrides, reason) => {
+      const dir = pictureDir(withClaims([visual(overrides)]));
+      const result = await run(["body", "--from", "body.json"], dir);
+      expect(result).toMatchObject({ code: 1, out: "" });
+      expect(result.err).toMatch(reason);
+    });
+
+    it("refuses when the evidence leaves a fold open that would hide the pair", async () => {
+      const dir = pictureDir(withClaims([visual()], undefined, "<details><summary>x</summary>"));
+      const result = await run(["body", "--from", "body.json"], dir);
+      expect(result.code).toBe(1);
+      expect(result.err).toMatch(/not shown/);
+    });
+
+    describe("in a repository", { timeout: 20_000 }, () => {
+      function repo(changed: string, claims: unknown[], extra: Record<string, unknown> = {}) {
+        const dir = pictureDir({});
+        const git = (...args: string[]) =>
+          execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t.t", ...args], {
+            cwd: dir,
+            encoding: "utf8",
+          }).trim();
+        git("init", "-q", "-b", "main");
+        writeFileSync(join(dir, "README.md"), "x");
+        git("add", "README.md");
+        git("commit", "-qm", "base");
+        git("checkout", "-qb", "task");
+        writeFileSync(join(dir, changed), "changed");
+        git("add", changed);
+        git("commit", "-qm", "change");
+        const input = withClaims(claims, git("rev-parse", "HEAD"));
+        writeFileSync(
+          join(dir, "body.json"),
+          JSON.stringify({ ...input, receipts: { ...input.receipts, ...extra } }),
+        );
+        return dir;
+      }
+      const render = (dir: string, ...flags: string[]) =>
+        run(["body", "--from", "body.json", ...flags], dir);
+
+      it("refuses a visible change with no pictures, and takes a pair or a reason", async () => {
+        const refused = await render(repo("Save.tsx", []), "--base", "main");
+        expect(refused).toMatchObject({ code: 1, out: "" });
+        expect(refused.err).toMatch(/visible change in Save\.tsx/);
+        expect((await render(repo("Save.tsx", [visual()]), "--base", "main")).code).toBe(0);
+        const reason = { noVisibleChange: "a renamed prop" };
+        expect((await render(repo("Save.tsx", [], reason), "--base", "main")).code).toBe(0);
+        expect((await render(repo("save.ts", []), "--base", "main")).code).toBe(0);
+      });
+
+      it("never skips the comparison quietly", async () => {
+        const noBase = await render(repo("Save.tsx", []));
+        expect(noBase.code).toBe(1);
+        expect(noBase.err).toMatch(/pass --base/);
+      });
+    });
   });
 
   it("reviewer: finds codex on PATH for a non-openai builder, executing nothing", async () => {

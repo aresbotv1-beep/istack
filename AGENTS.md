@@ -62,6 +62,7 @@ A claim without a receipt does not count.
   the red receipt; it does not also need a failing command.
 - **Pictures for visible changes.** Headless before/after pairs from the real running app. Never a
   desktop screen recording. A short headless clip only when the change is about motion or timing.
+  They show in the pull request body itself when it opens: a link, a download or a fold is not shown.
 - **Receipts live in the pull request body** as one fenced `receipts` JSON block (schema in
   `schema/receipts.schema.json`), checked by the `istack/receipts` CI check.
 - **The checker is never the PR's own code.** Pin

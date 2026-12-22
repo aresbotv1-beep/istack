@@ -54,6 +54,15 @@ describe("decide", () => {
     expect(result.reasons.join(" ")).toMatch(reason);
   });
 
+  it("blocks despite green checks while the before/after pictures are not in the body", () => {
+    const result = decide(
+      snapshot({ unshownPictures: ["claim C1: the after picture is not shown"] }),
+    );
+    expect(result.verdict).toBe("blocked");
+    expect(result.actions.join(" ")).toMatch(/pictures in the PR body/);
+    expect(result.reasons.join(" ")).toMatch(/C1/);
+  });
+
   it("waits while GitHub is computing merge state or checks are pending", () => {
     expect(decide(snapshot({ mergeStateStatus: "UNKNOWN" })).verdict).toBe("waiting");
     for (const mergeStateStatus of ["BLOCKED", "UNSTABLE"] as const) {

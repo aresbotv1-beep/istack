@@ -85,6 +85,32 @@ describe("snapshotFromGraphql", () => {
     expect(conversations.find((c) => c.id === "R1")?.answered).toBe(review);
   });
 
+  it("reads the body for visual claims whose pictures were never uploaded", () => {
+    const json = fixture();
+    const pr = json.data.repository.pullRequest;
+    const picture = (c: string) => ({ sha256: c.repeat(64) });
+    const receipts = {
+      version: 1,
+      head: "abc1234",
+      door: { kind: "two-way", blastRadius: "x" },
+      claims: [
+        {
+          id: "C1",
+          kind: "visual",
+          statement: "s",
+          surface: "/",
+          before: picture("b"),
+          after: picture("a"),
+        },
+      ],
+    };
+    const block = `\`\`\`receipts\n${JSON.stringify(receipts)}\n\`\`\``;
+    pr.body = `![C1 before](./before.png) ![C1 after](./after.png)\n\n${block}`;
+    expect(snapshotFromGraphql(json).unshownPictures).toHaveLength(1);
+    pr.body = pr.body.replaceAll("./", "https://github.com/user-attachments/assets/");
+    expect(snapshotFromGraphql(json).unshownPictures).toBeUndefined();
+  });
+
   it("keeps another account's agent header as feedback, including inline", () => {
     const json = fixture();
     const pr = json.data.repository.pullRequest;
