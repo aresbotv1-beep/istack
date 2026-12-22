@@ -59,6 +59,8 @@ export function preparePictures(claims: unknown[], evidence: string): PreparedPi
           field,
         });
       pictures[side] = `![${pictureAlt(id, side)}: ${statement}](${src.src})`;
+      // gh --attach rewrites Markdown images only, so a local <img> would never be uploaded.
+      if (src.path && !evidence.includes(`](${src.src})`)) alreadyShown = false;
       alreadyShown &&= shown.some((i) => i.src === src.src && isPictureOf(i, id, side, src.url));
     }
     if (pictures.after && !alreadyShown) {
@@ -97,6 +99,8 @@ function pictureSource(file: unknown, url: unknown): Source {
       reason: `"${file}" must be a relative path of letters, digits, ".", "_" and "-"`,
     };
   }
+  if (!/\.(png|jpe?g|gif|webp)$/i.test(file))
+    return { ok: false, reason: `"${file}" is not a picture` };
   const path = `./${file.replace(/^\.\//, "")}`;
   return { ok: true, src: path, path };
 }

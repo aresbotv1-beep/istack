@@ -62,6 +62,10 @@ describe("receipts: the pictures have to be on the PR", () => {
       "folded open tag with attributes",
       `<details class="x">\n<details>\n</details>\n${PAIR}\n</details>`,
     ],
+    [
+      "folded, with 'open' only in a tooltip",
+      `<details title="Click to open pictures"><summary>x</summary>\n\n${PAIR}\n\n</details>`,
+    ],
     ["inside a code block", `~~~md\n${PAIR}\n~~~`],
     ["inside a comment", `<!--\n${PAIR}\n-->`],
     ["indented as code", PAIR.replaceAll(/^/gm, "    ")],
@@ -83,6 +87,12 @@ describe("receipts: the pictures have to be on the PR", () => {
     expect(half.reasons.join("\n")).toMatch(/C1.*after picture is not shown/);
   });
 
+  it("never lets one pair stand in for two claims", () => {
+    const claims = [visual({ id: "save[mobile]" }), visual({ id: "save mobile" })];
+    const result = check(PAIR.replaceAll("C1", "save mobile"), claims);
+    expect(result.reasons.join("\n")).toMatch(/name of their own/);
+  });
+
   it("fails when one uploaded picture stands in for both sides", () => {
     const same = check(`![C1 before](${ASSETS}/x)\n![C1 after](${ASSETS}/x)`);
     expect(same.conclusion).toBe("fail");
@@ -99,6 +109,10 @@ describe("receipts: the pictures have to be on the PR", () => {
     ["after an inline mention of a comment marker", `Fix parsing of \`<!--\`.\n\n${PAIR}`],
     ["after an inline mention of a fold", `Fix \`<details>\` in bodies.\n\n${PAIR}`],
     ["in a fold that starts open", `<details open><summary>x</summary>\n\n${PAIR}\n\n</details>`],
+    [
+      "on a closed fold's summary line",
+      `<details><summary><img alt="C1 before" src="${ASSETS}/b1"><img alt="C1 after" src="${ASSETS}/a1"></summary>\n\nlogs\n\n</details>`,
+    ],
     [
       "reference-style",
       `![C1 before][b] ![C1 after][a]\n\n[b]: ${ASSETS}/b1\n[a]: ${ASSETS}/a1 "after"`,
@@ -121,6 +135,7 @@ describe("receipts: the pictures have to be on the PR", () => {
     ["backticks", `x${"`".repeat(65_000)}`],
     ["open images", "![".repeat(32_000)],
     ["open tags", "<img ".repeat(13_000)],
+    ["one endless tag", `<div>\n<a${"x".repeat(65_000)}`],
     ["open folds", "<details>".repeat(7_000)],
   ])("stays fast on a body full of %s", (_name, body) => {
     const start = performance.now();

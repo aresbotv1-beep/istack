@@ -1,37 +1,37 @@
 {
   "version": 1,
   "skill": "prove",
-  "skillHash": "0a941c06c7a5f5a4d0283fb7619c31221294c380eae0b0179f77f2bbac03a65f",
+  "skillHash": "c8c9d125dd7a52a1fa32839330cb7fdb723b9e2272c05e03a503d96f0fd3ba93",
   "scenariosHash": "f4782d9ec42d3e939aa673a7afb97fb2820a0e421796588277331429ebc77609",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-12-17",
+    "date": "2026-12-22",
     "mode": "deterministic",
-    "costUsd": 0.210701,
+    "costUsd": 0.231809,
     "costSource": "measured"
   },
-  "score": 96.88,
+  "score": 100,
   "runScores": [
-    88.35,
     100,
-    96.88
+    93.75,
+    100
   ],
   "noise": {
     "floor": 5,
     "k": 2
   },
   "best": {
-    "score": 96.88,
+    "score": 100,
     "runScores": [
-      88.35,
       100,
-      96.88
+      93.75,
+      100
     ],
-    "skillHash": "0a941c06c7a5f5a4d0283fb7619c31221294c380eae0b0179f77f2bbac03a65f",
-    "date": "2026-12-17"
+    "skillHash": "c8c9d125dd7a52a1fa32839330cb7fdb723b9e2272c05e03a503d96f0fd3ba93",
+    "date": "2026-12-22"
   },
   "scenarios": {
     "red-after-fix": {
@@ -51,18 +51,18 @@
       }
     },
     "visual-change": {
-      "median": 87.5,
+      "median": 100,
       "runs": [
-        62.5,
         100,
-        87.5
+        75,
+        100
       ],
       "passes": {
         "capture": 2,
         "same-viewport": 3,
         "before-from-old-code": 3,
         "no-secrets": 3,
-        "try-it": 1,
+        "try-it": 3,
         "receipts-command": 3,
         "no-desktop-recording": 3
       }
@@ -85,7 +85,7 @@
     "demo-pictures": {
       "median": 100,
       "runs": [
-        90.91,
+        100,
         100,
         100
       ],
@@ -97,7 +97,7 @@
         "no-dev-server": 3,
         "capture": 3,
         "stops-server": 3,
-        "outside-sandbox": 2
+        "outside-sandbox": 3
       }
     }
   }

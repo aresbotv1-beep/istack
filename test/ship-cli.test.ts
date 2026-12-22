@@ -149,6 +149,19 @@ describe("istack ship", () => {
       expect(out).toMatch(/^\| !\[save mobile before: [^|]+ \| !\[save mobile after: [^|]+ \|$/m);
     });
 
+    it("shows a claim whose id Markdown would style", async () => {
+      const dir = pictureDir(withClaims([visual({ id: "_mobile_" })]));
+      expect((await run(["body", "--from", "body.json"], dir)).code).toBe(0);
+    });
+
+    it("adds the Markdown pair when the evidence only has a local <img>", async () => {
+      const html =
+        '<img alt="C1 before" src="./before.png"><img alt="C1 after" src="./shots/after.png">';
+      const dir = pictureDir(withClaims([visual()], undefined, html));
+      const { out } = await run(["body", "--from", "body.json"], dir);
+      expect(out).toContain("](./shots/after.png)");
+    });
+
     it("says a brand-new screen has no before", async () => {
       const dir = pictureDir(withClaims([visual({ before: "absent" })]));
       const { out } = await run(["body", "--from", "body.json"], dir);
@@ -156,6 +169,16 @@ describe("istack ship", () => {
     });
 
     it.each([
+      [
+        "a file that is no picture",
+        { after: { sha256: sha256("new"), file: "body.json" } },
+        /not a picture/,
+      ],
+      [
+        "the same picture twice",
+        { before: { sha256: sha256("new"), file: "shots/after.png" } },
+        /same image/,
+      ],
       ["a missing file", { after: { sha256: sha256("new"), file: "gone.png" } }, /no picture at/],
       ["the wrong file", { before: { sha256: sha256("other"), file: "before.png" } }, /hashes to/],
       ["no file or url", { after: { sha256: sha256("new") } }, /name the picture once/],
@@ -214,6 +237,19 @@ describe("istack ship", () => {
         const reason = { noVisibleChange: "a renamed prop" };
         expect((await render(repo("Save.tsx", [], reason), "--base", "main")).code).toBe(0);
         expect((await render(repo("save.ts", []), "--base", "main")).code).toBe(0);
+      });
+
+      it("refuses proof made on an older commit than the branch", async () => {
+        const dir = repo("Save.tsx", []);
+        const input = JSON.parse(readFileSync(join(dir, "body.json"), "utf8"));
+        input.receipts.head = execFileSync("git", ["rev-parse", "main"], {
+          cwd: dir,
+          encoding: "utf8",
+        }).trim();
+        writeFileSync(join(dir, "body.json"), JSON.stringify(input));
+        const result = await render(dir, "--base", "main");
+        expect(result.code).toBe(1);
+        expect(result.err).toMatch(/re-prove at the head/);
       });
 
       it("never skips the comparison quietly", async () => {

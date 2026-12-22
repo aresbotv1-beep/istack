@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderCouncilScores } from "../council/markdown.js";
 import type { CouncilLog } from "../council/schema.js";
+import { sameImageTwice } from "../receipts/check.js";
 import { unshownPictures } from "../receipts/pictures.js";
 import type { Receipts } from "../receipts/schema.js";
 import { writeReceipts } from "../receipts/write.js";
@@ -157,6 +158,10 @@ export function renderPrBody(input: PrBodyInput, template = loadPrBodyTemplate()
   const body = shaped.replace(/\{\{(\w+)\}\}/g, (match, name: string) =>
     (SLOTS as readonly string[]).includes(name) ? values[name as Slot] : match,
   );
+  const same = sameImageTwice(written.receipts);
+  if (same.length > 0) {
+    return { ok: false, errors: same.map((message) => ({ path: "receipts", message })) };
+  }
   // An unclosed fold or fence in the author's text would swallow the pictures.
   const unshown = unshownPictures(written.receipts, body, { uploaded: false });
   if (unshown.length > 0) {

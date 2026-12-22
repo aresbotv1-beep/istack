@@ -14,31 +14,48 @@ export interface ShownImage {
 }
 
 const markdown = new MarkdownIt({ html: true });
-const TAG = /<!--[\s\S]*?(?:-->|$)|<(\/?)([a-z][a-z0-9]*)((?:"[^"]*"|'[^']*'|[^'"<>])*)>/gi;
+const TAG =
+  /<!--[\s\S]*?(?:-->|$)|<(\/?)([a-z][a-z0-9]*)(?=[\s/>])((?:"[^"]*"|'[^']*'|[^'"<>])*)>/gi;
 
 /**
  * The images a reader sees in a PR body. A real Markdown parser decides what is a picture and what
- * is code or plain text; the walk over its HTML then skips comments and closed <details> folds.
+ * is code or plain text; the walk over its HTML then skips comments and closed <details> folds
+ * (a fold's <summary> line always shows).
  */
 export function shownImages(body: string): ShownImage[] {
   const images: ShownImage[] = [];
-  const folds: boolean[] = [];
-  for (const [, slash, name, attributes = ""] of markdown.render(body).matchAll(TAG)) {
+  const folds: Array<{ open: boolean; inSummary: boolean }> = [];
+  for (const [, slash, name, text = ""] of markdown.render(body).matchAll(TAG)) {
     const tag = name?.toLowerCase();
+    const fold = folds.at(-1);
     if (tag === "details") {
       if (slash) folds.pop();
-      else folds.push(!/(?:^|\s)open(?:[\s=]|$)/i.test(attributes));
-    } else if (tag === "img" && !slash && !folds.includes(true)) {
-      const src = attribute(attributes, "src");
-      if (src) images.push({ alt: attribute(attributes, "alt"), src });
+      else folds.push({ open: attributes(text).has("open"), inSummary: false });
+    } else if (tag === "summary" && fold) {
+      fold.inSummary = !slash;
+    } else if (tag === "img" && !slash && folds.every((f) => f.open || f.inSummary)) {
+      const found = attributes(text);
+      const src = found.get("src");
+      if (src) images.push({ alt: found.get("alt") ?? "", src });
     }
   }
   return images;
 }
 
+function attributes(text: string): Map<string, string> {
+  const found = new Map<string, string>();
+  const pattern = /([^\s=>"'/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
+  for (const [, name = "", double, single, bare] of text.matchAll(pattern)) {
+    const key = name.toLowerCase();
+    const value = markdown.utils.unescapeAll(double ?? single ?? bare ?? "");
+    if (!found.has(key)) found.set(key, value);
+  }
+  return found;
+}
+
 /** Text that is safe inside a picture's alt text and a table cell. */
 export function plainText(text: string): string {
-  return text.replace(/[[\]`|<>\\\s]+/g, " ").trim();
+  return text.replace(/[[\]`|<>\\*_~&\s]+/g, " ").trim();
 }
 
 /** The alt text that ties a picture to its claim; `gh --attach` keeps alt text as written. */
@@ -71,8 +88,17 @@ export function unshownPictures(
   { uploaded = true }: { uploaded?: boolean } = {},
 ): string[] {
   const images = shownImages(body).filter((i) => !uploaded || /^https?:\/\//i.test(i.src));
+  const named = new Map<string, string>();
   return receipts.claims.flatMap((claim) => {
     if (claim.kind !== "visual") return [];
+    const name = plainText(claim.id).toLowerCase();
+    const twin = named.get(name);
+    if (twin !== undefined || name === "") {
+      return [
+        `claim ${claim.id}: its pictures need a name of their own; use an id unlike "${twin ?? ""}"`,
+      ];
+    }
+    named.set(name, claim.id);
     const sides = claimSides(claim).map(({ side, url }) => ({
       side,
       src: images.find((image) => isPictureOf(image, claim.id, side, url))?.src,
@@ -95,11 +121,4 @@ export function unshownPictures(
 function claimSides(claim: VisualClaim): Array<{ side: Side; url?: string }> {
   const after = { side: "after" as const, url: claim.after.url };
   return claim.before === "absent" ? [after] : [{ side: "before", url: claim.before.url }, after];
-}
-
-function attribute(attributes: string, name: string): string {
-  const match = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(
-    attributes,
-  );
-  return markdown.utils.unescapeAll(match?.[1] ?? match?.[2] ?? match?.[3] ?? "");
 }

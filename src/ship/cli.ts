@@ -374,6 +374,12 @@ function unprovenVisibleChange(
   if (!base) return [`cannot tell what changed: no commit at ${baseRef}; pass --base <ref>`];
   const head = commit(receipts.head);
   if (!head) return [`receipts.head: no commit ${receipts.head} in this repository`];
+  const tip = commit("HEAD");
+  if (head !== tip) {
+    return [
+      `receipts.head is ${receipts.head}, but this branch is at ${tip}; re-prove at the head`,
+    ];
+  }
   const diff = git("diff", "--name-only", "--no-renames", "-z", `${base}...${head}`);
   if (diff.status !== 0) return [`cannot tell what changed: ${diff.stderr.trim()}`];
   const config = git("show", `${base}:istack.yaml`);

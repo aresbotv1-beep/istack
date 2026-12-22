@@ -114,7 +114,8 @@ function staleHead(receipts: Receipts, headSha: string): string[] {
   ];
 }
 
-function sameImageTwice(receipts: Receipts): string[] {
+/** Visual claims whose before and after hash the same: the picture shows no change. */
+export function sameImageTwice(receipts: Receipts): string[] {
   return receipts.claims.flatMap((claim) =>
     claim.kind === "visual" &&
     claim.before !== "absent" &&
