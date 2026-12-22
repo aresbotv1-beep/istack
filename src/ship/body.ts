@@ -3,10 +3,14 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderCouncilScores } from "../council/markdown.js";
 import type { CouncilLog } from "../council/schema.js";
+import { sameImageTwice } from "../receipts/check.js";
+import { unshownPictures } from "../receipts/pictures.js";
+import type { Receipts } from "../receipts/schema.js";
 import { writeReceipts } from "../receipts/write.js";
 import type { FieldError } from "../result.js";
 import type { Ledger } from "../review/ledger.js";
 import { renderOpenDisputes, renderReviewerLines, renderReviewRounds } from "../review/markdown.js";
+import { type AttachedPicture, preparePictures } from "./pictures.js";
 
 export interface PrBodyInput {
   /** Required: one or two plain sentences on what was wrong or missing, for whom. Opens the body. */
@@ -24,12 +28,22 @@ export interface PrBodyInput {
   /** The council run log (factory profile). Absent: no council block, and scores stay "no score". */
   council?: CouncilLog;
   risks: string[];
-  /** Receipts without the door; the door comes from mergeDanger so it is written once. */
+  /**
+   * Receipts without the door; the door comes from mergeDanger so it is written once. A visual
+   * claim may name its picture with `file` instead of `url`; the body shows it either way.
+   */
   receipts: { head: string; claims: unknown[]; noVisibleChange?: string };
 }
 
 export type BodyResult =
-  | { ok: true; body: string; visibleChars: number }
+  | {
+      ok: true;
+      body: string;
+      visibleChars: number;
+      receipts: Receipts;
+      /** Local pictures the body points at; they show only once `gh --attach` uploads them. */
+      attach: AttachedPicture[];
+    }
   | { ok: false; errors: FieldError[] };
 
 /** A reader should take in the visible body in about a minute; past this the CLI warns. */
@@ -58,7 +72,8 @@ const DOORS = {
 /**
  * Render the PR body from the shipped template. Refuses (never throws) when the problem, the
  * not-tested line, the door or the try-it-yourself steps are missing, or when the receipts would
- * not validate. The review log, council scores and receipts are folded into <details> blocks.
+ * not validate. Every visual claim's pictures are put in Evidence, so none can be left out. The
+ * review log, council scores and receipts are folded into <details> blocks.
  */
 export function renderPrBody(input: PrBodyInput, template = loadPrBodyTemplate()): BodyResult {
   const errors: FieldError[] = [];
@@ -101,14 +116,17 @@ export function renderPrBody(input: PrBodyInput, template = loadPrBodyTemplate()
       message: `the template is missing ${missing.map((s) => `{{${s}}}`).join(", ")}`,
     });
   }
-  let receiptsBlock = "";
+  const pictures = preparePictures(input.receipts.claims, input.evidence);
+  errors.push(...pictures.errors);
+  let written: { block: string; receipts: Receipts } | undefined;
   if (door === "one-way" || door === "two-way") {
     const receipts = writeReceipts({ ...input.receipts, door: { kind: door, blastRadius } });
-    if (receipts.ok) receiptsBlock = receipts.block;
+    if (receipts.ok) written = receipts;
     else
       errors.push(...receipts.errors.map((e) => ({ ...e, path: withPrefix("receipts", e.path) })));
   }
-  if (errors.length > 0 || door === undefined) return { ok: false, errors };
+  if (errors.length > 0 || door === undefined || !written) return { ok: false, errors };
+  const receiptsBlock = written.block;
 
   const disputes = renderOpenDisputes(input.reviews);
   const log = [
@@ -118,7 +136,7 @@ export function renderPrBody(input: PrBodyInput, template = loadPrBodyTemplate()
   const values: Record<Slot, string> = {
     problem,
     summary: input.summary.trim(),
-    evidence: input.evidence.trim(),
+    evidence: [input.evidence.trim(), pictures.markdown].filter((p) => p !== "").join("\n\n"),
     notTested,
     mergeDanger: `**Door:** ${DOORS[door]}\n\n**Blast radius:** ${blastRadius}`,
     tryItYourself: steps.map((s, i) => `${i + 1}. ${s}`).join("\n"),
@@ -140,10 +158,25 @@ export function renderPrBody(input: PrBodyInput, template = loadPrBodyTemplate()
   const body = shaped.replace(/\{\{(\w+)\}\}/g, (match, name: string) =>
     (SLOTS as readonly string[]).includes(name) ? values[name as Slot] : match,
   );
+  const same = sameImageTwice(written.receipts);
+  if (same.length > 0) {
+    return { ok: false, errors: same.map((message) => ({ path: "receipts", message })) };
+  }
+  // An unclosed fold or fence in the author's text would swallow the pictures.
+  const unshown = unshownPictures(written.receipts, body, { uploaded: false });
+  if (unshown.length > 0) {
+    return { ok: false, errors: unshown.map((message) => ({ path: "evidence", message })) };
+  }
   // Only the blocks this renderer folds count as hidden; a <details> in the author's own text
   // (say, inside a code sample) is measured as visible.
   const folded = values.reviewLog.length + foldedLength(shaped, "receipts", receiptsBlock);
-  return { ok: true, body, visibleChars: body.length - folded };
+  return {
+    ok: true,
+    body,
+    visibleChars: body.length - folded,
+    receipts: written.receipts,
+    attach: pictures.attach,
+  };
 }
 
 /** Length, once filled, of the template's <details>…</details> block that holds `{{slot}}`. */

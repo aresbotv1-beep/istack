@@ -4,6 +4,10 @@ Save button restyled.
 
 ## Evidence
 
+| Before     | After                                                         |
+| ---------- | ------------------------------------------------------------- |
+| New screen | ![C1 after](https://github.com/user-attachments/assets/after) |
+
 ```receipts
 {
   "version": 1,

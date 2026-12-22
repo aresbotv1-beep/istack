@@ -4,7 +4,8 @@ const sha = z.string().regex(/^[0-9a-f]{7,40}$/, "must be a git commit SHA");
 
 const image = z.strictObject({
   sha256: z.string().regex(/^[0-9a-f]{64}$/, "must be a sha256 hex digest of the image"),
-  url: z.url(),
+  /** Optional: the picture itself has to be in the PR body, where `gh --attach` gives it a URL. */
+  url: z.url().optional(),
 });
 
 const visualClaim = z.strictObject({

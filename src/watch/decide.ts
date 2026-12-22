@@ -54,6 +54,8 @@ export interface PrSnapshot {
   truncated: boolean;
   /** Bot reviews still running (e.g. "Codex review by chatgpt-codex-connector"): wait, don't answer. */
   waitingOn?: string[];
+  /** Visual claims in the receipts whose before/after pictures a reader of the body cannot see. */
+  unshownPictures?: string[];
 }
 
 export interface WatchDecision {
@@ -144,6 +146,13 @@ export function decide(snapshot: PrSnapshot): WatchDecision {
         `as the PR author, put "Answers: ${c.url ?? c.id}" below the agent header, then explain the outcome`,
       );
     }
+  }
+
+  for (const unshown of snapshot.unshownPictures ?? []) {
+    actions.push(
+      `put the before/after pictures in the PR body: gh pr edit ${snapshot.url} --attach './before.png#<claim id> before' --attach './after.png#<claim id> after'`,
+    );
+    reasons.push(unshown);
   }
 
   const status = snapshot.mergeStateStatus;

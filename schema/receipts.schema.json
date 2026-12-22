@@ -75,8 +75,7 @@
                       }
                     },
                     "required": [
-                      "sha256",
-                      "url"
+                      "sha256"
                     ],
                     "additionalProperties": false
                   }
@@ -96,8 +95,7 @@
                   }
                 },
                 "required": [
-                  "sha256",
-                  "url"
+                  "sha256"
                 ],
                 "additionalProperties": false
               }

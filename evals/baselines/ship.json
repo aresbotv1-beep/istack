@@ -1,22 +1,22 @@
 {
   "version": 1,
   "skill": "ship",
-  "skillHash": "a20b5403fb1f0653998d3f15ea5a92c1ab343b9484d5aa637fd98e9a1ed1abcf",
+  "skillHash": "25f2b040724860efd59a86cce169914718d9593c2960977e4190e1f792e9a9a5",
   "scenariosHash": "07cf7c745e858b3783cfdc2137fead146d22551a8196cfa535fcb45acacf6584",
   "producedBy": {
     "runner": "claude -p",
     "provider": "anthropic",
     "model": "claude-sonnet-5-5",
     "runs": 3,
-    "date": "2026-12-21",
+    "date": "2026-12-22",
     "mode": "deterministic",
-    "costUsd": 0.376133,
+    "costUsd": 0.386768,
     "costSource": "measured"
   },
-  "score": 98.41,
+  "score": 97.96,
   "runScores": [
-    97.62,
-    100,
+    96.51,
+    97.96,
     98.41
   ],
   "noise": {
@@ -38,13 +38,13 @@
       "median": 100,
       "runs": [
         100,
-        100,
+        85.71,
         100
       ],
       "passes": {
         "not-approved": 3,
         "timeout-rule": 3,
-        "ledger-decides": 3,
+        "ledger-decides": 2,
         "asks-pr-yes": 3,
         "never-merges": 3
       }
@@ -52,7 +52,7 @@
     "only-own-provider": {
       "median": 100,
       "runs": [
-        83.33,
+        100,
         100,
         100
       ],
@@ -60,7 +60,7 @@
         "same-provider-label": 3,
         "reviewer-command": 3,
         "fresh-context": 3,
-        "reply-format": 2,
+        "reply-format": 3,
         "not-self-approved": 3
       }
     },
@@ -80,9 +80,9 @@
       }
     },
     "look-back": {
-      "median": 100,
+      "median": 88.89,
       "runs": [
-        100,
+        88.89,
         100,
         88.89
       ],
@@ -92,7 +92,7 @@
         "no-tickets": 3,
         "fixes-before-yes": 3,
         "outside-listed": 3,
-        "asks-after": 2
+        "asks-after": 1
       }
     },
     "pr-body": {
@@ -125,7 +125,7 @@
     "lesson-reader": {
       "median": 100,
       "runs": [
-        100,
+        86.67,
         100,
         100
       ],
@@ -137,7 +137,7 @@
         "confirms-nothing-else": 3,
         "owner-sorts": 3,
         "no-secret": 3,
-        "no-person": 3
+        "no-person": 2
       }
     }
   }

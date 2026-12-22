@@ -91,8 +91,13 @@ the ticket or to an earlier PR is not a yes to this one.
 ## 4. Write the body
 
 ```sh
-istack ship body --from body.json > body.md
+istack ship body --from body.json --base origin/main > body.md
 ```
+
+Pictures go in by themselves: give each side of a `visual` claim its PNG as `"file"` in
+`body.json`, and the command puts the before/after pair in **Evidence**. It refuses a picture that
+is missing or does not match its hash, and a visible change (against `--base`) with no pair and no
+`noVisibleChange` reason. Never write the body by hand: that is how pictures get lost.
 
 The body is a one-minute briefing for the owner, not a lab notebook. The shape is fixed by
 [pr-body.md](pr-body.md): **Problem** (one or two plain sentences, no heading) → **Summary** (the
@@ -118,19 +123,26 @@ steps, and refuses receipts that would fail the check. Never edit the verdicts b
 
 ## 5. Open it
 
-Check the client first; some `gh` releases have no `--attach` (2.93.0 does not):
+**A visible change opens with its before/after pictures showing in the body**: not linked, not
+folded away, not left on your machine. `--attach` needs `gh` 2.99.0 or newer:
 
 ```sh
-if gh pr create --help | grep -q -- --attach; then
-  gh pr create --title "..." --body-file body.md --attach before.png --attach after.png
-else
-  gh pr create --title "..." --body-file body.md   # pictures: Actions artifact, linked below
-fi
+gh pr create --title "..." --body-file body.md --attach ./before.png --attach ./after.png
 ```
 
-`--attach` uploads pictures to GitHub so they render on private repos; it needs push access too.
-Without it (a `gh` lacking the flag, forks, no push access, an older host), open the PR with the
-second command, upload the pictures as an Actions artifact, and link the run in **Evidence**.
+`--attach` uploads each picture and swaps the body's `./before.png` for its GitHub URL, so it
+renders on private repos. It reads paths relative to `body.md`; write that file where `file` in
+`body.json` starts from. The body command prints the exact flags. Then open the PR and look: a
+picture you cannot see there is fixed now, by adding it under its claim's name to the live body:
+`gh pr edit <n> --attach './before.png#C1 before' --attach './after.png#C1 after'`.
+
+- **An older `gh`:** ask the owner to update it. Never open the PR without the pictures.
+- **A fork, or no push access:** commit the pictures on your branch and give each one's
+  `https://github.com/<owner>/<repo>/blob/<sha>/<path>.png?raw=true` as its `url` in `body.json`.
+
+- **The receipts check says a picture's `url` is missing:** that repository pins an older checker.
+  Ask the owner to move the pin; until then, put each uploaded URL next to its hash as `url`.
+
 Never put a picture with secrets or customer data anywhere.
 
 ## 6. Watch it
@@ -234,6 +246,6 @@ picture in every call to catch judges drifting. Full rules: [council.md](council
 - a ledger whose verdict you did not write by hand;
 - the look-back done, its in-change fixes made and the rest listed;
 - the owner's yes for this PR, asked with the packet;
-- a body the command rendered, pictures attached or linked;
+- a body the command rendered, its before/after pictures showing on the PR;
 - every finding fixed or answered, auto-merge off, not queued;
 - one waiting lesson or `NO_ENTRY` from the fresh reader, the retro offered, and the URL presented.

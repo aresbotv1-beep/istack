@@ -2,6 +2,7 @@ import { matchesGlob } from "node:path";
 import { loadConfig } from "../config/load.js";
 import { DEFAULT_VISIBLE } from "../config/schema.js";
 import { type ExtractResult, extractReceipts } from "./extract.js";
+import { unshownPictures } from "./pictures.js";
 import type { Receipts } from "./schema.js";
 
 /** The label a passing PR with receipts carries. The present tier checks shape, not truth. */
@@ -76,6 +77,7 @@ export function checkReceipts(input: CheckInput): CheckResult {
   const failures = [
     ...staleHead(extracted.receipts, input.headSha),
     ...sameImageTwice(extracted.receipts),
+    ...unshownPictures(extracted.receipts, input.body),
   ];
   const visible = visibleChangeVerdict(extracted.receipts, visibleFiles);
   if (!visible.ok) failures.push(visible.reason);
@@ -112,7 +114,8 @@ function staleHead(receipts: Receipts, headSha: string): string[] {
   ];
 }
 
-function sameImageTwice(receipts: Receipts): string[] {
+/** Visual claims whose before and after hash the same: the picture shows no change. */
+export function sameImageTwice(receipts: Receipts): string[] {
   return receipts.claims.flatMap((claim) =>
     claim.kind === "visual" &&
     claim.before !== "absent" &&
@@ -122,7 +125,8 @@ function sameImageTwice(receipts: Receipts): string[] {
   );
 }
 
-function visibleChangeVerdict(
+/** Whether the receipts cover the PR's visible files: a before/after pair, or a reason for none. */
+export function visibleChangeVerdict(
   receipts: Receipts,
   visibleFiles: string[],
 ): { ok: boolean; reason: string } {
