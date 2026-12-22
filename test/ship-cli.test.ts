@@ -166,6 +166,17 @@ describe("istack ship", () => {
       expect(out).toContain("](./shots/after.png)");
     });
 
+    it("shows a committed picture whose path has parentheses", async () => {
+      const url = "https://github.com/acme/app/blob/abc1234/app/(settings)/after.png?raw=true";
+      const claim = visual({ before: "absent", after: { sha256: sha256("new"), url } });
+      const { code, out } = await run(
+        ["body", "--from", "body.json"],
+        pictureDir(withClaims([claim])),
+      );
+      expect(code).toBe(0);
+      expect(out).toContain(`](<${url}>)`);
+    });
+
     it("says a brand-new screen has no before", async () => {
       const dir = pictureDir(withClaims([visual({ before: "absent" })]));
       const { out } = await run(["body", "--from", "body.json"], dir);

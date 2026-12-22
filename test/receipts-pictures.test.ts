@@ -57,6 +57,7 @@ describe("receipts: the pictures have to be on the PR", () => {
       `[C1 before](${ASSETS}/b1) [C1 after](${ASSETS}/a1)`,
     ],
     ["never uploaded", PAIR.replaceAll(`${ASSETS}/`, "./")],
+    ["served from the author's machine", PAIR.replaceAll(ASSETS, "http://localhost:4173")],
     ["folded away", `<details><summary>Pictures</summary>\n\n${PAIR}\n\n</details>`],
     [
       "folded open tag with attributes",

@@ -140,6 +140,9 @@ the live body, since bots add footers to it.
 - **A fork, or no push access:** commit the pictures on your branch and give each one's
   `https://github.com/<owner>/<repo>/blob/<sha>/<path>.png?raw=true` as its `url` in `body.json`.
 
+- **The receipts check says a picture's `url` is missing:** that repository pins an older checker.
+  Ask the owner to move the pin; until then, put each uploaded URL next to its hash as `url`.
+
 Never put a picture with secrets or customer data anywhere.
 
 ## 6. Watch it

@@ -55,6 +55,11 @@ function attributes(text: string): Map<string, string> {
   return found;
 }
 
+/** A web address others can load: not a local file, and not a server on the author's machine. */
+export function isOnline(src: string): boolean {
+  return /^https?:\/\/(?!localhost\b|127\.|0\.0\.0\.0|\[::1?\])[^\s<>]+$/i.test(src);
+}
+
 /** Text that is safe inside a picture's alt text and a table cell. */
 export function plainText(text: string): string {
   return text.replace(/[[\]`|<>\\*_~&\s]+/g, " ").trim();
@@ -89,7 +94,7 @@ export function unshownPictures(
   body: string,
   { uploaded = true }: { uploaded?: boolean } = {},
 ): string[] {
-  const images = shownImages(body).filter((i) => !uploaded || /^https?:\/\//i.test(i.src));
+  const images = shownImages(body).filter((i) => !uploaded || isOnline(i.src));
   const named = new Map<string, string>();
   return receipts.claims.flatMap((claim) => {
     if (claim.kind !== "visual") return [];

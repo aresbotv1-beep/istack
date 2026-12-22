@@ -9,6 +9,13 @@ Two GitHub Actions check the `receipts` block in a pull request body:
 
 Usage examples are in the comments at the top of each `action.yml`.
 
+## Pictures have to show
+
+A `visual` claim passes only when its before/after pictures show in the pull request body itself:
+not as a link, in a fold or in code, and not from a local path. A picture is matched by alt text
+(`C1 before: …`, which `istack ship body` writes) or by the claim's `url`, which is now optional.
+Checkers pinned before this rule still require `url`, so move the pin when you update istack.
+
 ## Trust: the checker must never come from the pull request
 
 A check that runs the PR's own copy of the checker proves nothing. The PR can edit the checker

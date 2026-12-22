@@ -3,6 +3,7 @@
  * body shows it as `![C1 before: …](./before.png)`, which `gh --attach` swaps for the uploaded URL.
  */
 import {
+  isOnline,
   isPictureOf,
   pictureAlt,
   plainText,
@@ -58,7 +59,8 @@ export function preparePictures(claims: unknown[], evidence: string): PreparedPi
           sha256: typeof image.sha256 === "string" ? image.sha256 : "",
           field,
         });
-      pictures[side] = `![${pictureAlt(id, side)}: ${statement}](${src.src})`;
+      pictures[side] =
+        `![${pictureAlt(id, side)}: ${statement}](${/[()]/.test(src.src) ? `<${src.src}>` : src.src})`;
       // A local picture always goes in here, in the one form gh --attach is sure to upload.
       if (src.path) alreadyShown = false;
       alreadyShown &&= shown.some((i) => i.src === src.src && isPictureOf(i, id, side, src.url));
@@ -79,8 +81,11 @@ type Source =
 
 function pictureSource(file: unknown, url: unknown): Source {
   if (file === undefined && typeof url === "string") {
-    if (/^https?:\/\/[^\s<>()]+$/i.test(url)) return { ok: true, src: url, url };
-    return { ok: false, reason: `"${url}" is not a web address; name a local picture with "file"` };
+    if (isOnline(url)) return { ok: true, src: url, url };
+    return {
+      ok: false,
+      reason: `"${url}" is not a web address others can open; name a local picture with "file"`,
+    };
   }
   if (typeof file !== "string" || url !== undefined) {
     return {
