@@ -142,6 +142,13 @@ describe("istack ship", () => {
       expect(out.match(/!\[C1 after/g)).toHaveLength(1);
     });
 
+    it("keeps the row whole when the claim id has a pipe", async () => {
+      const dir = pictureDir(withClaims([visual({ id: "save|mobile" })]));
+      const { code, out } = await run(["body", "--from", "body.json"], dir);
+      expect(code).toBe(0);
+      expect(out).toMatch(/^\| !\[save mobile before: [^|]+ \| !\[save mobile after: [^|]+ \|$/m);
+    });
+
     it("says a brand-new screen has no before", async () => {
       const dir = pictureDir(withClaims([visual({ before: "absent" })]));
       const { out } = await run(["body", "--from", "body.json"], dir);

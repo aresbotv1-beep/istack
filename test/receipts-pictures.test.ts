@@ -64,6 +64,13 @@ describe("receipts: the pictures have to be on the PR", () => {
     ],
     ["inside a code block", `~~~md\n${PAIR}\n~~~`],
     ["inside a comment", `<!--\n${PAIR}\n-->`],
+    ["indented as code", PAIR.replaceAll(/^/gm, "    ")],
+    [
+      "Markdown inside an HTML table",
+      `<table><tr><td>\n${PAIR.split("\n")[2]}\n</td></tr></table>`,
+    ],
+    ["Markdown inside <pre>", `<pre>\n${PAIR}\n</pre>`],
+    ["escaped images", PAIR.replaceAll("![", "\\![")],
     ["inline code", `\`![C1 before](${ASSETS}/b1) ![C1 after](${ASSETS}/a1)\``],
   ])("fails with %s", (_name, body) => {
     const result = check(body);
@@ -86,6 +93,39 @@ describe("receipts: the pictures have to be on the PR", () => {
     const claim = visual({ before: "absent" });
     expect(check(`![C1 after](${ASSETS}/a1)`, [claim])).toMatchObject({ conclusion: "pass" });
     expect(check("", [claim])).toMatchObject({ conclusion: "fail" });
+  });
+
+  it.each([
+    ["after an inline mention of a comment marker", `Fix parsing of \`<!--\`.\n\n${PAIR}`],
+    ["after an inline mention of a fold", `Fix \`<details>\` in bodies.\n\n${PAIR}`],
+    ["in a fold that starts open", `<details open><summary>x</summary>\n\n${PAIR}\n\n</details>`],
+    [
+      "reference-style",
+      `![C1 before][b] ![C1 after][a]\n\n[b]: ${ASSETS}/b1\n[a]: ${ASSETS}/a1 "after"`,
+    ],
+    [
+      "in an HTML table",
+      `<table><tr><td><img alt="C1 before" src="${ASSETS}/b1"></td><td><img alt='C1 after' src='${ASSETS}/a1'></td></tr></table>`,
+    ],
+  ])("passes with the pair %s", (_name, body) => {
+    expect(check(body)).toMatchObject({ conclusion: "pass" });
+  });
+
+  it("matches a receipt URL the parser re-encodes", () => {
+    const url = "https://github.com/a/b/blob/abc1234/é.png?raw=true&x=1";
+    const claim = visual({ before: "absent", after: { sha256: "a".repeat(64), url } });
+    expect(check(`![new](${url})`, [claim])).toMatchObject({ conclusion: "pass" });
+  });
+
+  it.each([
+    ["backticks", `x${"`".repeat(65_000)}`],
+    ["open images", "![".repeat(32_000)],
+    ["open tags", "<img ".repeat(13_000)],
+    ["open folds", "<details>".repeat(7_000)],
+  ])("stays fast on a body full of %s", (_name, body) => {
+    const start = performance.now();
+    shownImages(body);
+    expect(performance.now() - start).toBeLessThan(2_000);
   });
 
   it("reads a picture after a closed fold or a short fence", () => {

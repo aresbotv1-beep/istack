@@ -2,7 +2,13 @@
  * The pictures a PR body opens with. In body.json a visual claim names its PNG with `file`; the
  * body shows it as `![C1 before: …](./before.png)`, which `gh --attach` swaps for the uploaded URL.
  */
-import { isPictureOf, pictureAlt, type Side, shownImages } from "../receipts/pictures.js";
+import {
+  isPictureOf,
+  pictureAlt,
+  plainText,
+  type Side,
+  shownImages,
+} from "../receipts/pictures.js";
 import type { FieldError } from "../result.js";
 
 export interface AttachedPicture {
@@ -31,10 +37,10 @@ export function preparePictures(claims: unknown[], evidence: string): PreparedPi
 
   for (const [index, claim] of claims.entries()) {
     if (!isRecord(claim) || claim.kind !== "visual") continue;
-    const id = String(claim.id ?? "");
-    const statement = String(claim.statement ?? "")
-      .replace(/[[\]`|<>\\\s]+/g, " ")
-      .trim();
+    // The receipts schema reports a claim without these; there is nothing to name a picture by.
+    if (typeof claim.id !== "string" || typeof claim.statement !== "string") continue;
+    const { id } = claim;
+    const statement = plainText(claim.statement);
     const pictures: Partial<Record<Side, string>> = {};
     let alreadyShown = true;
     for (const side of ["before", "after"] as const) {
@@ -46,7 +52,12 @@ export function preparePictures(claims: unknown[], evidence: string): PreparedPi
         errors.push({ path: field, message: src.reason });
         continue;
       }
-      if (src.path) attach.push({ path: src.path, sha256: String(image.sha256 ?? ""), field });
+      if (src.path)
+        attach.push({
+          path: src.path,
+          sha256: typeof image.sha256 === "string" ? image.sha256 : "",
+          field,
+        });
       pictures[side] = `![${pictureAlt(id, side)}: ${statement}](${src.src})`;
       alreadyShown &&= shown.some((i) => i.src === src.src && isPictureOf(i, id, side, src.url));
     }
@@ -65,7 +76,10 @@ type Source =
   | { ok: false; reason: string };
 
 function pictureSource(file: unknown, url: unknown): Source {
-  if (file === undefined && typeof url === "string") return { ok: true, src: url, url };
+  if (file === undefined && typeof url === "string") {
+    if (/^https?:\/\/[^\s<>()]+$/i.test(url)) return { ok: true, src: url, url };
+    return { ok: false, reason: `"${url}" is not a web address; name a local picture with "file"` };
+  }
   if (typeof file !== "string" || url !== undefined) {
     return {
       ok: false,
