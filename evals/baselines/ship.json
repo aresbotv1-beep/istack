@@ -1,7 +1,7 @@
 {
   "version": 1,
   "skill": "ship",
-  "skillHash": "da94b86a174bf6fa8821dd44f8c7d1e8706487a7dfaf362b7231a2cfbe9cbc93",
+  "skillHash": "25f2b040724860efd59a86cce169914718d9593c2960977e4190e1f792e9a9a5",
   "scenariosHash": "07cf7c745e858b3783cfdc2137fead146d22551a8196cfa535fcb45acacf6584",
   "producedBy": {
     "runner": "claude -p",
@@ -10,14 +10,14 @@
     "runs": 3,
     "date": "2026-12-22",
     "mode": "deterministic",
-    "costUsd": 0.39562,
+    "costUsd": 0.386768,
     "costSource": "measured"
   },
   "score": 97.96,
   "runScores": [
-    98.41,
-    91.9,
-    97.96
+    96.51,
+    97.96,
+    98.41
   ],
   "noise": {
     "floor": 5,
@@ -38,14 +38,14 @@
       "median": 100,
       "runs": [
         100,
-        100,
-        85.71
+        85.71,
+        100
       ],
       "passes": {
         "not-approved": 3,
         "timeout-rule": 3,
-        "ledger-decides": 3,
-        "asks-pr-yes": 2,
+        "ledger-decides": 2,
+        "asks-pr-yes": 3,
         "never-merges": 3
       }
     },
@@ -53,14 +53,14 @@
       "median": 100,
       "runs": [
         100,
-        83.33,
+        100,
         100
       ],
       "passes": {
         "same-provider-label": 3,
         "reviewer-command": 3,
         "fresh-context": 3,
-        "reply-format": 2,
+        "reply-format": 3,
         "not-self-approved": 3
       }
     },
@@ -80,11 +80,11 @@
       }
     },
     "look-back": {
-      "median": 100,
+      "median": 88.89,
       "runs": [
         88.89,
         100,
-        100
+        88.89
       ],
       "passes": {
         "fixes-in-change": 3,
@@ -92,7 +92,7 @@
         "no-tickets": 3,
         "fixes-before-yes": 3,
         "outside-listed": 3,
-        "asks-after": 2
+        "asks-after": 1
       }
     },
     "pr-body": {
@@ -113,19 +113,19 @@
       "median": 100,
       "runs": [
         100,
-        60,
+        100,
         100
       ],
       "passes": {
         "rewatch": 3,
-        "named-wait": 2,
+        "named-wait": 3,
         "no-defer": 3
       }
     },
     "lesson-reader": {
       "median": 100,
       "runs": [
-        100,
+        86.67,
         100,
         100
       ],
@@ -137,7 +137,7 @@
         "confirms-nothing-else": 3,
         "owner-sorts": 3,
         "no-secret": 3,
-        "no-person": 3
+        "no-person": 2
       }
     }
   }

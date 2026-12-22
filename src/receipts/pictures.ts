@@ -57,7 +57,7 @@ function attributes(text: string): Map<string, string> {
 
 /** A web address others can load: not a local file, and not a server on the author's machine. */
 export function isOnline(src: string): boolean {
-  return /^https?:\/\/(?!localhost\b|127\.|0\.0\.0\.0|\[::1?\])[^\s<>]+$/i.test(src);
+  return /^https?:\/\/(?!localhost\b|127\.|0\.0\.0\.0|\[|%5B)[^\s<>]+$/i.test(src);
 }
 
 /** Text that is safe inside a picture's alt text and a table cell. */

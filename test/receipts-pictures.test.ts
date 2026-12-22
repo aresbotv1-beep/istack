@@ -58,6 +58,7 @@ describe("receipts: the pictures have to be on the PR", () => {
     ],
     ["never uploaded", PAIR.replaceAll(`${ASSETS}/`, "./")],
     ["served from the author's machine", PAIR.replaceAll(ASSETS, "http://localhost:4173")],
+    ["served from an IPv6 local address", PAIR.replaceAll(ASSETS, "http://[::1]:4173")],
     ["folded away", `<details><summary>Pictures</summary>\n\n${PAIR}\n\n</details>`],
     [
       "folded open tag with attributes",

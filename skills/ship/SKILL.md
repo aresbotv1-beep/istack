@@ -133,8 +133,8 @@ gh pr create --title "..." --body-file body.md --attach ./before.png --attach ./
 `--attach` uploads each picture and swaps the body's `./before.png` for its GitHub URL, so it
 renders on private repos. It reads paths relative to `body.md`; write that file where `file` in
 `body.json` starts from. The body command prints the exact flags. Then open the PR and look: a
-picture you cannot see there is fixed now, with `gh pr edit <n>` and the same flags, starting from
-the live body, since bots add footers to it.
+picture you cannot see there is fixed now, by adding it under its claim's name to the live body:
+`gh pr edit <n> --attach './before.png#C1 before' --attach './after.png#C1 after'`.
 
 - **An older `gh`:** ask the owner to update it. Never open the PR without the pictures.
 - **A fork, or no push access:** commit the pictures on your branch and give each one's
