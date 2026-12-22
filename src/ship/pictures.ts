@@ -19,7 +19,7 @@ export interface AttachedPicture {
 }
 
 export interface PreparedPictures {
-  /** Markdown for every claim whose pictures the author's evidence does not already show. */
+  /** Markdown for every claim, unless the author's evidence already shows its uploaded pictures. */
   markdown: string;
   attach: AttachedPicture[];
   errors: FieldError[];
@@ -59,8 +59,8 @@ export function preparePictures(claims: unknown[], evidence: string): PreparedPi
           field,
         });
       pictures[side] = `![${pictureAlt(id, side)}: ${statement}](${src.src})`;
-      // gh --attach rewrites Markdown images only, so a local <img> would never be uploaded.
-      if (src.path && !evidence.includes(`](${src.src})`)) alreadyShown = false;
+      // A local picture always goes in here, in the one form gh --attach is sure to upload.
+      if (src.path) alreadyShown = false;
       alreadyShown &&= shown.some((i) => i.src === src.src && isPictureOf(i, id, side, src.url));
     }
     if (pictures.after && !alreadyShown) {

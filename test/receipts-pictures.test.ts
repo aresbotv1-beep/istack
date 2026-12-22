@@ -66,6 +66,10 @@ describe("receipts: the pictures have to be on the PR", () => {
       "folded, with 'open' only in a tooltip",
       `<details title="Click to open pictures"><summary>x</summary>\n\n${PAIR}\n\n</details>`,
     ],
+    [
+      "in a closed fold's second summary",
+      `<details><summary>x</summary><summary><img alt="C1 before" src="${ASSETS}/b1"><img alt="C1 after" src="${ASSETS}/a1"></summary></details>`,
+    ],
     ["inside a code block", `~~~md\n${PAIR}\n~~~`],
     ["inside a comment", `<!--\n${PAIR}\n-->`],
     ["indented as code", PAIR.replaceAll(/^/gm, "    ")],
@@ -85,6 +89,14 @@ describe("receipts: the pictures have to be on the PR", () => {
   it("names only the side that is missing, and never lets another claim's picture count", () => {
     const half = check(`![C1 before](${ASSETS}/b1)\n![C10 after](${ASSETS}/a1)`);
     expect(half.reasons.join("\n")).toMatch(/C1.*after picture is not shown/);
+  });
+
+  it("never lets a longer claim name cover a shorter one", () => {
+    const claims = [visual({ id: "save_after_reload" }), visual({ id: "save" })];
+    const pair = (name: string, after: string) =>
+      `![${name} before: x](${ASSETS}/${name.length}b) ![${name} after: x](${after})`;
+    const body = `${pair("save after reload", `${ASSETS}/r`)} ${pair("save", "./local.png")}`;
+    expect(check(body, claims).reasons.join("\n")).toMatch(/claim save: the after picture is not/);
   });
 
   it("never lets one pair stand in for two claims", () => {

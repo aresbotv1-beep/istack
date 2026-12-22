@@ -24,15 +24,17 @@ const TAG =
  */
 export function shownImages(body: string): ShownImage[] {
   const images: ShownImage[] = [];
-  const folds: Array<{ open: boolean; inSummary: boolean }> = [];
+  const folds: Array<{ open: boolean; inSummary: boolean; summaries: number }> = [];
   for (const [, slash, name, text = ""] of markdown.render(body).matchAll(TAG)) {
     const tag = name?.toLowerCase();
     const fold = folds.at(-1);
     if (tag === "details") {
       if (slash) folds.pop();
-      else folds.push({ open: attributes(text).has("open"), inSummary: false });
+      else folds.push({ open: attributes(text).has("open"), inSummary: false, summaries: 0 });
     } else if (tag === "summary" && fold) {
-      fold.inSummary = !slash;
+      // Only a fold's first <summary> shows while it is closed.
+      if (!slash) fold.summaries += 1;
+      fold.inSummary = !slash && fold.summaries === 1;
     } else if (tag === "img" && !slash && folds.every((f) => f.open || f.inSummary)) {
       const found = attributes(text);
       const src = found.get("src");
@@ -68,7 +70,7 @@ export function isPictureOf(image: ShownImage, claimId: string, side: Side, url?
   if (url !== undefined && sameUrl(image.src, url)) return true;
   const name = pictureAlt(claimId, side).toLowerCase();
   const alt = plainText(image.alt).toLowerCase();
-  return alt === name || (alt.startsWith(name) && /^[\s:,.–—-]/.test(alt.slice(name.length)));
+  return alt === name || alt.startsWith(`${name}:`);
 }
 
 /** The parser percent-encodes what it renders, so compare parsed URLs, not their text. */
@@ -108,7 +110,7 @@ export function unshownPictures(
       const what =
         missing.length > 1 ? "before and after pictures are" : `${missing[0]} picture is`;
       return [
-        `claim ${claim.id}: the ${what} not shown in the PR body; upload with gh --attach and keep the picture outside folds and code, with alt text starting "${pictureAlt(claim.id, missing[0] as Side)}"`,
+        `claim ${claim.id}: the ${what} not shown in the PR body; upload with gh --attach and keep the picture outside folds and code, with alt text starting "${pictureAlt(claim.id, missing[0] as Side)}:"`,
       ];
     }
     if (sides.length > 1 && sides[0]?.src === sides[1]?.src) {

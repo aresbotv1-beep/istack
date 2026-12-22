@@ -135,11 +135,15 @@ describe("istack ship", () => {
       expect(result.out).not.toContain('"file"');
     });
 
-    it("does not repeat a pair the evidence already shows", async () => {
-      const shown = "![C1 before](./before.png) ![C1 after](./shots/after.png)";
-      const dir = pictureDir(withClaims([visual()], undefined, shown));
+    it("does not repeat an uploaded pair the evidence already shows", async () => {
+      const [b, a] = ["b", "a"].map((n) => `https://github.com/user-attachments/assets/${n}`);
+      const claim = visual({
+        before: { sha256: sha256("old"), url: b },
+        after: { sha256: sha256("new"), url: a },
+      });
+      const dir = pictureDir(withClaims([claim], undefined, `![old](${b}) ![new](${a})`));
       const { out } = await run(["body", "--from", "body.json"], dir);
-      expect(out.match(/!\[C1 after/g)).toHaveLength(1);
+      expect(out.match(/!\[/g)).toHaveLength(2);
     });
 
     it("keeps the row whole when the claim id has a pipe", async () => {
@@ -250,6 +254,16 @@ describe("istack ship", () => {
         const result = await render(dir, "--base", "main");
         expect(result.code).toBe(1);
         expect(result.err).toMatch(/re-prove at the head/);
+      });
+
+      it("sees visible files outside the folder it runs in", async () => {
+        const dir = repo("Save.tsx", []);
+        execFileSync("git", ["config", "diff.relative", "true"], { cwd: dir });
+        const result = await run(
+          ["body", "--from", "../body.json", "--base", "main"],
+          join(dir, "shots"),
+        );
+        expect(result.err).toMatch(/visible change in Save\.tsx/);
       });
 
       it("never skips the comparison quietly", async () => {

@@ -380,7 +380,14 @@ function unprovenVisibleChange(
       `receipts.head is ${receipts.head}, but this branch is at ${tip}; re-prove at the head`,
     ];
   }
-  const diff = git("diff", "--name-only", "--no-renames", "-z", `${base}...${head}`);
+  const diff = git(
+    "diff",
+    "--name-only",
+    "--no-renames",
+    "--no-relative",
+    "-z",
+    `${base}...${head}`,
+  );
   if (diff.status !== 0) return [`cannot tell what changed: ${diff.stderr.trim()}`];
   const config = git("show", `${base}:istack.yaml`);
   const { visibleChange } = visibleChangeFromConfig(config.status === 0 ? config.stdout : null);
