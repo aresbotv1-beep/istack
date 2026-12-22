@@ -59,7 +59,9 @@ describe("decide", () => {
       snapshot({ unshownPictures: ["claim C1: the after picture is not shown"] }),
     );
     expect(result.verdict).toBe("blocked");
-    expect(result.actions.join(" ")).toMatch(/pictures in the PR body/);
+    expect(result.actions.join(" ")).toContain(
+      "pictures in the PR body: gh pr edit https://github.com/acme/app/pull/7 --attach",
+    );
     expect(result.reasons.join(" ")).toMatch(/C1/);
   });
 

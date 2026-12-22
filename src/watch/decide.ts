@@ -150,7 +150,7 @@ export function decide(snapshot: PrSnapshot): WatchDecision {
 
   for (const unshown of snapshot.unshownPictures ?? []) {
     actions.push(
-      "put the before/after pictures in the PR body: gh pr edit --attach './before.png#<claim id> before' --attach './after.png#<claim id> after'",
+      `put the before/after pictures in the PR body: gh pr edit ${snapshot.url} --attach './before.png#<claim id> before' --attach './after.png#<claim id> after'`,
     );
     reasons.push(unshown);
   }

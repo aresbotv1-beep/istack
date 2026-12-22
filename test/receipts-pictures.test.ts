@@ -59,6 +59,7 @@ describe("receipts: the pictures have to be on the PR", () => {
     ["never uploaded", PAIR.replaceAll(`${ASSETS}/`, "./")],
     ["served from the author's machine", PAIR.replaceAll(ASSETS, "http://localhost:4173")],
     ["served from an IPv6 local address", PAIR.replaceAll(ASSETS, "http://[::1]:4173")],
+    ["served from a .localhost name", PAIR.replaceAll(ASSETS, "http://app.localhost:4173")],
     ["folded away", `<details><summary>Pictures</summary>\n\n${PAIR}\n\n</details>`],
     [
       "folded open tag with attributes",
@@ -105,6 +106,11 @@ describe("receipts: the pictures have to be on the PR", () => {
     const claims = [visual({ id: "save[mobile]" }), visual({ id: "save mobile" })];
     const result = check(PAIR.replaceAll("C1", "save mobile"), claims);
     expect(result.reasons.join("\n")).toMatch(/name of their own/);
+  });
+
+  it("passes once a right pair is added below a wrong one", () => {
+    const wrong = PAIR.replaceAll("/a1", "/b1");
+    expect(check(`${wrong}\n\n${PAIR}`)).toMatchObject({ conclusion: "pass" });
   });
 
   it("fails when one uploaded picture stands in for both sides", () => {

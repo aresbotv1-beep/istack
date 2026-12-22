@@ -57,7 +57,8 @@ function attributes(text: string): Map<string, string> {
 
 /** A web address others can load: not a local file, and not a server on the author's machine. */
 export function isOnline(src: string): boolean {
-  return /^https?:\/\/(?!localhost\b|127\.|0\.0\.0\.0|\[|%5B)[^\s<>]+$/i.test(src);
+  if (!/^https?:\/\/[^\s<>]+$/i.test(src) || !URL.canParse(src)) return false;
+  return !/^(?:(?:.+\.)?localhost|127\..*|0\.0\.0\.0|\[.*)$/i.test(new URL(src).hostname);
 }
 
 /** Text that is safe inside a picture's alt text and a table cell. */
@@ -108,9 +109,9 @@ export function unshownPictures(
     named.set(name, claim.id);
     const sides = claimSides(claim).map(({ side, url }) => ({
       side,
-      src: images.find((image) => isPictureOf(image, claim.id, side, url))?.src,
+      sources: images.filter((i) => isPictureOf(i, claim.id, side, url)).map((i) => i.src),
     }));
-    const missing = sides.filter((s) => s.src === undefined).map((s) => s.side);
+    const missing = sides.filter((s) => s.sources.length === 0).map((s) => s.side);
     if (missing.length > 0) {
       const what =
         missing.length > 1 ? "before and after pictures are" : `${missing[0]} picture is`;
@@ -118,7 +119,7 @@ export function unshownPictures(
         `claim ${claim.id}: the ${what} not shown in the PR body; upload with gh --attach and keep the picture outside folds and code, with alt text starting "${pictureAlt(claim.id, missing[0] as Side)}:"`,
       ];
     }
-    if (sides.length > 1 && sides[0]?.src === sides[1]?.src) {
+    if (sides.length > 1 && new Set(sides.flatMap((s) => s.sources)).size === 1) {
       return [`claim ${claim.id}: the PR body shows the same picture for before and after`];
     }
     return [];
